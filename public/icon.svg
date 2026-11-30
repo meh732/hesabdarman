@@ -1,9 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0F172A"/>
-  <rect x="64" y="96" width="384" height="320" rx="44" fill="#1E293B" stroke="#0D9488" stroke-width="14"/>
-  <path d="M124 184H388" stroke="#334155" stroke-width="12" stroke-linecap="round"/>
-  <rect x="124" y="232" width="144" height="28" rx="14" fill="#0D9488"/>
-  <rect x="124" y="292" width="212" height="24" rx="12" fill="#475569"/>
-  <circle cx="356" cy="304" r="44" fill="#0D9488"/>
-  <path d="M342 304L352 314L374 292" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bg" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#055248"/>
+      <stop offset="100%" stop-color="#00251E"/>
+    </linearGradient>
+    <linearGradient id="goldTop" x1="328" y1="266" x2="328" y2="326" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="goldBot" x1="328" y1="304" x2="328" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Left pillar -->
+  <polygon points="118,176 174,132 174,328 118,376" fill="#FFFFFF"/>
+  <!-- Left inner diagonal fold -->
+  <polygon points="174,132 256,232 224,270 174,212" fill="#E2E8F0"/>
+  <!-- Main rising diagonal ribbon -->
+  <polygon points="224,270 336,132 394,132 256,310" fill="#FFFFFF"/>
+  <!-- Right pillar -->
+  <polygon points="394,132 394,312 338,258 338,202" fill="#F1F5F9"/>
+  <!-- Right inner shadow -->
+  <polygon points="394,132 338,202 338,258" fill="#CBD5E1"/>
+  <!-- Bottom pocket fold -->
+  <path d="M256 312H394L342 362C333 371 317 371 308 362L256 312Z" fill="#FFFFFF"/>
+  <!-- 24K Gold diamond gem -->
+  <polygon points="326,256 356,294 326,312 296,294" fill="url(#goldTop)"/>
+  <polygon points="296,294 326,312 356,294 338,312 314,312" fill="url(#goldBot)"/>
 </svg>

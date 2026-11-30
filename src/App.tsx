@@ -1121,16 +1121,23 @@ export default function App() {
       {/* Desktop Sidebar (RTL Right Side) */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 h-screen p-5 justify-between">
         <div className="space-y-6">
-          <div className="px-2">
-            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
-              حسابداری کوچک من
-            </h1>
-            {data.profile.fullName && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                {data.profile.fullName}
-                {data.profile.businessName ? ` · ${data.profile.businessName}` : ''}
-              </p>
-            )}
+          <div className="px-1 flex items-center gap-3">
+            <img
+              src="./pwa-192x192.png"
+              alt="حسابداری کوچک من"
+              className="w-10 h-10 rounded-xl shadow-sm shrink-0 ring-1 ring-emerald-900/15"
+            />
+            <div className="min-w-0">
+              <h1 className="text-[16px] font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                حسابداری کوچک من
+              </h1>
+              {data.profile.fullName && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                  {data.profile.fullName}
+                  {data.profile.businessName ? ` · ${data.profile.businessName}` : ''}
+                </p>
+              )}
+            </div>
           </div>
 
           <nav className="space-y-1.5">
@@ -1179,6 +1186,11 @@ export default function App() {
         {/* Compact Sticky Top App Bar */}
         <header className="no-print sticky top-0 z-30 h-[52px] lg:h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800 px-4 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="./pwa-192x192.png"
+              alt="حسابداری کوچک من"
+              className="lg:hidden w-8 h-8 rounded-lg shadow-sm shrink-0 ring-1 ring-emerald-900/15"
+            />
             <span className="lg:hidden text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
               {activeTab === 'dashboard' ? 'حسابداری کوچک من' : pageTitleMap[activeTab]}
             </span>

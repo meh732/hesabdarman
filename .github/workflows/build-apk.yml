@@ -51,20 +51,51 @@ jobs:
           mkdir -p android/app/src/main/assets/public
           cp -r dist/* android/app/src/main/assets/public/
 
+      - name: Prepare Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release-keystore.p12"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "RELEASE_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=${ANDROID_KEY_ALIAS:-hesabdar}" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype PKCS12 \
+              -alias hesabdar \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass hesabdar_release_2026 \
+              -keypass hesabdar_release_2026 \
+              -dname "CN=Hesabdari Kochak Man, OU=Mobile, O=Hesabdar, L=Tehran, C=IR"
+            echo "RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "RELEASE_STORE_PASSWORD=hesabdar_release_2026" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=hesabdar" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=hesabdar_release_2026" >> "$GITHUB_ENV"
+          fi
+
       - name: Setup Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
 
-      - name: Assemble Debug APK
+      - name: Assemble Signed Release APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
 
       - name: Upload downloadable Android APK
         uses: actions/upload-artifact@v4
         with:
           name: hesabdari-kochak-man-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload downloadable PWA dist bundle
         uses: actions/upload-artifact@v4

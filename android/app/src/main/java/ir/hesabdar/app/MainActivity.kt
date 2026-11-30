@@ -10,6 +10,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +21,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,8 +30,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.util.Calendar
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -71,6 +76,84 @@ class MainActivity : AppCompatActivity() {
         filePathCallback = null
     }
 
+    /**
+     * Serves bundled web files from assets/public/ with explicit MIME types and CORS headers
+     * so ES modules, CSS, fonts, and SPA routes load reliably on Android 7 through Android 15.
+     */
+    private inner class PublicAssetsPathHandler : WebViewAssetLoader.PathHandler {
+        override fun handle(path: String): WebResourceResponse? {
+            var clean = path.trimStart('/')
+            if (clean.startsWith("public/")) {
+                clean = clean.removePrefix("public/")
+            }
+            if (clean.isEmpty() || clean.endsWith("/")) {
+                clean += "index.html"
+            }
+
+            val headers = mapOf(
+                "Access-Control-Allow-Origin" to "*",
+                "Cache-Control" to "no-cache"
+            )
+
+            try {
+                val input = assets.open("public/$clean")
+                return WebResourceResponse(
+                    guessMimeType(clean),
+                    "UTF-8",
+                    200,
+                    "OK",
+                    headers,
+                    input
+                )
+            } catch (_: IOException) {
+                // SPA fallback for routes without a file extension
+                val lastSegment = clean.substringAfterLast('/')
+                if (!lastSegment.contains('.')) {
+                    try {
+                        val fallback = assets.open("public/index.html")
+                        return WebResourceResponse(
+                            "text/html",
+                            "UTF-8",
+                            200,
+                            "OK",
+                            headers,
+                            fallback
+                        )
+                    } catch (_: IOException) {
+                        // fall through to 404
+                    }
+                }
+                return WebResourceResponse(
+                    "text/plain",
+                    "UTF-8",
+                    404,
+                    "Not Found",
+                    headers,
+                    ByteArrayInputStream("Asset not found: $clean".toByteArray(Charsets.UTF_8))
+                )
+            }
+        }
+
+        private fun guessMimeType(filePath: String): String {
+            return when (filePath.substringAfterLast('.', "").lowercase(Locale.US)) {
+                "html", "htm" -> "text/html"
+                "js", "mjs", "cjs" -> "application/javascript"
+                "css" -> "text/css"
+                "json" -> "application/json"
+                "webmanifest" -> "application/manifest+json"
+                "svg" -> "image/svg+xml"
+                "png" -> "image/png"
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                "ico" -> "image/x-icon"
+                "woff2" -> "font/woff2"
+                "woff" -> "font/woff"
+                "ttf" -> "font/ttf"
+                else -> "application/octet-stream"
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,10 +161,11 @@ class MainActivity : AppCompatActivity() {
         createNotificationChannel()
 
         webView = WebView(this)
+        webView.setBackgroundColor(Color.parseColor("#023A31"))
         setContentView(webView)
 
         val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/", PublicAssetsPathHandler())
             .build()
 
         webView.settings.apply {
@@ -91,6 +175,9 @@ class MainActivity : AppCompatActivity() {
             allowFileAccess = true
             useWideViewPort = true
             loadWithOverviewMode = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mediaPlaybackRequiresUserGesture = false
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -99,16 +186,10 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest
             ): WebResourceResponse? {
                 val url = request.url
-                val direct = assetLoader.shouldInterceptRequest(url)
-                if (direct != null) return direct
                 if (url.host == "appassets.androidplatform.net") {
-                    val path = url.path ?: "/"
-                    if (!path.startsWith("/public/")) {
-                        val rewritten = url.buildUpon().path("/public$path").build()
-                        return assetLoader.shouldInterceptRequest(rewritten)
-                    }
+                    return assetLoader.shouldInterceptRequest(url)
                 }
-                return null
+                return super.shouldInterceptRequest(view, request)
             }
         }
 
@@ -137,7 +218,7 @@ class MainActivity : AppCompatActivity() {
         if (mode == "connected" && siteUrl.startsWith("http")) {
             webView.loadUrl(siteUrl)
         } else {
-            webView.loadUrl("https://appassets.androidplatform.net/public/index.html")
+            webView.loadUrl("https://appassets.androidplatform.net/index.html")
         }
     }
 

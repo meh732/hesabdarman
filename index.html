@@ -15,22 +15,91 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0D9488" />
+    <meta name="theme-color" content="#034538" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="حسابدار من" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Lightweight ES5 polyfills for Android 10 WebView (Chrome 74+) & older mobile browsers
+      (function () {
+        if (typeof globalThis === 'undefined') {
+          window.globalThis = window;
+        }
+        if (!Object.hasOwn) {
+          Object.hasOwn = function (obj, prop) {
+            return Object.prototype.hasOwnProperty.call(obj, prop);
+          };
+        }
+        if (!Array.prototype.at) {
+          Object.defineProperty(Array.prototype, 'at', {
+            value: function (n) {
+              n = Math.trunc(n) || 0;
+              if (n < 0) n += this.length;
+              if (n < 0 || n >= this.length) return undefined;
+              return this[n];
+            },
+            writable: true,
+            configurable: true,
+          });
+        }
+        if (!String.prototype.replaceAll) {
+          String.prototype.replaceAll = function (search, replacement) {
+            if (search instanceof RegExp) {
+              return this.replace(search, replacement);
+            }
+            return this.split(String(search)).join(String(replacement));
+          };
+        }
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-teal-500/20 selection:text-teal-900 dark:selection:text-teal-100">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        id="app-boot-splash"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#023A31;color:#F8FAFC;font-family:Vazirmatn,Tahoma,sans-serif;"
+      >
+        <img
+          src="./pwa-192x192.png"
+          alt="حسابداری کوچک من"
+          width="72"
+          height="72"
+          style="border-radius:18px;box-shadow:0 12px 30px rgba(0,0,0,0.35);"
+        />
+        <div style="font-size:18px;font-weight:800;">حسابداری کوچک من</div>
+        <div id="app-boot-status" style="font-size:13px;opacity:0.8;max-width:340px;line-height:1.8;">
+          در حال بارگذاری...
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var statusEl = document.getElementById('app-boot-status');
+        if (window.location && window.location.protocol === 'file:') {
+          if (statusEl) {
+            statusEl.innerHTML =
+              'مرورگر به دلیل محدودیت امنیتی، فایل PWA را مستقیم از حافظه (file://) اجرا نمی‌کند.<br/>برای استفاده از نسخه وب، پوشه dist را روی هاست/سرور یا GitHub Pages قرار دهید یا با دستور <b>npx serve</b> باز کنید.';
+          }
+          return;
+        }
+        window.addEventListener('error', function (ev) {
+          var splash = document.getElementById('app-boot-splash');
+          if (splash && statusEl) {
+            statusEl.textContent =
+              'خطا در بارگذاری برنامه: ' + (ev && ev.message ? ev.message : 'لطفاً WebView گوشی را به‌روزرسانی کنید.');
+          }
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -84,8 +84,8 @@ export async function sendAppNotification(title: string, body: string): Promise<
       if (reg) {
         await reg.showNotification(title, {
           body,
-          icon: '/pwa-192x192.png',
-          badge: '/pwa-192x192.png',
+          icon: './pwa-192x192.png',
+          badge: './pwa-192x192.png',
           dir: 'rtl',
           lang: 'fa',
           tag: 'hesabdari-doc-reminder',
@@ -95,7 +95,7 @@ export async function sendAppNotification(title: string, body: string): Promise<
     }
     new Notification(title, {
       body,
-      icon: '/pwa-192x192.png',
+      icon: './pwa-192x192.png',
       dir: 'rtl',
       lang: 'fa',
     });
