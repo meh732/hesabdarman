@@ -40,6 +40,7 @@ import {
   toPersianDigits,
 } from '../utils/jalali';
 import { computePartyLedger, type PartyLedgerSummary } from '../utils/portfolioMath';
+import { registerChildBackHandler } from '../utils/notifications';
 import { GoldPortfolioSection } from './GoldPortfolioSection';
 
 interface BusinessViewProps {
@@ -159,6 +160,33 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
   const [settleBankId, setSettleBankId] = useState(banks[0]?.id || '');
   const [settleDate, setSettleDate] = useState(getTodayIsoLocal());
   const [settleNote, setSettleNote] = useState('');
+
+  React.useEffect(() => {
+    return registerChildBackHandler(() => {
+      if (settlingParty) {
+        setSettlingParty(null);
+        return true;
+      }
+      if (expandedPartyId) {
+        setExpandedPartyId(null);
+        return true;
+      }
+      if (showPartyForm) {
+        setShowPartyForm(false);
+        return true;
+      }
+      if (showProductForm) {
+        setShowProductForm(false);
+        setEditingProductId(null);
+        return true;
+      }
+      if (mainTab === 'commerce' && commerceTab !== 'trades') {
+        setCommerceTab('trades');
+        return true;
+      }
+      return false;
+    });
+  }, [settlingParty, expandedPartyId, showPartyForm, showProductForm, mainTab, commerceTab]);
 
   const parseMoney = (val: string) => {
     const num = Number(toEnglishDigits(val).replace(/[^0-9]/g, '')) || 0;

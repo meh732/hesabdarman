@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  BellRing,
   Briefcase,
   Building2,
   CalendarClock,
@@ -21,7 +20,6 @@ import {
   Plus,
   SlidersHorizontal,
   Smartphone,
-  UserCheck,
   Wallet,
 } from 'lucide-react';
 import type {
@@ -33,7 +31,9 @@ import type {
   NavTab,
   PortfolioRates,
   PortfolioTrade,
+  ReminderSettings,
   SmsPermissionStatus,
+  ThemeMode,
   Transaction,
   TransactionCategory,
   TransactionScope,
@@ -50,6 +50,7 @@ import {
   toPersianDigits,
 } from '../utils/jalali';
 import { computePortfolioSummary } from '../utils/portfolioMath';
+import { OnboardingWizard, type OnboardingCompletePayload } from './OnboardingWizard';
 
 interface DashboardViewProps {
   profile: UserProfile;
@@ -60,10 +61,13 @@ interface DashboardViewProps {
   portfolioTrades: PortfolioTrade[];
   portfolioRates: PortfolioRates;
   assetRates: AssetRates;
+  reminders: ReminderSettings;
+  theme: ThemeMode;
   displayCurrency: DisplayCurrency;
   smsPermission: SmsPermissionStatus;
   getBankBalance: (bankId: string) => number;
-  onSaveProfile: (profile: UserProfile, enableNotif: boolean) => void;
+  onCompleteOnboarding: (payload: OnboardingCompletePayload) => void;
+  onChangeThemePreview: (theme: ThemeMode) => void;
   onUpdateAssetRates: (rates: AssetRates) => void;
   onDownloadBackup: () => void;
   onQuickCategorize: (txId: string, categoryId: string) => void;
@@ -96,10 +100,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   portfolioTrades,
   portfolioRates,
   assetRates,
+  reminders,
+  theme,
   displayCurrency,
   smsPermission,
   getBankBalance,
-  onSaveProfile,
+  onCompleteOnboarding,
+  onChangeThemePreview,
   onUpdateAssetRates,
   onDownloadBackup,
   onQuickCategorize,
@@ -115,10 +122,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onRequestSmsPermission,
   onNavigate,
 }) => {
-  const [fullName, setFullName] = useState(profile.fullName);
-  const [businessName, setBusinessName] = useState(profile.businessName);
-  const [phone, setPhone] = useState(profile.phone);
-  const [wantNotif, setWantNotif] = useState(true);
   const [hideBalances, setHideBalances] = useState(false);
 
   const [scopeFilter, setScopeFilter] = useState<'all' | TransactionScope>('all');
@@ -251,94 +254,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     onUpdateAssetRates({ ...assetRates, displayUnit: unit });
   };
 
-  const handleProfileSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fullName.trim()) return;
-    onSaveProfile(
-      {
-        fullName: fullName.trim(),
-        businessName: businessName.trim(),
-        phone: phone.trim(),
-        completed: true,
-      },
-      wantNotif
+  if (!profile.completed) {
+    return (
+      <OnboardingWizard
+        initialCurrency={displayCurrency}
+        initialTheme={theme}
+        initialRates={portfolioRates}
+        initialReminders={reminders}
+        onChangeThemePreview={onChangeThemePreview}
+        onComplete={onCompleteOnboarding}
+      />
     );
-  };
+  }
 
   return (
     <div className="space-y-6">
-      {/* Compact Greeting Row OR First-Launch Profile Setup */}
-      {!profile.completed ? (
-        <form
-          onSubmit={handleProfileSubmit}
-          className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_16px_-6px_rgba(15,23,42,0.06)] p-5 space-y-4"
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
-              <UserCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                تنظیم اولیه حسابداری شخصی و مدیریتی شما
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                نام و اطلاعات کسب‌وکار را وارد کنید تا گزارش‌های PDF، صورت تنخواه حسابدار و فایل بکاپ به نام خودتان صادر شود.
-              </p>
-            </div>
+      {/* Compact Greeting Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
+            سلام، {profile.fullName || 'کاربر عزیز'}
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="نام و نام خانوادگی (الزامی)"
-              className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-sm focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
-              required
-            />
-            <input
-              type="text"
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-              placeholder="نام شرکت / فروشگاه (اختیاری)"
-              className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-sm focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
-            />
-            <input
-              type="tel"
-              dir="ltr"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="0912... (شماره تماس)"
-              className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-sm tabular-nums focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
-            />
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={wantNotif}
-                onChange={(e) => setWantNotif(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-              />
-              <BellRing className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-              <span>یادآور روزانه ثبت سند و نوتیف پیامک جدید روی گوشی</span>
-            </label>
-
-            <button
-              type="submit"
-              className="h-11 px-6 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all whitespace-nowrap"
-            >
-              ذخیره و شروع کار
-            </button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
-              سلام، {profile.fullName}
-            </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
               <span>{todayFormatted}</span>
               {profile.businessName && (
@@ -385,7 +321,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
         </div>
-      )}
 
       {/* Hero Balance Card (with Inflation Gold/USD Switcher) + Today Pulse & Smart Entry Tiles */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -867,66 +802,87 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
 
-        <div className="flex items-stretch gap-3 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
-          {banks.map((bank) => {
-            const balance = getBankBalance(bank.id);
-            const bankPending = transactions.filter(
-              (t) => t.bankId === bank.id && t.categoryId === null
-            ).length;
-            return (
-              <button
-                key={bank.id}
-                type="button"
-                onClick={() => onNavigate('banks', bank.id)}
-                className="snap-start min-w-[224px] sm:min-w-[240px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] p-4 text-right flex flex-col justify-between gap-4 hover:border-teal-500/60 active:scale-[0.98] transition-all shrink-0"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-9 h-9 rounded-2xl flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: bank.accentColor }}
-                    >
-                      {bank.isCash ? (
-                        <Wallet className="w-4 h-4" />
-                      ) : (
-                        <Building2 className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                        {bank.name}
+        {banks.length === 0 ? (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                هنوز حساب بانکی یا صندوق نقدی ثبت نشده است
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                برای رصد موجودی و دریافت خودکار پیامک‌های بانکی، اولین کارت یا حساب بانکی خود را اضافه کنید.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('banks')}
+              className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>افزودن اولین حساب بانکی</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
+            {banks.map((bank) => {
+              const balance = getBankBalance(bank.id);
+              const bankPending = transactions.filter(
+                (t) => t.bankId === bank.id && t.categoryId === null
+              ).length;
+              return (
+                <button
+                  key={bank.id}
+                  type="button"
+                  onClick={() => onNavigate('banks', bank.id)}
+                  className="snap-start min-w-[224px] sm:min-w-[240px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] p-4 text-right flex flex-col justify-between gap-4 hover:border-teal-500/60 active:scale-[0.98] transition-all shrink-0"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-9 h-9 rounded-2xl flex items-center justify-center text-white shrink-0"
+                        style={{ backgroundColor: bank.accentColor }}
+                      >
+                        {bank.isCash ? (
+                          <Wallet className="w-4 h-4" />
+                        ) : (
+                          <Building2 className="w-4 h-4" />
+                        )}
                       </div>
-                      <div className="text-[11px] text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
-                        {!bank.isCash && <CreditCard className="w-3 h-3" />}
-                        <span dir="ltr">
-                          {bank.isCash
-                            ? 'صندوق نقدی'
-                            : bank.cardLast4
-                            ? `•••• ${bank.cardLast4}`
-                            : 'حساب بانکی'}
-                        </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          {bank.name}
+                        </div>
+                        <div className="text-[11px] text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
+                          {!bank.isCash && <CreditCard className="w-3 h-3" />}
+                          <span dir="ltr">
+                            {bank.isCash
+                              ? 'صندوق نقدی'
+                              : bank.cardLast4
+                              ? `•••• ${bank.cardLast4}`
+                              : 'حساب بانکی'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div>
-                  <div className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
-                    {formatMaybeHidden(balance)}
+                  <div>
+                    <div className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {formatMaybeHidden(balance)}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
+                      <span>
+                        {bankPending > 0
+                          ? `${toPersianDigits(bankPending)} مورد منتظر بابت`
+                          : 'حساب به‌روز است'}
+                      </span>
+                      <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
-                    <span>
-                      {bankPending > 0
-                        ? `${toPersianDigits(bankPending)} مورد منتظر بابت`
-                        : 'حساب به‌روز است'}
-                    </span>
-                    <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Clean Date-Grouped Recent Activity Feed */}

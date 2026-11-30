@@ -8,7 +8,7 @@ echo ============================================================
 echo.
 
 set "BUILD_MODE=%~1"
-if "%BUILD_MODE%"=="" set "BUILD_MODE=debug"
+if "%BUILD_MODE%"=="" set "BUILD_MODE=release"
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -90,10 +90,14 @@ if "%GRADLE_CMD%"=="" (
     exit /b 1
 )
 
+if not exist "android\app\release-keystore.p12" (
+    keytool -genkeypair -v -keystore "android\app\release-keystore.p12" -storetype PKCS12 -alias hesabdar -keyalg RSA -keysize 2048 -validity 10000 -storepass hesabdar_release_2026 -keypass hesabdar_release_2026 -dname "CN=Hesabdari Kochak Man, OU=Mobile, O=Hesabdar, L=Tehran, C=IR" >nul 2>nul
+)
+
 pushd android
 if /I "%BUILD_MODE%"=="release" (
     call "%GRADLE_CMD%" assembleRelease --no-daemon
-    set "APK_PATH=android\app\build\outputs\apk\release\app-release-unsigned.apk"
+    set "APK_PATH=android\app\build\outputs\apk\release\app-release.apk"
 ) else (
     call "%GRADLE_CMD%" assembleDebug --no-daemon
     set "APK_PATH=android\app\build\outputs\apk\debug\app-debug.apk"

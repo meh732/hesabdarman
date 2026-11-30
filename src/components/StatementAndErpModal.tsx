@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
   Download,
+  FileDown,
   FileText,
   Printer,
   Share2,
@@ -15,12 +16,18 @@ import type {
   UserProfile,
 } from '../types';
 import {
+  exportAndDownloadPdf,
+  exportAndSharePdfFile,
+  type PrintableDocumentSpec,
+} from '../utils/documentExporter';
+import {
   formatCurrency,
   formatJalaliDate,
   formatJalaliNumeric,
   toPersianDigits,
 } from '../utils/jalali';
-import { downloadTextFile } from '../utils/notifications';
+import { downloadTextFile, isRunningInAndroidApk } from '../utils/notifications';
+import { MobileStatementFrame } from './MobileStatementFrame';
 
 interface StatementAndErpModalProps {
   open: boolean;
@@ -48,12 +55,14 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   onClose,
 }) => {
   const [mode, setMode] = useState<'report' | 'accountant'>(initialMode);
+  const [busyAction, setBusyAction] = useState<'pdf' | 'share' | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (open) {
       setMode(initialMode);
       setShareFeedback(null);
+      setBusyAction(null);
     }
   }, [open, initialMode]);
 
@@ -62,50 +71,231 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       mode === 'accountant'
         ? transactions.filter((t) => t.scope === 'company')
         : transactions;
-    return [...base].sort((a, b) => b.date.localeCompare(a.date));
+    return [...base].sort((a, b) => a.date.localeCompare(b.date));
   }, [transactions, mode]);
 
+  // Compute running balance & separate Debit (بدهکار / برداشت) and Credit (بستانکار / واریز) columns
+  const ledgerRows = useMemo(() => {
+    let running = 0;
+    return statementTx.map((tx, idx) => {
+      const debit = tx.type === 'withdrawal' ? tx.amount : 0; // بدهکار / برداشت
+      const credit = tx.type === 'deposit' ? tx.amount : 0; // بستانکار / واریز
+      running += credit - debit;
+      const bankName = banks.find((b) => b.id === tx.bankId)?.name || '—';
+      const catName =
+        tx.categoryId === null
+          ? 'تعیین‌نشده'
+          : categories.find((c) => c.id === tx.categoryId)?.name || 'سایر';
+      return {
+        tx,
+        rowNumber: idx + 1,
+        bankName,
+        catName,
+        debit,
+        credit,
+        running,
+      };
+    });
+  }, [statementTx, banks, categories]);
+
   const totals = useMemo(() => {
-    const income = statementTx
-      .filter((t) => t.type === 'deposit')
-      .reduce((s, t) => s + t.amount, 0);
-    const expense = statementTx
-      .filter((t) => t.type === 'withdrawal')
-      .reduce((s, t) => s + t.amount, 0);
+    const totalCredit = ledgerRows.reduce((s, r) => s + r.credit, 0);
+    const totalDebit = ledgerRows.reduce((s, r) => s + r.debit, 0);
     const unreimbursed = statementTx
       .filter((t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed)
       .reduce((s, t) => s + t.amount, 0);
     const unreimbursedIds = statementTx
       .filter((t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed)
       .map((t) => t.id);
-    return { income, expense, net: income - expense, unreimbursed, unreimbursedIds };
-  }, [statementTx]);
+    return {
+      totalCredit,
+      totalDebit,
+      net: totalCredit - totalDebit,
+      unreimbursed,
+      unreimbursedIds,
+    };
+  }, [ledgerRows, statementTx]);
 
   if (!open) return null;
 
   const todayStr = formatJalaliDate(new Date().toISOString());
+  const ownerTitle =
+    [profile.businessName, profile.fullName || 'حسابداری کوچک من'].filter(Boolean).join(' · ');
 
-  const handlePrintPdf = () => {
+  const buildPdfSpec = (): PrintableDocumentSpec => {
+    const docTitle =
+      mode === 'accountant'
+        ? 'صورت اسناد تنخواه و هزینه‌های شرکتی'
+        : `صورت‌حساب بانکی و گردش مالی (${periodLabel})`;
+
+    return {
+      title: docTitle,
+      subtitle: ownerTitle,
+      metaRightLines: [
+        `صاحب حساب / مجموعه: ${ownerTitle}`,
+        profile.phone ? `شماره تماس: ${toPersianDigits(profile.phone)}` : 'واحد مالی و حسابداری',
+      ],
+      metaLeftLines: [
+        `دوره گزارش: ${periodLabel}`,
+        `تاریخ صدور: ${todayStr}`,
+        `تعداد ردیف: ${toPersianDigits(ledgerRows.length)}`,
+      ],
+      kpis: [
+        {
+          label: 'جمع بدهکار (برداشت)',
+          value: formatCurrency(totals.totalDebit, displayCurrency),
+          tone: 'rose',
+        },
+        {
+          label: 'جمع بستانکار (واریز)',
+          value: formatCurrency(totals.totalCredit, displayCurrency),
+          tone: 'emerald',
+        },
+        {
+          label: mode === 'accountant' ? 'مانده تنخواه تسویه‌نشده' : 'تراز / مانده خالص',
+          value: formatCurrency(
+            mode === 'accountant' ? totals.unreimbursed : totals.net,
+            displayCurrency
+          ),
+          tone: totals.net >= 0 ? 'emerald' : 'amber',
+        },
+      ],
+      columns: [
+        { header: 'تاریخ', widthWeight: 13, align: 'right' },
+        { header: 'بانک / حساب', widthWeight: 16, align: 'right' },
+        { header: 'شرح و بابت', widthWeight: 27, align: 'right' },
+        { header: 'بدهکار (برداشت)', widthWeight: 15, align: 'center' },
+        { header: 'بستانکار (واریز)', widthWeight: 15, align: 'center' },
+        { header: 'مانده', widthWeight: 14, align: 'left' },
+      ],
+      rows: ledgerRows.map((r) => [
+        { text: formatJalaliNumeric(r.tx.date) },
+        { text: r.bankName },
+        {
+          text: r.catName,
+          subText: r.tx.note || undefined,
+          tone: 'bold',
+        },
+        {
+          text: r.debit > 0 ? formatCurrency(r.debit, displayCurrency) : '—',
+          tone: r.debit > 0 ? 'rose' : 'slate',
+          align: 'center',
+        },
+        {
+          text: r.credit > 0 ? formatCurrency(r.credit, displayCurrency) : '—',
+          tone: r.credit > 0 ? 'emerald' : 'slate',
+          align: 'center',
+        },
+        {
+          text:
+            r.running === 0
+              ? '۰'
+              : `${formatCurrency(Math.abs(r.running), displayCurrency)} ${
+                  r.running >= 0 ? 'بس' : 'بد'
+                }`,
+          tone: r.running >= 0 ? 'emerald' : 'rose',
+          align: 'left',
+        },
+      ]),
+      footerSummaryRow: [
+        { text: 'جمع کل دوره', tone: 'bold' },
+        { text: `${toPersianDigits(ledgerRows.length)} سند` },
+        { text: '' },
+        {
+          text: formatCurrency(totals.totalDebit, displayCurrency),
+          tone: 'rose',
+          align: 'center',
+        },
+        {
+          text: formatCurrency(totals.totalCredit, displayCurrency),
+          tone: 'emerald',
+          align: 'center',
+        },
+        {
+          text: `${formatCurrency(Math.abs(totals.net), displayCurrency)} ${
+            totals.net >= 0 ? 'بس' : 'بد'
+          }`,
+          tone: totals.net >= 0 ? 'emerald' : 'rose',
+          align: 'left',
+        },
+      ],
+      rightSignatureLabel: `تنظیم‌کننده: ${profile.fullName || '...........................'}`,
+      leftSignatureLabel: 'تایید و امضای واحد مالی: ...........................',
+    };
+  };
+
+  const handleDownloadPdf = async () => {
+    setBusyAction('pdf');
+    setShareFeedback(null);
+    try {
+      const spec = buildPdfSpec();
+      const fileName = `${
+        mode === 'accountant' ? 'soorat-tankhah' : 'soorat-hesab-bank'
+      }-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const ok = await exportAndDownloadPdf(spec, fileName);
+      setShareFeedback(
+        ok
+          ? 'فایل PDF با موفقیت ساخته و در پوشه دانلودها (Downloads) ذخیره شد.'
+          : 'خطا در ذخیره فایل PDF.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSharePdfFile = async () => {
+    setBusyAction('share');
+    setShareFeedback(null);
+    try {
+      const spec = buildPdfSpec();
+      const fileName = `${
+        mode === 'accountant' ? 'soorat-tankhah' : 'soorat-hesab-bank'
+      }-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const title =
+        mode === 'accountant'
+          ? `صورت تنخواه شرکتی — ${ownerTitle}`
+          : `صورت‌حساب مالی — ${periodLabel}`;
+      const caption = `${title}\nجمع بدهکار: ${formatCurrency(
+        totals.totalDebit,
+        displayCurrency
+      )} | جمع بستانکار: ${formatCurrency(totals.totalCredit, displayCurrency)}`;
+
+      const res = await exportAndSharePdfFile(spec, fileName, title, caption);
+      if (res.ok) {
+        setShareFeedback(
+          res.method === 'download_fallback'
+            ? 'فایل PDF دانلود شد و آماده ارسال در واتساپ یا ایتا است.'
+            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ واتساپ، ایتا یا تلگرام را انتخاب کنید.'
+        );
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePrintPage = () => {
+    if (isRunningInAndroidApk() && window.AndroidBridge?.printCurrentPage) {
+      window.AndroidBridge.printCurrentPage('Hesabdari_Statement');
+      return;
+    }
     window.print();
   };
 
   const handleExportAccountantCsv = () => {
     const header = [
+      'ردیف',
       'تاریخ شمسی',
-      'حساب / بانک',
+      'بانک / حساب',
       'حوزه',
-      'نوع',
       'بابت',
-      'مبلغ (تومان)',
+      'بدهکار - برداشت (تومان)',
+      'بستانکار - واریز (تومان)',
+      'مانده (تومان)',
       'وضعیت تسویه تنخواه',
       'شرح سند',
     ].join(',');
-    const rows = statementTx.map((t) => {
-      const bankName = banks.find((b) => b.id === t.bankId)?.name || '—';
-      const catName =
-        t.categoryId === null
-          ? 'تعیین‌نشده'
-          : categories.find((c) => c.id === t.categoryId)?.name || 'سایر';
+    const rows = ledgerRows.map((r) => {
+      const t = r.tx;
       const scopeLabel = t.scope === 'company' ? 'تنخواه شرکتی' : 'جیب شخصی';
       const reimbLabel =
         t.scope === 'company' && t.type === 'withdrawal'
@@ -114,12 +304,14 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             : 'در انتظار تسویه'
           : '—';
       return [
+        r.rowNumber,
         formatJalaliNumeric(t.date),
-        `"${bankName}"`,
+        `"${r.bankName}"`,
         scopeLabel,
-        t.type === 'deposit' ? 'واریز' : 'برداشت',
-        `"${catName}"`,
-        t.amount,
+        `"${r.catName}"`,
+        r.debit,
+        r.credit,
+        r.running,
         reimbLabel,
         `"${(t.note || '').replace(/"/g, '""')}"`,
       ].join(',');
@@ -132,84 +324,33 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       csv,
       'text/csv;charset=utf-8;'
     );
-    setShareFeedback('فایل اکسل رسمی برای ارسال به حسابدار دانلود شد.');
-  };
-
-  const handleShareWhatsAppEitaa = async () => {
-    const title =
-      mode === 'accountant'
-        ? `صورت تنخواه و هزینه‌های شرکتی — ${profile.businessName || profile.fullName || 'حسابداری کوچک من'}`
-        : `گزارش مالی — ${periodLabel}`;
-
-    const lines = [
-      `📊 ${title}`,
-      `📅 تاریخ صدور: ${todayStr}`,
-      `━━━━━━━━━━━━━━`,
-      `✅ جمع واریزی: ${formatCurrency(totals.income, displayCurrency)}`,
-      `🔻 جمع برداشت/هزینه: ${formatCurrency(totals.expense, displayCurrency)}`,
-      `⚖️ تراز خالص: ${formatCurrency(totals.net, displayCurrency)}`,
-      mode === 'accountant'
-        ? `💼 تنخواه تسویه‌نشده (قابل دریافت از شرکت): ${formatCurrency(
-            totals.unreimbursed,
-            displayCurrency
-          )}`
-        : '',
-      `━━━━━━━━━━━━━━`,
-      ...statementTx.slice(0, 8).map((t) => {
-        const cat = categories.find((c) => c.id === t.categoryId)?.name || 'متفرقه';
-        return `• ${formatJalaliNumeric(t.date)} | ${cat}: ${
-          t.type === 'deposit' ? '+' : '−'
-        } ${formatCurrency(t.amount, displayCurrency)}${t.note ? ` (${t.note})` : ''}`;
-      }),
-      statementTx.length > 8
-        ? `... و ${toPersianDigits(statementTx.length - 8)} ردیف دیگر در فایل PDF/اکسل`
-        : '',
-    ].filter(Boolean);
-
-    const shareText = lines.join('\n');
-
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, text: shareText });
-        setShareFeedback('متن صورت‌حساب برای ارسال در واتساپ / ایتا آماده شد.');
-        return;
-      } catch {
-        // User cancelled or share unavailable -> fallback to clipboard
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setShareFeedback('متن شیک صورت‌حساب کپی شد؛ در واتساپ یا ایتا Paste کنید.');
-    } catch {
-      setShareFeedback('از دکمه «چاپ / ذخیره PDF» یا «اکسل» برای ارسال فایل استفاده کنید.');
-    }
+    setShareFeedback('فایل اکسل دو ستونی (بدهکار / بستانکار) دانلود شد.');
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/55 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="print-only-sheet w-full sm:max-w-3xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl space-y-5"
+        className="print-only-sheet w-full sm:max-w-3xl max-h-[95vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Controls (Hidden in Print) */}
-        <div className="no-print space-y-4">
+        {/* Top Action Controls (Hidden in Print) */}
+        <div className="no-print space-y-3.5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                خروجی رسمی PDF، ارسال در واتساپ / ایتا و گزارش حسابدار
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                صورت‌حساب دو ستونی (بدهکار / بستانکار) · خروجی PDF و اشتراک فایل
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                آماده چاپ A4، ذخیره به صورت PDF یا ارسال مستقیم برای حسابدار شرکت
+                نمایش در قاب مخصوص موبایل با قابلیت زوم دو انگشتی، دانلود PDF و ارسال مستقیم فایل به واتساپ و ایتا
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0"
               aria-label="بستن"
             >
               <X className="w-5 h-5" />
@@ -221,53 +362,71 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('report')}
-                className={`h-9 px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
+                className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
                   mode === 'report'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-500'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>صورت‌حساب کامل</span>
+                <span>صورت‌حساب بانک / مالی</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMode('accountant')}
-                className={`h-9 px-3.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
+                className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
                   mode === 'accountant'
                     ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
                     : 'text-slate-500'
                 }`}
               >
                 <Briefcase className="w-3.5 h-3.5" />
-                <span>صورت تنخواه برای حسابدار شرکت</span>
+                <span>تنخواه حسابدار شرکت</span>
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handlePrintPdf}
-                className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 flex items-center gap-1.5"
+                disabled={busyAction !== null}
+                onClick={() => void handleSharePdfFile()}
+                className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold hover:bg-teal-700 disabled:opacity-60 shadow-sm flex items-center gap-1.5"
               >
-                <Printer className="w-3.5 h-3.5" />
-                <span>چاپ / ذخیره PDF</span>
+                <Share2 className="w-4 h-4" />
+                <span>
+                  {busyAction === 'share'
+                    ? 'در حال آماده‌سازی فایل...'
+                    : 'ارسال فایل (واتساپ / ایتا)'}
+                </span>
               </button>
+
               <button
                 type="button"
-                onClick={() => void handleShareWhatsAppEitaa()}
-                className="h-9 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1.5"
+                disabled={busyAction !== null}
+                onClick={() => void handleDownloadPdf()}
+                className="h-10 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-60 flex items-center gap-1.5"
               >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>ارسال واتساپ / ایتا</span>
+                <FileDown className="w-4 h-4 text-amber-400" />
+                <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود PDF'}</span>
               </button>
+
               <button
                 type="button"
                 onClick={handleExportAccountantCsv}
-                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
               >
                 <Download className="w-3.5 h-3.5 text-teal-600" />
-                <span>اکسل حسابدار</span>
+                <span>اکسل</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrintPage}
+                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
+                title="چاپ مستقیم"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">چاپ</span>
               </button>
             </div>
           </div>
@@ -277,135 +436,155 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
               {shareFeedback}
             </div>
           )}
-        </div>
-
-        {/* Printable Official RTL A4 Sheet Preview */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 p-5 sm:p-6 space-y-5">
-          <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-            <div>
-              <div className="text-base font-extrabold text-slate-900">
-                {mode === 'accountant'
-                  ? 'صورت اسناد تنخواه و هزینه‌های شرکتی'
-                  : 'صورت‌حساب و گزارش مالی رسمی'}
-              </div>
-              <div className="text-xs text-slate-600 mt-1">
-                {profile.businessName ? `${profile.businessName} · ` : ''}
-                {profile.fullName || 'حسابداری کوچک من'}
-                {profile.phone ? ` · ${toPersianDigits(profile.phone)}` : ''}
-              </div>
-            </div>
-            <div className="text-left text-xs text-slate-600 space-y-0.5 shrink-0">
-              <div>دوره: {periodLabel}</div>
-              <div>تاریخ صدور: {todayStr}</div>
-              <div>تعداد ردیف: {toPersianDigits(statementTx.length)}</div>
-            </div>
-          </div>
-
-          {/* Statement KPIs */}
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="text-[11px] text-slate-500">جمع واریزی‌ها</div>
-              <div className="text-sm font-extrabold text-emerald-700 tabular-nums mt-1">
-                {formatCurrency(totals.income, displayCurrency)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="text-[11px] text-slate-500">جمع هزینه‌ها</div>
-              <div className="text-sm font-extrabold text-rose-700 tabular-nums mt-1">
-                {formatCurrency(totals.expense, displayCurrency)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="text-[11px] text-slate-500">
-                {mode === 'accountant' ? 'طلب تنخواه تسویه‌نشده' : 'تراز خالص'}
-              </div>
-              <div className="text-sm font-extrabold text-slate-900 tabular-nums mt-1">
-                {formatCurrency(
-                  mode === 'accountant' ? totals.unreimbursed : totals.net,
-                  displayCurrency
-                )}
-              </div>
-            </div>
-          </div>
 
           {mode === 'accountant' && totals.unreimbursedIds.length > 0 && (
-            <div className="no-print rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-amber-900 font-medium">
-                {toPersianDigits(totals.unreimbursedIds.length)} سند تنخواه شرکتی از کارت شخصی پرداخت شده و هنوز با شرکت تسویه نشده است.
+                {toPersianDigits(totals.unreimbursedIds.length)} سند تنخواه شرکتی هنوز تسویه نشده است.
               </span>
               <button
                 type="button"
                 onClick={() => onMarkCompanyReimbursed(totals.unreimbursedIds)}
                 className="h-8 px-3 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 whitespace-nowrap"
               >
-                ثبت تسویه تنخواه با شرکت
+                ثبت تسویه تنخواه
               </button>
             </div>
           )}
+        </div>
 
-          {/* Printable Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-300 text-slate-600">
-                  <th className="py-2 px-2 font-bold">تاریخ</th>
-                  <th className="py-2 px-2 font-bold">حساب</th>
-                  <th className="py-2 px-2 font-bold">موضوع / بابت</th>
-                  <th className="py-2 px-2 font-bold">شرح</th>
-                  <th className="py-2 px-2 font-bold text-left">مبلغ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {statementTx.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">
-                      سندی در این بخش ثبت نشده است.
-                    </td>
+        {/* Chic Mobile Frame with Two-Finger Pinch-to-Zoom */}
+        <MobileStatementFrame badgeText="قاب موبایل · با دو انگشت روی صورت‌حساب زوم کنید">
+          <div className="p-4 sm:p-5 space-y-4">
+            {/* Official Header inside Mobile Sheet */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
+              <div>
+                <div className="text-sm sm:text-base font-extrabold text-slate-900">
+                  {mode === 'accountant'
+                    ? 'صورت اسناد تنخواه شرکتی'
+                    : 'صورت‌حساب بانکی و گردش مالی'}
+                </div>
+                <div className="text-[11px] text-slate-600 mt-1 font-medium">{ownerTitle}</div>
+              </div>
+              <div className="text-left text-[11px] text-slate-600 space-y-0.5 shrink-0">
+                <div className="font-bold text-slate-800">{periodLabel}</div>
+                <div>صدور: {todayStr}</div>
+                <div>تعداد: {toPersianDigits(ledgerRows.length)} ردیف</div>
+              </div>
+            </div>
+
+            {/* 3 KPI Boxes: Debit | Credit | Net Balance */}
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5">
+                <div className="text-[10px] text-rose-700 font-semibold">جمع بدهکار (برداشت)</div>
+                <div className="text-xs font-extrabold text-rose-700 tabular-nums mt-1">
+                  {formatCurrency(totals.totalDebit, displayCurrency)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+                <div className="text-[10px] text-emerald-700 font-semibold">جمع بستانکار (واریز)</div>
+                <div className="text-xs font-extrabold text-emerald-700 tabular-nums mt-1">
+                  {formatCurrency(totals.totalCredit, displayCurrency)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <div className="text-[10px] text-slate-500 font-semibold">
+                  {mode === 'accountant' ? 'تنخواه تسویه‌نشده' : 'تراز / مانده'}
+                </div>
+                <div className="text-xs font-extrabold text-slate-900 tabular-nums mt-1">
+                  {formatCurrency(
+                    mode === 'accountant' ? totals.unreimbursed : totals.net,
+                    displayCurrency
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Side-by-Side Two-Column Debit (بدهکار) & Credit (بستانکار) Ledger Table */}
+            <div className="rounded-xl border border-slate-200 overflow-hidden">
+              <table className="w-full text-right text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="py-2 px-2 font-bold border-l border-slate-700">تاریخ</th>
+                    <th className="py-2 px-2 font-bold border-l border-slate-700">شرح / حساب</th>
+                    <th className="py-2 px-2 font-bold text-center bg-rose-950/60 border-l border-slate-700">
+                      بدهکار (برداشت)
+                    </th>
+                    <th className="py-2 px-2 font-bold text-center bg-emerald-950/60 border-l border-slate-700">
+                      بستانکار (واریز)
+                    </th>
+                    <th className="py-2 px-2 font-bold text-left">مانده</th>
                   </tr>
-                ) : (
-                  statementTx.map((tx) => {
-                    const bankName = banks.find((b) => b.id === tx.bankId)?.name || '—';
-                    const catName =
-                      tx.categoryId === null
-                        ? 'تعیین‌نشده'
-                        : categories.find((c) => c.id === tx.categoryId)?.name || 'سایر';
-                    return (
-                      <tr key={tx.id}>
-                        <td className="py-2.5 px-2 tabular-nums whitespace-nowrap">
-                          {formatJalaliNumeric(tx.date)}
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {ledgerRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-slate-400">
+                        هیچ تراکنشی در این بازه ثبت نشده است.
+                      </td>
+                    </tr>
+                  ) : (
+                    ledgerRows.map((r, idx) => (
+                      <tr
+                        key={r.tx.id}
+                        className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}
+                      >
+                        <td className="py-2 px-2 tabular-nums whitespace-nowrap border-l border-slate-200 text-slate-700">
+                          {formatJalaliNumeric(r.tx.date)}
                         </td>
-                        <td className="py-2.5 px-2 whitespace-nowrap">{bankName}</td>
-                        <td className="py-2.5 px-2 font-semibold whitespace-nowrap">{catName}</td>
-                        <td className="py-2.5 px-2 text-slate-600">
-                          {tx.note || '—'}
-                          {tx.scope === 'company' && tx.type === 'withdrawal' && (
-                            <span className="mr-1.5 text-[10px] text-slate-500">
-                              ({tx.reimbursed ? 'تسویه‌شده' : 'تنخواه باز'})
-                            </span>
-                          )}
+                        <td className="py-2 px-2 border-l border-slate-200">
+                          <div className="font-bold text-slate-900">{r.catName}</div>
+                          <div className="text-[10px] text-slate-500">
+                            {r.bankName}
+                            {r.tx.note ? ` · ${r.tx.note}` : ''}
+                          </div>
                         </td>
-                        <td
-                          className={`py-2.5 px-2 text-left font-bold tabular-nums whitespace-nowrap ${
-                            tx.type === 'deposit' ? 'text-emerald-700' : 'text-rose-700'
-                          }`}
-                        >
-                          {tx.type === 'deposit' ? '+' : '−'}{' '}
-                          {formatCurrency(tx.amount, displayCurrency)}
+                        <td className="py-2 px-2 text-center font-extrabold tabular-nums whitespace-nowrap border-l border-slate-200 text-rose-700 bg-rose-50/30">
+                          {r.debit > 0 ? formatCurrency(r.debit, displayCurrency) : '—'}
+                        </td>
+                        <td className="py-2 px-2 text-center font-extrabold tabular-nums whitespace-nowrap border-l border-slate-200 text-emerald-700 bg-emerald-50/30">
+                          {r.credit > 0 ? formatCurrency(r.credit, displayCurrency) : '—'}
+                        </td>
+                        <td className="py-2 px-2 text-left font-bold tabular-nums whitespace-nowrap text-slate-800">
+                          {r.running === 0
+                            ? '۰'
+                            : `${formatCurrency(Math.abs(r.running), displayCurrency)} ${
+                                r.running >= 0 ? 'بس' : 'بد'
+                              }`}
                         </td>
                       </tr>
-                    );
-                  })
+                    ))
+                  )}
+                </tbody>
+                {ledgerRows.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-slate-100 border-t-2 border-slate-300 font-extrabold text-[11px]">
+                      <td colSpan={2} className="py-2.5 px-2 border-l border-slate-300 text-slate-900">
+                        جمع کل ({toPersianDigits(ledgerRows.length)} ردیف)
+                      </td>
+                      <td className="py-2.5 px-2 text-center tabular-nums border-l border-slate-300 text-rose-700 bg-rose-100/50">
+                        {formatCurrency(totals.totalDebit, displayCurrency)}
+                      </td>
+                      <td className="py-2.5 px-2 text-center tabular-nums border-l border-slate-300 text-emerald-700 bg-emerald-100/50">
+                        {formatCurrency(totals.totalCredit, displayCurrency)}
+                      </td>
+                      <td className="py-2.5 px-2 text-left tabular-nums text-slate-900">
+                        {formatCurrency(Math.abs(totals.net), displayCurrency)}{' '}
+                        {totals.net >= 0 ? 'بس' : 'بد'}
+                      </td>
+                    </tr>
+                  </tfoot>
                 )}
-              </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
 
-          {/* Official Signature Footer for Print */}
-          <div className="grid grid-cols-2 gap-6 pt-6 border-t border-slate-200 text-xs text-slate-500">
-            <div>تنظیم‌کننده / مدیر: {profile.fullName || '...........................'}</div>
-            <div className="text-left">تایید واحد حسابداری: ...........................</div>
+            {/* Official Signature Footer */}
+            <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 text-[11px] text-slate-500">
+              <div>تنظیم‌کننده: {profile.fullName || '...........................'}</div>
+              <div className="text-left">تایید واحد مالی: ...........................</div>
+            </div>
           </div>
-        </div>
+        </MobileStatementFrame>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Printer, Share2, X } from 'lucide-react';
+import { FileDown, Printer, Share2, X } from 'lucide-react';
 import type {
   BankAccount,
   DisplayCurrency,
@@ -8,13 +8,20 @@ import type {
   UserProfile,
 } from '../types';
 import {
+  exportAndDownloadPdf,
+  exportAndSharePdfFile,
+  type PrintableDocumentSpec,
+} from '../utils/documentExporter';
+import {
   formatCurrency,
   formatJalaliDate,
   formatJalaliDateTime,
   formatJalaliNumeric,
   toPersianDigits,
 } from '../utils/jalali';
+import { isRunningInAndroidApk } from '../utils/notifications';
 import type { PartyLedgerSummary } from '../utils/portfolioMath';
+import { MobileStatementFrame } from './MobileStatementFrame';
 
 interface InvoiceAndPartyShareModalProps {
   open: boolean;
@@ -40,21 +47,29 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
   onClose,
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<'pdf' | 'share' | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setFeedback(null);
+      setBusyAction(null);
+    }
+  }, [open, mode, trade?.id, ledger?.party.id]);
 
   if (!open) return null;
   if (mode === 'invoice' && !trade) return null;
   if (mode === 'party_statement' && !ledger) return null;
 
   const todayStr = formatJalaliDate(new Date().toISOString());
+  const ownerTitle =
+    [profile.businessName, profile.fullName || 'حسابداری کوچک من'].filter(Boolean).join(' · ');
 
-  const handlePrintPdf = () => {
-    window.print();
-  };
-
-  const handleShare = async () => {
-    let title = '';
-    let text = '';
-
+  const buildPdfSpec = (): {
+    spec: PrintableDocumentSpec;
+    fileName: string;
+    shareTitle: string;
+    shareCaption: string;
+  } => {
     if (mode === 'invoice' && trade) {
       const isSale = trade.type === 'sale';
       const paid =
@@ -64,118 +79,316 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
           ? 0
           : trade.totalAmount;
       const remaining = Math.max(0, trade.totalAmount - paid);
+      const bankName = banks.find((b) => b.id === trade.bankId)?.name || '—';
+      const docTitle = isSale ? 'فاکتور رسمی فروش کالا' : 'فاکتور خرید کالا';
 
-      title = `${isSale ? 'فاکتور فروش' : 'فاکتور خرید'} — ${trade.partyName}`;
-      const lines = [
-        `🧾 ${isSale ? 'فاکتور فروش' : 'فاکتور خرید'} — ${
-          profile.businessName || profile.fullName || 'حسابداری کوچک من'
-        }`,
-        `👤 طرف حساب: ${trade.partyName}${party?.phone ? ` (${toPersianDigits(party.phone)})` : ''}`,
-        `📅 تاریخ: ${formatJalaliDateTime(trade.date)}`,
-        `━━━━━━━━━━━━━━`,
-        ...trade.items.map(
-          (it, idx) =>
-            `${toPersianDigits(idx + 1)}. ${it.productName} (${toPersianDigits(it.quantity)} ${
-              it.unit
-            } × ${formatCurrency(it.unitPrice, displayCurrency)}) = ${formatCurrency(
-              it.lineTotal,
-              displayCurrency
-            )}`
-        ),
-        `━━━━━━━━━━━━━━`,
-        trade.discount > 0 ? `تخفیف: ${formatCurrency(trade.discount, displayCurrency)}` : '',
-        `💰 جمع کل فاکتور: ${formatCurrency(trade.totalAmount, displayCurrency)}`,
-        `✅ پرداخت‌شده: ${formatCurrency(paid, displayCurrency)}`,
-        remaining > 0 ? `⏳ مانده نسیه: ${formatCurrency(remaining, displayCurrency)}` : '✨ وضعیت: تسویه کامل',
-        trade.note ? `📝 توضیحات: ${trade.note}` : '',
-      ].filter(Boolean);
-      text = lines.join('\n');
-    } else if (mode === 'party_statement' && ledger) {
-      const statusText =
-        ledger.status === 'debtor'
-          ? `بدهکار به ما (${formatCurrency(ledger.balance, displayCurrency)})`
-          : ledger.status === 'creditor'
-          ? `طلبکار از ما (${formatCurrency(Math.abs(ledger.balance), displayCurrency)})`
-          : 'تسویه کامل';
+      const spec: PrintableDocumentSpec = {
+        title: docTitle,
+        subtitle: ownerTitle,
+        metaRightLines: [
+          `${isSale ? 'خریدار / مشتری' : 'فروشنده / تامین‌کننده'}: ${trade.partyName}`,
+          party?.phone ? `تلفن طرف حساب: ${toPersianDigits(party.phone)}` : `حساب مرتبط: ${bankName}`,
+        ],
+        metaLeftLines: [
+          `تاریخ فاکتور: ${formatJalaliDateTime(trade.date)}`,
+          `شماره فاکتور: #${toPersianDigits(trade.id.slice(-6))}`,
+        ],
+        kpis: [
+          {
+            label: 'بدهکار (مبلغ فاکتور)',
+            value: formatCurrency(trade.totalAmount, displayCurrency),
+            tone: 'amber',
+          },
+          {
+            label: 'بستانکار (پرداخت‌شده)',
+            value: formatCurrency(paid, displayCurrency),
+            tone: 'emerald',
+          },
+          {
+            label: remaining > 0 ? 'مانده بدهکار (نسیه)' : 'وضعیت حساب فاکتور',
+            value: remaining > 0 ? formatCurrency(remaining, displayCurrency) : 'تسویه کامل',
+            tone: remaining > 0 ? 'rose' : 'emerald',
+          },
+        ],
+        columns: [
+          { header: 'ردیف', widthWeight: 8, align: 'center' },
+          { header: 'شرح کالا / خدمات', widthWeight: 32, align: 'right' },
+          { header: 'تعداد', widthWeight: 12, align: 'center' },
+          { header: 'فی واحد', widthWeight: 16, align: 'center' },
+          { header: 'بدهکار (مبلغ)', widthWeight: 16, align: 'center' },
+          { header: 'بستانکار (تسویه)', widthWeight: 16, align: 'left' },
+        ],
+        rows: [
+          ...trade.items.map((it, idx) => [
+            { text: toPersianDigits(idx + 1), align: 'center' as const },
+            { text: it.productName, tone: 'bold' as const },
+            {
+              text: `${toPersianDigits(it.quantity)} ${it.unit}`,
+              align: 'center' as const,
+            },
+            {
+              text: formatCurrency(it.unitPrice, displayCurrency),
+              align: 'center' as const,
+            },
+            {
+              text: formatCurrency(it.lineTotal, displayCurrency),
+              tone: 'rose' as const,
+              align: 'center' as const,
+            },
+            {
+              text: '—',
+              align: 'left' as const,
+            },
+          ]),
+          ...(paid > 0
+            ? [
+                [
+                  { text: '—', align: 'center' as const },
+                  {
+                    text: `دریافت / پرداخت وجه (${bankName})`,
+                    tone: 'emerald' as const,
+                  },
+                  { text: '—', align: 'center' as const },
+                  { text: '—', align: 'center' as const },
+                  { text: '—', align: 'center' as const },
+                  {
+                    text: formatCurrency(paid, displayCurrency),
+                    tone: 'emerald' as const,
+                    align: 'left' as const,
+                  },
+                ],
+              ]
+            : []),
+        ],
+        footerSummaryRow: [
+          { text: '', align: 'center' },
+          {
+            text:
+              remaining > 0
+                ? `جمع کل (مانده نسیه: ${formatCurrency(remaining, displayCurrency)})`
+                : 'جمع کل (تسویه کامل)',
+            tone: 'bold',
+          },
+          { text: '', align: 'center' },
+          {
+            text:
+              trade.discount > 0
+                ? `تخفیف: ${formatCurrency(trade.discount, displayCurrency)}`
+                : '',
+            align: 'center',
+          },
+          {
+            text: formatCurrency(trade.totalAmount, displayCurrency),
+            tone: 'rose',
+            align: 'center',
+          },
+          {
+            text: formatCurrency(paid, displayCurrency),
+            tone: 'emerald',
+            align: 'left',
+          },
+        ],
+        extraNotes: trade.note ? [`توضیحات فاکتور: ${trade.note}`] : undefined,
+        rightSignatureLabel: `مهر و امضای فروشنده (${profile.fullName || '................'})`,
+        leftSignatureLabel: `امضای خریدار (${trade.partyName})`,
+      };
 
-      title = `صورت‌حساب مشتری — ${ledger.party.name}`;
-      const lines = [
-        `📒 صورت‌حساب مشتری — ${profile.businessName || profile.fullName || 'حسابداری کوچک من'}`,
-        `👤 طرف حساب: ${ledger.party.name}${
-          ledger.party.phone ? ` (${toPersianDigits(ledger.party.phone)})` : ''
-        }`,
-        `📅 تاریخ صدور: ${todayStr}`,
-        `━━━━━━━━━━━━━━`,
-        `وضعیت فعلی: ${statusText}`,
-        ledger.totalSales > 0
-          ? `جمع فاکتورهای فروش: ${formatCurrency(ledger.totalSales, displayCurrency)}`
-          : '',
-        ledger.totalReceived > 0
-          ? `جمع دریافتی‌ها: ${formatCurrency(ledger.totalReceived, displayCurrency)}`
-          : '',
-        ledger.totalPurchases > 0
-          ? `جمع خریدها: ${formatCurrency(ledger.totalPurchases, displayCurrency)}`
-          : '',
-        ledger.totalPaid > 0
-          ? `جمع پرداختی‌ها: ${formatCurrency(ledger.totalPaid, displayCurrency)}`
-          : '',
-        `━━━━━━━━━━━━━━`,
-        ...ledger.entries.slice(-10).map((e) => {
-          const dt = e.date ? formatJalaliNumeric(e.date) : 'اول دوره';
-          const amt =
-            e.debit > 0
-              ? `بدهکار ${formatCurrency(e.debit, displayCurrency)}`
-              : `بستانکار ${formatCurrency(e.credit, displayCurrency)}`;
-          return `• ${dt} | ${e.title}: ${amt}`;
-        }),
-      ].filter(Boolean);
-      text = lines.join('\n');
+      const fileName = `faktor-${trade.id.slice(-6)}.pdf`;
+      const shareTitle = `${docTitle} — ${trade.partyName}`;
+      const shareCaption = `${shareTitle}\nمبلغ کل: ${formatCurrency(
+        trade.totalAmount,
+        displayCurrency
+      )} | پرداخت‌شده: ${formatCurrency(paid, displayCurrency)}${
+        remaining > 0 ? ` | مانده نسیه: ${formatCurrency(remaining, displayCurrency)}` : ''
+      }`;
+      return { spec, fileName, shareTitle, shareCaption };
     }
 
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, text });
-        setFeedback('برای ارسال در واتساپ یا ایتا آماده شد.');
-        return;
-      } catch {
-        // Fallback to clipboard
-      }
-    }
+    // Party Statement (صورت‌حساب مشتری / طرف‌حساب)
+    const l = ledger!;
+    const totalDebit = l.entries.reduce((s, e) => s + e.debit, 0);
+    const totalCredit = l.entries.reduce((s, e) => s + e.credit, 0);
+    const statusLabel =
+      l.status === 'debtor'
+        ? `${formatCurrency(Math.abs(l.balance), displayCurrency)} بدهکار`
+        : l.status === 'creditor'
+        ? `${formatCurrency(Math.abs(l.balance), displayCurrency)} بستانکار`
+        : 'تسویه کامل';
 
+    const spec: PrintableDocumentSpec = {
+      title: `صورت‌حساب مشتری / طرف‌حساب — ${l.party.name}`,
+      subtitle: ownerTitle,
+      metaRightLines: [
+        `نام طرف حساب: ${l.party.name}`,
+        l.party.phone ? `شماره تماس: ${toPersianDigits(l.party.phone)}` : 'دفتر معین اشخاص',
+      ],
+      metaLeftLines: [
+        `تاریخ صدور صورت‌حساب: ${todayStr}`,
+        `تعداد گردش: ${toPersianDigits(l.entries.length)} ردیف`,
+      ],
+      kpis: [
+        {
+          label: 'جمع ستون بدهکار',
+          value: formatCurrency(totalDebit, displayCurrency),
+          tone: 'rose',
+        },
+        {
+          label: 'جمع ستون بستانکار',
+          value: formatCurrency(totalCredit, displayCurrency),
+          tone: 'emerald',
+        },
+        {
+          label:
+            l.status === 'debtor'
+              ? 'مانده نهایی (بدهکار به ما)'
+              : l.status === 'creditor'
+              ? 'مانده نهایی (طلبکار از ما)'
+              : 'وضعیت حساب',
+          value: statusLabel,
+          tone: l.status === 'debtor' ? 'amber' : l.status === 'creditor' ? 'rose' : 'emerald',
+        },
+      ],
+      columns: [
+        { header: 'تاریخ', widthWeight: 14, align: 'right' },
+        { header: 'شرح گردش و سند', widthWeight: 32, align: 'right' },
+        { header: 'بدهکار', widthWeight: 18, align: 'center' },
+        { header: 'بستانکار', widthWeight: 18, align: 'center' },
+        { header: 'مانده', widthWeight: 18, align: 'left' },
+      ],
+      rows: l.entries.map((entry) => [
+        { text: entry.date ? formatJalaliNumeric(entry.date) : 'اول دوره' },
+        {
+          text: entry.title,
+          subText: entry.note || undefined,
+          tone: 'bold',
+        },
+        {
+          text: entry.debit > 0 ? formatCurrency(entry.debit, displayCurrency) : '—',
+          tone: entry.debit > 0 ? 'rose' : 'slate',
+          align: 'center',
+        },
+        {
+          text: entry.credit > 0 ? formatCurrency(entry.credit, displayCurrency) : '—',
+          tone: entry.credit > 0 ? 'emerald' : 'slate',
+          align: 'center',
+        },
+        {
+          text:
+            entry.runningBalance === 0
+              ? 'تسویه'
+              : `${formatCurrency(Math.abs(entry.runningBalance), displayCurrency)} ${
+                  entry.runningBalance > 0 ? 'بد' : 'بس'
+                }`,
+          tone:
+            entry.runningBalance > 0
+              ? 'rose'
+              : entry.runningBalance < 0
+              ? 'emerald'
+              : 'slate',
+          align: 'left',
+        },
+      ]),
+      footerSummaryRow: [
+        { text: 'جمع کل', tone: 'bold' },
+        { text: `${toPersianDigits(l.entries.length)} ردیف گردش` },
+        {
+          text: formatCurrency(totalDebit, displayCurrency),
+          tone: 'rose',
+          align: 'center',
+        },
+        {
+          text: formatCurrency(totalCredit, displayCurrency),
+          tone: 'emerald',
+          align: 'center',
+        },
+        {
+          text: statusLabel,
+          tone: l.status === 'debtor' ? 'rose' : l.status === 'creditor' ? 'emerald' : 'bold',
+          align: 'left',
+        },
+      ],
+      rightSignatureLabel: `تنظیم‌کننده: ${profile.fullName || '...........................'}`,
+      leftSignatureLabel: `تایید طرف حساب (${l.party.name}): ...........................`,
+    };
+
+    const fileName = `soorat-hesab-moshtari-${l.party.id.slice(-5)}.pdf`;
+    const shareTitle = `صورت‌حساب مشتری — ${l.party.name}`;
+    const shareCaption = `${shareTitle}\nجمع بدهکار: ${formatCurrency(
+      totalDebit,
+      displayCurrency
+    )} | جمع بستانکار: ${formatCurrency(totalCredit, displayCurrency)} | مانده: ${statusLabel}`;
+
+    return { spec, fileName, shareTitle, shareCaption };
+  };
+
+  const handleDownloadPdf = async () => {
+    setBusyAction('pdf');
+    setFeedback(null);
     try {
-      await navigator.clipboard.writeText(text);
-      setFeedback('متن شیک فاکتور / صورت‌حساب کپی شد؛ در واتساپ یا ایتا Paste کنید.');
-    } catch {
-      setFeedback('از دکمه «چاپ / ذخیره PDF» برای ارسال فایل استفاده کنید.');
+      const { spec, fileName } = buildPdfSpec();
+      const ok = await exportAndDownloadPdf(spec, fileName);
+      setFeedback(
+        ok
+          ? 'فایل PDF با موفقیت ساخته و در پوشه دانلودها (Downloads) ذخیره شد.'
+          : 'خطا در ساخت فایل PDF.'
+      );
+    } finally {
+      setBusyAction(null);
     }
+  };
+
+  const handleSharePdfFile = async () => {
+    setBusyAction('share');
+    setFeedback(null);
+    try {
+      const { spec, fileName, shareTitle, shareCaption } = buildPdfSpec();
+      const res = await exportAndSharePdfFile(spec, fileName, shareTitle, shareCaption);
+      if (res.ok) {
+        setFeedback(
+          res.method === 'download_fallback'
+            ? 'فایل PDF دانلود شد و آماده ارسال در واتساپ یا ایتا است.'
+            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ واتساپ، ایتا یا تلگرام را انتخاب کنید.'
+        );
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePrint = () => {
+    if (isRunningInAndroidApk() && window.AndroidBridge?.printCurrentPage) {
+      window.AndroidBridge.printCurrentPage('Hesabdari_Invoice');
+      return;
+    }
+    window.print();
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/55 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="print-only-sheet w-full sm:max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl space-y-5"
+        className="print-only-sheet w-full sm:max-w-2xl max-h-[95vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header (Hidden in Print) */}
         <div className="no-print space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
                 {mode === 'invoice'
-                  ? 'پیش‌نمایش و ارسال فاکتور تکی'
-                  : 'صورت‌حساب کامل مشتری / طرف‌حساب'}
+                  ? 'فاکتور رسمی در قاب موبایل · خروجی PDF و ارسال فایل'
+                  : 'صورت‌حساب دو ستونی مشتری (بدهکار / بستانکار)'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                آماده ذخیره به صورت PDF یا ارسال مستقیم در واتساپ و ایتا
+                با دو انگشت روی برگه زوم کنید، خروجی PDF بگیرید یا مستقیم فایل را به واتساپ و ایتا بفرستید
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0"
               aria-label="بستن"
             >
               <X className="w-5 h-5" />
@@ -185,19 +398,35 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handlePrintPdf}
-              className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 flex items-center gap-1.5"
-            >
-              <Printer className="w-4 h-4" />
-              <span>چاپ / ذخیره PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              className="h-10 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1.5"
+              disabled={busyAction !== null}
+              onClick={() => void handleSharePdfFile()}
+              className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold hover:bg-teal-700 disabled:opacity-60 shadow-sm flex items-center gap-1.5"
             >
               <Share2 className="w-4 h-4" />
-              <span>ارسال در واتساپ / ایتا</span>
+              <span>
+                {busyAction === 'share'
+                  ? 'در حال آماده‌سازی فایل...'
+                  : 'ارسال فایل (واتساپ / ایتا)'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void handleDownloadPdf()}
+              className="h-10 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-60 flex items-center gap-1.5"
+            >
+              <FileDown className="w-4 h-4 text-amber-400" />
+              <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود PDF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              <span>چاپ</span>
             </button>
           </div>
 
@@ -208,255 +437,345 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
           )}
         </div>
 
-        {/* Printable Sheet */}
-        {mode === 'invoice' && trade && (() => {
-          const isSale = trade.type === 'sale';
-          const paid =
-            typeof trade.paidAmount === 'number'
-              ? trade.paidAmount
-              : trade.paymentMode === 'credit'
-              ? 0
-              : trade.totalAmount;
-          const remaining = Math.max(0, trade.totalAmount - paid);
-          const bankName = banks.find((b) => b.id === trade.bankId)?.name || '—';
+        {/* Mobile Statement Frame with Pinch-to-Zoom */}
+        <MobileStatementFrame
+          badgeText={
+            mode === 'invoice'
+              ? 'قاب موبایل فاکتور · با دو انگشت زوم کنید'
+              : 'قاب موبایل صورت‌حساب مشتری · با دو انگشت زوم کنید'
+          }
+        >
+          {mode === 'invoice' &&
+            trade &&
+            (() => {
+              const isSale = trade.type === 'sale';
+              const paid =
+                typeof trade.paidAmount === 'number'
+                  ? trade.paidAmount
+                  : trade.paymentMode === 'credit'
+                  ? 0
+                  : trade.totalAmount;
+              const remaining = Math.max(0, trade.totalAmount - paid);
+              const bankName = banks.find((b) => b.id === trade.bankId)?.name || '—';
 
-          return (
-            <div className="rounded-2xl border border-slate-200 bg-white text-slate-900 p-5 sm:p-6 space-y-5">
-              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-                <div>
-                  <div className="text-base font-extrabold text-slate-900">
-                    {isSale ? 'فاکتور فروش کالا' : 'فاکتور خرید کالا'}
+              return (
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
+                    <div>
+                      <div className="text-sm sm:text-base font-extrabold text-slate-900">
+                        {isSale ? 'فاکتور فروش کالا' : 'فاکتور خرید کالا'}
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-1 font-medium">
+                        {ownerTitle}
+                      </div>
+                    </div>
+                    <div className="text-left text-[11px] text-slate-600 space-y-0.5 shrink-0">
+                      <div>تاریخ: {formatJalaliDateTime(trade.date)}</div>
+                      <div className="tabular-nums font-bold text-slate-800">
+                        شماره: #{toPersianDigits(trade.id.slice(-6))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    {profile.businessName ? `${profile.businessName} · ` : ''}
-                    {profile.fullName || 'حسابداری کوچک من'}
-                    {profile.phone ? ` · ${toPersianDigits(profile.phone)}` : ''}
+
+                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px]">
+                    <div>
+                      <span className="text-slate-500">
+                        {isSale ? 'مشتری: ' : 'تامین‌کننده: '}
+                      </span>
+                      <strong className="text-slate-900">{trade.partyName}</strong>
+                    </div>
+                    {party?.phone ? (
+                      <div className="text-left tabular-nums">
+                        <span className="text-slate-500">تلفن: </span>
+                        <strong dir="ltr">{toPersianDigits(party.phone)}</strong>
+                      </div>
+                    ) : (
+                      <div className="text-left">
+                        <span className="text-slate-500">حساب: </span>
+                        <strong>{bankName}</strong>
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="text-left text-xs text-slate-600 space-y-0.5 shrink-0">
-                  <div>تاریخ: {formatJalaliDateTime(trade.date)}</div>
-                  <div className="tabular-nums">
-                    شماره سند: {toPersianDigits(trade.id.slice(-6))}
+
+                  {/* Invoice Items Table */}
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <table className="w-full text-right text-[11px] border-collapse">
+                      <thead>
+                        <tr className="bg-slate-900 text-white">
+                          <th className="py-2 px-2 font-bold border-l border-slate-700 text-center">
+                            #
+                          </th>
+                          <th className="py-2 px-2 font-bold border-l border-slate-700">
+                            شرح کالا
+                          </th>
+                          <th className="py-2 px-2 font-bold border-l border-slate-700 text-center">
+                            تعداد
+                          </th>
+                          <th className="py-2 px-2 font-bold border-l border-slate-700 text-center">
+                            فی واحد
+                          </th>
+                          <th className="py-2 px-2 font-bold text-left">مبلغ کل</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {trade.items.map((it, idx) => (
+                          <tr
+                            key={`${it.productId}-${idx}`}
+                            className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}
+                          >
+                            <td className="py-2 px-2 tabular-nums text-center border-l border-slate-200">
+                              {toPersianDigits(idx + 1)}
+                            </td>
+                            <td className="py-2 px-2 font-bold border-l border-slate-200 text-slate-900">
+                              {it.productName}
+                            </td>
+                            <td className="py-2 px-2 tabular-nums text-center whitespace-nowrap border-l border-slate-200">
+                              {toPersianDigits(it.quantity)} {it.unit}
+                            </td>
+                            <td className="py-2 px-2 tabular-nums text-center whitespace-nowrap border-l border-slate-200">
+                              {formatCurrency(it.unitPrice, displayCurrency)}
+                            </td>
+                            <td className="py-2 px-2 text-left font-extrabold tabular-nums whitespace-nowrap text-slate-900">
+                              {formatCurrency(it.lineTotal, displayCurrency)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs">
-                <div>
-                  <span className="text-slate-500">
-                    {isSale ? 'خریدار / مشتری: ' : 'فروشنده / تامین‌کننده: '}
-                  </span>
-                  <strong className="text-slate-900">{trade.partyName}</strong>
-                </div>
-                {party?.phone && (
-                  <div className="sm:text-left tabular-nums">
-                    <span className="text-slate-500">تلفن: </span>
-                    <strong dir="ltr">{toPersianDigits(party.phone)}</strong>
+                  {/* Side-by-Side Two-Column Debit (بدهکار) & Credit (بستانکار) Settlement Box */}
+                  <div className="rounded-xl border border-slate-300 overflow-hidden">
+                    <table className="w-full text-right text-[11px] border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 border-b border-slate-300 text-slate-800">
+                          <th className="py-2 px-2.5 font-extrabold border-l border-slate-300">
+                            شرح تسویه فاکتور
+                          </th>
+                          <th className="py-2 px-2.5 font-extrabold text-center border-l border-slate-300 text-rose-700 bg-rose-50">
+                            بدهکار
+                          </th>
+                          <th className="py-2 px-2.5 font-extrabold text-center border-l border-slate-300 text-emerald-700 bg-emerald-50">
+                            بستانکار
+                          </th>
+                          <th className="py-2 px-2.5 font-extrabold text-left">مانده</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        <tr>
+                          <td className="py-2 px-2.5 font-semibold border-l border-slate-200">
+                            جمع کل فاکتور پس از تخفیف
+                          </td>
+                          <td className="py-2 px-2.5 text-center font-extrabold tabular-nums border-l border-slate-200 text-rose-700 bg-rose-50/40">
+                            {formatCurrency(trade.totalAmount, displayCurrency)}
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-slate-400 border-l border-slate-200">
+                            —
+                          </td>
+                          <td className="py-2 px-2.5 text-left font-bold tabular-nums text-rose-700">
+                            {formatCurrency(trade.totalAmount, displayCurrency)} بد
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2 px-2.5 font-semibold border-l border-slate-200">
+                            مبلغ پرداخت‌شده ({bankName})
+                          </td>
+                          <td className="py-2 px-2.5 text-center text-slate-400 border-l border-slate-200">
+                            —
+                          </td>
+                          <td className="py-2 px-2.5 text-center font-extrabold tabular-nums border-l border-slate-200 text-emerald-700 bg-emerald-50/40">
+                            {paid > 0 ? formatCurrency(paid, displayCurrency) : '۰'}
+                          </td>
+                          <td className="py-2 px-2.5 text-left font-extrabold tabular-nums">
+                            {remaining === 0
+                              ? 'تسویه کامل'
+                              : `${formatCurrency(remaining, displayCurrency)} بد`}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
-                )}
-                <div>
-                  <span className="text-slate-500">روش تسویه: </span>
-                  <strong>
-                    {remaining === 0 ? 'نقدی / تسویه کامل' : paid === 0 ? 'نسیه کامل' : 'پرداخت جزئی (نسیه)'}
-                  </strong>
-                </div>
-                {paid > 0 && (
-                  <div className="sm:text-left">
-                    <span className="text-slate-500">حساب مرتبط: </span>
-                    <strong>{bankName}</strong>
-                  </div>
-                )}
-              </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-300 text-slate-600">
-                      <th className="py-2 px-2 font-bold">ردیف</th>
-                      <th className="py-2 px-2 font-bold">شرح کالا</th>
-                      <th className="py-2 px-2 font-bold">تعداد</th>
-                      <th className="py-2 px-2 font-bold">فی واحد</th>
-                      <th className="py-2 px-2 font-bold text-left">مبلغ کل</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {trade.items.map((it, idx) => (
-                      <tr key={`${it.productId}-${idx}`}>
-                        <td className="py-2.5 px-2 tabular-nums">{toPersianDigits(idx + 1)}</td>
-                        <td className="py-2.5 px-2 font-semibold">{it.productName}</td>
-                        <td className="py-2.5 px-2 tabular-nums whitespace-nowrap">
-                          {toPersianDigits(it.quantity)} {it.unit}
-                        </td>
-                        <td className="py-2.5 px-2 tabular-nums whitespace-nowrap">
-                          {formatCurrency(it.unitPrice, displayCurrency)}
-                        </td>
-                        <td className="py-2.5 px-2 text-left font-bold tabular-nums whitespace-nowrap">
-                          {formatCurrency(it.lineTotal, displayCurrency)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-                {trade.discount > 0 && (
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>تخفیف:</span>
-                    <span className="tabular-nums font-semibold">
-                      − {formatCurrency(trade.discount, displayCurrency)}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-sm font-extrabold text-slate-900">
-                  <span>جمع کل فاکتور:</span>
-                  <span className="tabular-nums">
-                    {formatCurrency(trade.totalAmount, displayCurrency)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-emerald-700 font-bold">
-                  <span>مبلغ پرداخت‌شده:</span>
-                  <span className="tabular-nums">{formatCurrency(paid, displayCurrency)}</span>
-                </div>
-                {remaining > 0 && (
-                  <div className="flex items-center justify-between text-rose-700 font-extrabold pt-1 border-t border-slate-200">
-                    <span>مانده نسیه قابل تسویه:</span>
-                    <span className="tabular-nums">
-                      {formatCurrency(remaining, displayCurrency)}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {trade.note && (
-                <div className="text-xs text-slate-600">
-                  <strong>توضیحات: </strong>
-                  {trade.note}
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-6 pt-6 border-t border-slate-200 text-xs text-slate-500">
-                <div>مهر و امضای فروشنده: ...........................</div>
-                <div className="text-left">امضای خریدار: ...........................</div>
-              </div>
-            </div>
-          );
-        })()}
-
-        {mode === 'party_statement' && ledger && (
-          <div className="rounded-2xl border border-slate-200 bg-white text-slate-900 p-5 sm:p-6 space-y-5">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <div className="text-base font-extrabold text-slate-900">
-                  صورت‌حساب مشتری / طرف‌حساب
-                </div>
-                <div className="text-xs text-slate-600 mt-1">
-                  {profile.businessName ? `${profile.businessName} · ` : ''}
-                  {profile.fullName || 'حسابداری کوچک من'}
-                </div>
-              </div>
-              <div className="text-left text-xs text-slate-600 space-y-0.5 shrink-0">
-                <div>طرف حساب: {ledger.party.name}</div>
-                {ledger.party.phone && (
-                  <div className="tabular-nums">تلفن: {toPersianDigits(ledger.party.phone)}</div>
-                )}
-                <div>تاریخ صدور: {todayStr}</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="text-[11px] text-slate-500">جمع فروش / بدهکار</div>
-                <div className="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums mt-1">
-                  {formatCurrency(ledger.totalSales + ledger.totalPaid, displayCurrency)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="text-[11px] text-slate-500">جمع دریافتی / بستانکار</div>
-                <div className="text-xs sm:text-sm font-extrabold text-emerald-700 tabular-nums mt-1">
-                  {formatCurrency(ledger.totalReceived + ledger.totalPurchases, displayCurrency)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="text-[11px] text-slate-500">
-                  {ledger.status === 'debtor'
-                    ? 'مانده بدهکار (طلب ما)'
-                    : ledger.status === 'creditor'
-                    ? 'مانده طلبکار (بدهی ما)'
-                    : 'وضعیت حساب'}
-                </div>
-                <div
-                  className={`text-xs sm:text-sm font-extrabold tabular-nums mt-1 ${
-                    ledger.status === 'debtor'
-                      ? 'text-amber-700'
-                      : ledger.status === 'creditor'
-                      ? 'text-rose-700'
-                      : 'text-emerald-700'
-                  }`}
-                >
-                  {ledger.status === 'settled'
-                    ? 'تسویه کامل'
-                    : formatCurrency(Math.abs(ledger.balance), displayCurrency)}
-                </div>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-300 text-slate-600">
-                    <th className="py-2 px-2 font-bold">تاریخ</th>
-                    <th className="py-2 px-2 font-bold">شرح گردش</th>
-                    <th className="py-2 px-2 font-bold">بدهکار</th>
-                    <th className="py-2 px-2 font-bold">بستانکار</th>
-                    <th className="py-2 px-2 font-bold text-left">مانده</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {ledger.entries.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-6 text-center text-slate-400">
-                        گردشی برای این طرف‌حساب ثبت نشده است.
-                      </td>
-                    </tr>
-                  ) : (
-                    ledger.entries.map((entry) => (
-                      <tr key={entry.id}>
-                        <td className="py-2.5 px-2 tabular-nums whitespace-nowrap">
-                          {entry.date ? formatJalaliNumeric(entry.date) : 'اول دوره'}
-                        </td>
-                        <td className="py-2.5 px-2">
-                          <div className="font-semibold text-slate-900">{entry.title}</div>
-                          {entry.note && (
-                            <div className="text-[10px] text-slate-500">{entry.note}</div>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-2 tabular-nums whitespace-nowrap text-slate-800">
-                          {entry.debit > 0 ? formatCurrency(entry.debit, displayCurrency) : '—'}
-                        </td>
-                        <td className="py-2.5 px-2 tabular-nums whitespace-nowrap text-emerald-700">
-                          {entry.credit > 0 ? formatCurrency(entry.credit, displayCurrency) : '—'}
-                        </td>
-                        <td className="py-2.5 px-2 text-left font-bold tabular-nums whitespace-nowrap">
-                          {entry.runningBalance === 0
-                            ? 'تسویه'
-                            : `${formatCurrency(Math.abs(entry.runningBalance), displayCurrency)} ${
-                                entry.runningBalance > 0 ? 'بد' : 'بس'
-                              }`}
-                        </td>
-                      </tr>
-                    ))
+                  {trade.note && (
+                    <div className="text-[11px] text-slate-600 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+                      <strong>توضیحات: </strong>
+                      {trade.note}
+                    </div>
                   )}
-                </tbody>
-              </table>
-            </div>
 
-            <div className="grid grid-cols-2 gap-6 pt-6 border-t border-slate-200 text-xs text-slate-500">
-              <div>تنظیم‌کننده: {profile.fullName || '...........................'}</div>
-              <div className="text-left">تایید طرف حساب: ...........................</div>
-            </div>
-          </div>
-        )}
+                  <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 text-[11px] text-slate-500">
+                    <div>مهر و امضای فروشنده: ...........................</div>
+                    <div className="text-left">امضای خریدار: ...........................</div>
+                  </div>
+                </div>
+              );
+            })()}
+
+          {mode === 'party_statement' &&
+            ledger &&
+            (() => {
+              const totalDebit = ledger.entries.reduce((s, e) => s + e.debit, 0);
+              const totalCredit = ledger.entries.reduce((s, e) => s + e.credit, 0);
+
+              return (
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
+                    <div>
+                      <div className="text-sm sm:text-base font-extrabold text-slate-900">
+                        صورت‌حساب مشتری / طرف‌حساب
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-1 font-medium">
+                        {ownerTitle}
+                      </div>
+                    </div>
+                    <div className="text-left text-[11px] text-slate-600 space-y-0.5 shrink-0">
+                      <div className="font-bold text-slate-900">طرف حساب: {ledger.party.name}</div>
+                      {ledger.party.phone && (
+                        <div className="tabular-nums">
+                          تلفن: {toPersianDigits(ledger.party.phone)}
+                        </div>
+                      )}
+                      <div>تاریخ صدور: {todayStr}</div>
+                    </div>
+                  </div>
+
+                  {/* 3 KPI Boxes: Total Debit | Total Credit | Final Balance */}
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5">
+                      <div className="text-[10px] text-rose-700 font-semibold">جمع بدهکار</div>
+                      <div className="text-xs font-extrabold text-rose-700 tabular-nums mt-1">
+                        {formatCurrency(totalDebit, displayCurrency)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+                      <div className="text-[10px] text-emerald-700 font-semibold">جمع بستانکار</div>
+                      <div className="text-xs font-extrabold text-emerald-700 tabular-nums mt-1">
+                        {formatCurrency(totalCredit, displayCurrency)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="text-[10px] text-slate-500 font-semibold">
+                        {ledger.status === 'debtor'
+                          ? 'مانده بدهکار (طلب ما)'
+                          : ledger.status === 'creditor'
+                          ? 'مانده بستانکار (بدهی ما)'
+                          : 'وضعیت حساب'}
+                      </div>
+                      <div
+                        className={`text-xs font-extrabold tabular-nums mt-1 ${
+                          ledger.status === 'debtor'
+                            ? 'text-rose-700'
+                            : ledger.status === 'creditor'
+                            ? 'text-emerald-700'
+                            : 'text-slate-900'
+                        }`}
+                      >
+                        {ledger.status === 'settled'
+                          ? 'تسویه کامل'
+                          : formatCurrency(Math.abs(ledger.balance), displayCurrency)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Side-by-Side Two-Column Debit (بدهکار) & Credit (بستانکار) Ledger Table */}
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <table className="w-full text-right text-[11px] border-collapse">
+                      <thead>
+                        <tr className="bg-slate-900 text-white">
+                          <th className="py-2 px-2 font-bold border-l border-slate-700">تاریخ</th>
+                          <th className="py-2 px-2 font-bold border-l border-slate-700">
+                            شرح گردش
+                          </th>
+                          <th className="py-2 px-2 font-bold text-center bg-rose-950/60 border-l border-slate-700">
+                            بدهکار
+                          </th>
+                          <th className="py-2 px-2 font-bold text-center bg-emerald-950/60 border-l border-slate-700">
+                            بستانکار
+                          </th>
+                          <th className="py-2 px-2 font-bold text-left">مانده</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {ledger.entries.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-6 text-center text-slate-400">
+                              گردشی برای این طرف‌حساب ثبت نشده است.
+                            </td>
+                          </tr>
+                        ) : (
+                          ledger.entries.map((entry, idx) => (
+                            <tr
+                              key={entry.id}
+                              className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}
+                            >
+                              <td className="py-2 px-2 tabular-nums whitespace-nowrap border-l border-slate-200 text-slate-700">
+                                {entry.date ? formatJalaliNumeric(entry.date) : 'اول دوره'}
+                              </td>
+                              <td className="py-2 px-2 border-l border-slate-200">
+                                <div className="font-bold text-slate-900">{entry.title}</div>
+                                {entry.note && (
+                                  <div className="text-[10px] text-slate-500">{entry.note}</div>
+                                )}
+                              </td>
+                              <td className="py-2 px-2 text-center font-extrabold tabular-nums whitespace-nowrap border-l border-slate-200 text-rose-700 bg-rose-50/30">
+                                {entry.debit > 0
+                                  ? formatCurrency(entry.debit, displayCurrency)
+                                  : '—'}
+                              </td>
+                              <td className="py-2 px-2 text-center font-extrabold tabular-nums whitespace-nowrap border-l border-slate-200 text-emerald-700 bg-emerald-50/30">
+                                {entry.credit > 0
+                                  ? formatCurrency(entry.credit, displayCurrency)
+                                  : '—'}
+                              </td>
+                              <td className="py-2 px-2 text-left font-bold tabular-nums whitespace-nowrap text-slate-900">
+                                {entry.runningBalance === 0
+                                  ? 'تسویه'
+                                  : `${formatCurrency(
+                                      Math.abs(entry.runningBalance),
+                                      displayCurrency
+                                    )} ${entry.runningBalance > 0 ? 'بد' : 'بس'}`}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                      {ledger.entries.length > 0 && (
+                        <tfoot>
+                          <tr className="bg-slate-100 border-t-2 border-slate-300 font-extrabold text-[11px]">
+                            <td
+                              colSpan={2}
+                              className="py-2.5 px-2 border-l border-slate-300 text-slate-900"
+                            >
+                              جمع کل ({toPersianDigits(ledger.entries.length)} ردیف)
+                            </td>
+                            <td className="py-2.5 px-2 text-center tabular-nums border-l border-slate-300 text-rose-700 bg-rose-100/50">
+                              {formatCurrency(totalDebit, displayCurrency)}
+                            </td>
+                            <td className="py-2.5 px-2 text-center tabular-nums border-l border-slate-300 text-emerald-700 bg-emerald-100/50">
+                              {formatCurrency(totalCredit, displayCurrency)}
+                            </td>
+                            <td className="py-2.5 px-2 text-left tabular-nums text-slate-900">
+                              {ledger.status === 'settled'
+                                ? 'تسویه'
+                                : `${formatCurrency(
+                                    Math.abs(ledger.balance),
+                                    displayCurrency
+                                  )} ${ledger.balance > 0 ? 'بد' : 'بس'}`}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
+                    </table>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 text-[11px] text-slate-500">
+                    <div>تنظیم‌کننده: {profile.fullName || '...........................'}</div>
+                    <div className="text-left">تایید طرف حساب: ...........................</div>
+                  </div>
+                </div>
+              );
+            })()}
+        </MobileStatementFrame>
       </div>
     </div>
   );

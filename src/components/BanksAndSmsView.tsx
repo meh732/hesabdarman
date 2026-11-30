@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Building2,
   CreditCard,
+  FileText,
   MessageSquarePlus,
   Plus,
   Search,
@@ -12,6 +13,7 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { POPULAR_BANK_PRESETS } from '../data/defaults';
 import type {
   BankAccount,
   DisplayCurrency,
@@ -21,6 +23,7 @@ import type {
   TransactionCategory,
 } from '../types';
 import { formatCurrency, formatJalaliDateTime, toPersianDigits } from '../utils/jalali';
+import { registerChildBackHandler } from '../utils/notifications';
 
 interface BanksAndSmsViewProps {
   banks: BankAccount[];
@@ -32,7 +35,7 @@ interface BanksAndSmsViewProps {
   displayCurrency: DisplayCurrency;
   smsPermission: SmsPermissionStatus;
   getBankBalance: (bankId: string) => number;
-  onAddBank: (bank: Omit<BankAccount, 'id'>) => void;
+  onAddBank: (bank: Omit<BankAccount, 'id'>, defaultSenders?: string[]) => void;
   onDeleteBank: (bankId: string) => void;
   onAddSenderRule: (rule: Omit<SmsSenderRule, 'id'>) => void;
   onToggleSenderRule: (ruleId: string) => void;
@@ -42,6 +45,7 @@ interface BanksAndSmsViewProps {
   onOpenSmsImport: () => void;
   onOpenManualTx: () => void;
   onRequestSmsPermission: () => void;
+  onOpenBankStatement: (bank: BankAccount, txList: Transaction[]) => void;
 }
 
 const BANK_COLORS = ['#0D9488', '#0284C7', '#DC2626', '#D97706', '#4F46E5', '#0F172A'];
@@ -66,11 +70,26 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   onOpenSmsImport,
   onOpenManualTx,
   onRequestSmsPermission,
+  onOpenBankStatement,
 }) => {
   const [subTab, setSubTab] = useState<'ledger' | 'senders'>('ledger');
   const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdrawal' | 'pending'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAddBank, setShowAddBank] = useState(false);
+  const [showAddBank, setShowAddBank] = useState(banks.length === 0);
+
+  useEffect(() => {
+    return registerChildBackHandler(() => {
+      if (showAddBank && banks.length > 0) {
+        setShowAddBank(false);
+        return true;
+      }
+      if (subTab === 'senders') {
+        setSubTab('ledger');
+        return true;
+      }
+      return false;
+    });
+  }, [showAddBank, banks.length, subTab]);
 
   const [newBankName, setNewBankName] = useState('');
   const [newCardLast4, setNewCardLast4] = useState('');
@@ -129,12 +148,17 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
     if (!newBankName.trim()) return;
     const rawBal = Number(newInitialBalance.replace(/[^0-9]/g, '')) || 0;
     const initialToman = displayCurrency === 'rial' ? Math.round(rawBal / 10) : rawBal;
-    onAddBank({
-      name: newBankName.trim(),
-      cardLast4: newCardLast4.trim(),
-      initialBalance: initialToman,
-      accentColor: newBankColor,
-    });
+    const matchedPreset = POPULAR_BANK_PRESETS.find((p) => p.name === newBankName.trim());
+    onAddBank(
+      {
+        name: newBankName.trim(),
+        cardLast4: newCardLast4.trim(),
+        initialBalance: initialToman,
+        accentColor: newBankColor,
+        isCash: matchedPreset?.isCash,
+      },
+      matchedPreset?.senderIdentifier ? [matchedPreset.senderIdentifier] : undefined
+    );
     setNewBankName('');
     setNewCardLast4('');
     setNewInitialBalance('');
@@ -253,8 +277,37 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
               onSubmit={handleCreateBank}
               className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-4"
             >
-              <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                تعریف حساب بانکی جدید
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  تعریف حساب بانکی یا صندوق نقدی جدید
+                </div>
+                <span className="text-[11px] text-slate-500">
+                  انتخاب سریع بانک‌های پرتکرار یا ثبت دلخواه:
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {POPULAR_BANK_PRESETS.map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() => {
+                      setNewBankName(preset.name);
+                      setNewBankColor(preset.accentColor);
+                    }}
+                    className={`h-8 px-3 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      newBankName === preset.name
+                        ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:border-teal-400'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: preset.accentColor }}
+                    />
+                    <span>{preset.name}</span>
+                  </button>
+                ))}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
@@ -347,7 +400,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 text-xs">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 block">کل واریزها</span>
                     <span className="font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -361,6 +414,16 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       − {formatCurrency(bankStats.withdrawals, displayCurrency)}
                     </span>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenBankStatement(activeBank, bankTransactions)}
+                    className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>صورت‌حساب بانک (PDF / اشتراک)</span>
+                  </button>
+
                   {banks.length > 1 && (
                     <button
                       type="button"

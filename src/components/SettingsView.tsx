@@ -61,6 +61,7 @@ interface SettingsViewProps {
   onDownloadBackup: () => void;
   onImportBackup: (data: AppData) => void;
   onResetDefaults: () => void;
+  onLoadSampleData?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -86,6 +87,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onDownloadBackup,
   onImportBackup,
   onResetDefaults,
+  onLoadSampleData,
 }) => {
   const [fullName, setFullName] = useState(data.profile.fullName);
   const [businessName, setBusinessName] = useState(data.profile.businessName);
@@ -625,20 +627,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <p className="text-xs text-teal-700 dark:text-teal-400 font-medium">{backupMessage}</p>
           )}
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
             {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1.5 hover:underline"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>بازگردانی به اطلاعات نمونه اولیه</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="text-xs text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1.5 hover:underline"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>پاک‌سازی کامل دیتابیس و شروع از صفر (خام)</span>
+                </button>
+
+                {onLoadSampleData && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onLoadSampleData();
+                      setBackupMessage('داده‌های نمونه آزمایشی بارگذاری شد.');
+                    }}
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 font-medium hover:underline"
+                  >
+                    بارگذاری داده‌های نمونه آزمایشی
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 p-3 rounded-xl">
                 <span className="text-xs text-rose-800 dark:text-rose-200">
-                  مطمئن هستید؟ تغییرات فعلی پاک می‌شوند.
+                  مطمئن هستید؟ تمام اطلاعات فعلی پاک شده و تنظیمات اولیه خام باز می‌شود.
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -656,7 +673,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className="h-8 px-3 rounded-lg bg-rose-600 text-white text-xs font-semibold"
                   >
-                    بله، بازگردانی
+                    بله، پاک‌سازی کامل
                   </button>
                 </div>
               </div>

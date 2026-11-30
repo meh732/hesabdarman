@@ -28,6 +28,7 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from '../utils/jalali';
+import { registerChildBackHandler } from '../utils/notifications';
 
 interface ObligationsViewProps {
   obligations: FinancialObligation[];
@@ -79,6 +80,16 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
 }) => {
   const [filterTab, setFilterTab] = useState<FilterTab>('active');
   const [showAddForm, setShowAddForm] = useState(false);
+
+  React.useEffect(() => {
+    return registerChildBackHandler(() => {
+      if (showAddForm) {
+        setShowAddForm(false);
+        return true;
+      }
+      return false;
+    });
+  }, [showAddForm]);
 
   const [kind, setKind] = useState<ObligationKind>('sayadi_check');
   const [direction, setDirection] = useState<'payable' | 'receivable'>('payable');

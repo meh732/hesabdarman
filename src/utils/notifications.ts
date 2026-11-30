@@ -8,6 +8,14 @@ export interface AndroidBridgeInterface {
   consumePendingSms?: () => string;
   setConnectionConfig?: (mode: string, siteUrl: string, adsEnabled: boolean) => void;
   saveFileToDownloads?: (fileName: string, content: string, mimeType: string) => boolean;
+  saveBase64FileToDownloads?: (fileName: string, base64Data: string, mimeType: string) => boolean;
+  shareBase64File?: (
+    fileName: string,
+    base64Data: string,
+    mimeType: string,
+    caption: string
+  ) => boolean;
+  printCurrentPage?: (jobName: string) => void;
 }
 
 declare global {
@@ -15,7 +23,36 @@ declare global {
     AndroidBridge?: AndroidBridgeInterface;
     onAndroidSmsReceived?: (sender: string, body: string) => void;
     onAndroidSmsPermissionChanged?: (granted: boolean) => void;
+    handleAndroidBack?: () => 'handled' | 'exit' | 'unhandled';
+    __hesabdariChildBackHandlers?: Array<() => boolean>;
   }
+}
+
+export function registerChildBackHandler(handler: () => boolean): () => void {
+  if (typeof window === 'undefined') return () => {};
+  if (!window.__hesabdariChildBackHandlers) {
+    window.__hesabdariChildBackHandlers = [];
+  }
+  window.__hesabdariChildBackHandlers.push(handler);
+  return () => {
+    if (!window.__hesabdariChildBackHandlers) return;
+    window.__hesabdariChildBackHandlers = window.__hesabdariChildBackHandlers.filter(
+      (h) => h !== handler
+    );
+  };
+}
+
+export function runChildBackHandlers(): boolean {
+  if (typeof window === 'undefined' || !window.__hesabdariChildBackHandlers?.length) {
+    return false;
+  }
+  const handlers = [...window.__hesabdariChildBackHandlers];
+  for (let i = handlers.length - 1; i >= 0; i--) {
+    if (handlers[i]()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isRunningInAndroidApk(): boolean {

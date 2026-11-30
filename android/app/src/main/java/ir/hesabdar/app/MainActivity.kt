@@ -6,6 +6,7 @@ import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -15,7 +16,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.MediaStore
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -24,10 +28,12 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -106,7 +112,6 @@ class MainActivity : AppCompatActivity() {
                     input
                 )
             } catch (_: IOException) {
-                // SPA fallback for routes without a file extension
                 val lastSegment = clean.substringAfterLast('/')
                 if (!lastSegment.contains('.')) {
                     try {
@@ -149,6 +154,7 @@ class MainActivity : AppCompatActivity() {
                 "woff2" -> "font/woff2"
                 "woff" -> "font/woff"
                 "ttf" -> "font/ttf"
+                "pdf" -> "application/pdf"
                 else -> "application/octet-stream"
             }
         }
@@ -178,6 +184,8 @@ class MainActivity : AppCompatActivity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             mediaPlaybackRequiresUserGesture = false
+            builtInZoomControls = false
+            displayZoomControls = false
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -211,6 +219,13 @@ class MainActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
 
+        // Intercept hardware Back button so modals, sub-views, and tabs navigate back inside the SPA
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleSpaBackNavigation()
+            }
+        })
+
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val mode = prefs.getString(KEY_CONN_MODE, "standalone")
         val siteUrl = prefs.getString(KEY_SITE_URL, "") ?: ""
@@ -222,17 +237,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun handleSpaBackNavigation() {
+        if (!this::webView.isInitialized) {
+            finish()
+            return
+        }
+        webView.evaluateJavascript(
+            "(function(){ return window.handleAndroidBack ? window.handleAndroidBack() : 'unhandled'; })()"
+        ) { rawResult ->
+            val clean = rawResult?.trim()?.trim('"') ?: "unhandled"
+            when (clean) {
+                "handled" -> {
+                    // JS closed an open modal, sub-sheet, or went back to the previous tab
+                }
+                "exit" -> {
+                    finish()
+                }
+                else -> {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        finish()
+                    }
+                }
+            }
+        }
+    }
+
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
-    }
-
-    override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
     }
 
     fun dispatchSmsToWebView(sender: String, body: String) {
@@ -286,6 +320,40 @@ class MainActivity : AppCompatActivity() {
             .build()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(notifId, notification)
+    }
+
+    private fun decodeBase64Payload(base64Data: String): ByteArray {
+        val clean = if (base64Data.contains(",")) {
+            base64Data.substringAfter(",")
+        } else {
+            base64Data
+        }
+        return Base64.decode(clean, Base64.DEFAULT)
+    }
+
+    private fun writeBytesToDownloads(fileName: String, bytes: ByteArray, mimeType: String): Uri? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return null
+                contentResolver.openOutputStream(uri)?.use { os ->
+                    os.write(bytes)
+                }
+                uri
+            } else {
+                val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+                val outFile = File(dir, fileName)
+                outFile.writeBytes(bytes)
+                FileProvider.getUriForFile(this, "$packageName.fileprovider", outFile)
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     inner class AndroidBridge {
@@ -365,26 +433,72 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun saveFileToDownloads(fileName: String, content: String, mimeType: String): Boolean {
+            return writeBytesToDownloads(fileName, content.toByteArray(Charsets.UTF_8), mimeType) != null
+        }
+
+        @JavascriptInterface
+        fun saveBase64FileToDownloads(fileName: String, base64Data: String, mimeType: String): Boolean {
             return try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                        put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                    }
-                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: return false
-                    contentResolver.openOutputStream(uri)?.use { os ->
-                        os.write(content.toByteArray(Charsets.UTF_8))
-                    }
-                    true
-                } else {
-                    val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-                    File(dir, fileName).writeText(content, Charsets.UTF_8)
-                    true
-                }
+                val bytes = decodeBase64Payload(base64Data)
+                writeBytesToDownloads(fileName, bytes, mimeType) != null
             } catch (_: Exception) {
                 false
+            }
+        }
+
+        @JavascriptInterface
+        fun shareBase64File(fileName: String, base64Data: String, mimeType: String, caption: String): Boolean {
+            return try {
+                val bytes = decodeBase64Payload(base64Data)
+                // Save copy in Downloads AND create a FileProvider URI in cache/shared_docs for universal app sharing
+                writeBytesToDownloads(fileName, bytes, mimeType)
+                val sharedDir = File(cacheDir, "shared_docs").apply { mkdirs() }
+                val safeFile = File(sharedDir, fileName)
+                safeFile.writeBytes(bytes)
+                val contentUri = FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "$packageName.fileprovider",
+                    safeFile
+                )
+
+                runOnUiThread {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = mimeType
+                        putExtra(Intent.EXTRA_STREAM, contentUri)
+                        if (caption.isNotBlank()) {
+                            putExtra(Intent.EXTRA_TEXT, caption)
+                            putExtra(Intent.EXTRA_TITLE, caption)
+                        }
+                        clipData = ClipData.newRawUri(fileName, contentUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(shareIntent, "ارسال فایل صورت‌حساب با...").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(chooser)
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun printCurrentPage(jobName: String) {
+            runOnUiThread {
+                try {
+                    val pm = getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return@runOnUiThread
+                    val adapter = webView.createPrintDocumentAdapter(jobName.ifBlank { "Hesabdari_Document" })
+                    pm.print(
+                        jobName.ifBlank { "Hesabdari_Document" },
+                        adapter,
+                        PrintAttributes.Builder()
+                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                            .build()
+                    )
+                } catch (_: Exception) {
+                    // Ignore if print service unavailable on device
+                }
             }
         }
     }

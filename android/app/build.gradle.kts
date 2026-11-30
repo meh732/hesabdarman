@@ -11,18 +11,32 @@ android {
         applicationId = "ir.hesabdar.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {
-        val storeFilePath = System.getenv("RELEASE_STORE_FILE")
-        if (!storeFilePath.isNullOrBlank()) {
-            create("release") {
-                storeFile = file(storeFilePath)
-                storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: ""
+        create("release") {
+            val envStoreFile = System.getenv("RELEASE_STORE_FILE")
+            val resolvedFile = if (!envStoreFile.isNullOrBlank()) {
+                file(envStoreFile)
+            } else {
+                file("release-keystore.p12")
+            }
+            if (resolvedFile.exists()) {
+                storeFile = resolvedFile
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: "hesabdar_release_2026"
                 keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "hesabdar"
-                keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: ""
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: "hesabdar_release_2026"
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = true
             }
         }
     }
@@ -30,7 +44,13 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            isDebuggable = false
+            val releaseSign = signingConfigs.findByName("release")
+            signingConfig = if (releaseSign?.storeFile?.exists() == true) {
+                releaseSign
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
