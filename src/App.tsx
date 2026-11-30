@@ -1,0 +1,1636 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  FileCheck2,
+  Home,
+  Mic,
+  Plus,
+  Settings,
+  ShoppingBag,
+} from 'lucide-react';
+import { BanksAndSmsView } from './components/BanksAndSmsView';
+import { BusinessView } from './components/BusinessView';
+import { CategorizeModal } from './components/CategorizeModal';
+import { DashboardView } from './components/DashboardView';
+import { InvoiceAndPartyShareModal } from './components/InvoiceAndPartyShareModal';
+import { IosShortcutGuideModal } from './components/IosShortcutGuideModal';
+import { ManualTransactionModal } from './components/ManualTransactionModal';
+import { ObligationsView } from './components/ObligationsView';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { QuickActionSheet } from './components/QuickActionSheet';
+import { ReportsView } from './components/ReportsView';
+import { SettingsView } from './components/SettingsView';
+import { SmsImportModal } from './components/SmsImportModal';
+import { SmsPermissionModal } from './components/SmsPermissionModal';
+import { StatementAndErpModal } from './components/StatementAndErpModal';
+import { VoiceAndReceiptModal } from './components/VoiceAndReceiptModal';
+import { createInitialData } from './data/defaults';
+import type {
+  AppData,
+  AssetRates,
+  BankAccount,
+  ConnectionSettings,
+  DisplayCurrency,
+  ErpLeadRequest,
+  FinancialObligation,
+  NavTab,
+  PartyAccount,
+  PartySettlement,
+  PortfolioRates,
+  PortfolioTrade,
+  Product,
+  ReminderSettings,
+  SmsSenderRule,
+  ThemeMode,
+  TradeItem,
+  TradePaymentMode,
+  TradeRecord,
+  Transaction,
+  TransactionCategory,
+  TransactionScope,
+  TransactionSource,
+  TransactionType,
+  UserProfile,
+} from './types';
+import { formatCurrency, getTodayIsoLocal, toPersianDigits } from './utils/jalali';
+import {
+  downloadTextFile,
+  isRunningInAndroidApk,
+  requestAppNotificationPermission,
+  sendAppNotification,
+} from './utils/notifications';
+import { getAssetMeta, type PartyLedgerSummary } from './utils/portfolioMath';
+import { parseBankSms } from './utils/smsParser';
+
+const STORAGE_KEY = 'hesabdari_kochak_v1';
+
+function loadStoredData(): AppData {
+  const defaults = createInitialData();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<AppData>;
+    if (parsed && Array.isArray(parsed.banks) && Array.isArray(parsed.transactions)) {
+      const normalizedTransactions: Transaction[] = parsed.transactions.map((t) => ({
+        ...t,
+        scope: t.scope === 'company' ? 'company' : 'personal',
+      }));
+      return {
+        ...defaults,
+        ...parsed,
+        transactions: normalizedTransactions,
+        profile: parsed.profile ? { ...defaults.profile, ...parsed.profile } : defaults.profile,
+        reminders: parsed.reminders
+          ? { ...defaults.reminders, ...parsed.reminders }
+          : defaults.reminders,
+        connection: parsed.connection
+          ? { ...defaults.connection, ...parsed.connection }
+          : defaults.connection,
+        assetRates: parsed.assetRates
+          ? { ...defaults.assetRates, ...parsed.assetRates }
+          : defaults.assetRates,
+        portfolioRates: parsed.portfolioRates
+          ? { ...defaults.portfolioRates, ...parsed.portfolioRates }
+          : {
+              ...defaults.portfolioRates,
+              gold18k: parsed.assetRates?.gold18kToman || defaults.portfolioRates.gold18k,
+              usd: parsed.assetRates?.usdToman || defaults.portfolioRates.usd,
+            },
+        portfolioTrades: Array.isArray(parsed.portfolioTrades)
+          ? parsed.portfolioTrades
+          : defaults.portfolioTrades,
+        parties: Array.isArray(parsed.parties) ? parsed.parties : defaults.parties,
+        partySettlements: Array.isArray(parsed.partySettlements)
+          ? parsed.partySettlements
+          : defaults.partySettlements,
+        obligations: Array.isArray(parsed.obligations) ? parsed.obligations : defaults.obligations,
+        erpLeads: Array.isArray(parsed.erpLeads) ? parsed.erpLeads : defaults.erpLeads,
+      };
+    }
+  } catch {
+    // Fallback to starter data
+  }
+  return defaults;
+}
+
+export default function App() {
+  const [data, setData] = useState<AppData>(loadStoredData);
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [businessInitialTab, setBusinessInitialTab] = useState<'portfolio' | 'commerce'>(
+    'portfolio'
+  );
+  const [selectedBankId, setSelectedBankId] = useState<string>(
+    () => loadStoredData().banks[0]?.id || 'bank-mellat'
+  );
+
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
+  const [showSmsImportModal, setShowSmsImportModal] = useState(false);
+  const [showManualTxModal, setShowManualTxModal] = useState(false);
+  const [showQuickSheet, setShowQuickSheet] = useState(false);
+  const [voiceReceiptModal, setVoiceReceiptModal] = useState<{
+    open: boolean;
+    tab: 'voice' | 'receipt';
+  }>({ open: false, tab: 'voice' });
+  const [statementModal, setStatementModal] = useState<{
+    open: boolean;
+    mode: 'report' | 'accountant';
+    txList?: Transaction[];
+    periodLabel?: string;
+  }>({ open: false, mode: 'report' });
+  const [invoiceShareModal, setInvoiceShareModal] = useState<{
+    open: boolean;
+    mode: 'invoice' | 'party_statement';
+    trade?: TradeRecord | null;
+    party?: PartyAccount | null;
+    ledger?: PartyLedgerSummary | null;
+  }>({ open: false, mode: 'invoice' });
+  const [showIosGuideModal, setShowIosGuideModal] = useState(false);
+  const [categorizingTx, setCategorizingTx] = useState<Transaction | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 3600);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [data]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', data.theme === 'dark');
+  }, [data.theme]);
+
+  useEffect(() => {
+    if (isRunningInAndroidApk()) {
+      const [hh, mm] = data.reminders.time.split(':').map(Number);
+      window.AndroidBridge?.scheduleDailyReminder?.(
+        Number.isFinite(hh) ? hh : 21,
+        Number.isFinite(mm) ? mm : 0,
+        data.reminders.enabled
+      );
+      window.AndroidBridge?.setConnectionConfig?.(
+        data.connection.mode,
+        data.connection.siteUrl,
+        data.connection.adsEnabled
+      );
+    }
+  }, [data.reminders, data.connection]);
+
+  const processIncomingNativeSms = useCallback(
+    (sender: string, body: string, source: TransactionSource = 'sms') => {
+      setData((prev) => {
+        const parsed = parseBankSms(body, sender, prev.senderRules, prev.banks);
+        const bankId = parsed.bankId || prev.banks[0]?.id;
+        if (parsed.amountToman <= 0 || !bankId) {
+          return prev;
+        }
+        // For automatic Android receiver require matchedRule; for iOS Shortcut / clipboard allow any parsed bank SMS
+        if (source === 'sms' && !parsed.matchedRule) {
+          return prev;
+        }
+        const now = getTodayIsoLocal();
+        const newTx: Transaction = {
+          id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          bankId,
+          type: parsed.type,
+          amount: parsed.amountToman,
+          date: now,
+          categoryId: null,
+          note: '',
+          source,
+          scope: 'personal',
+          smsRaw: body,
+          smsSender: sender || 'Bank',
+          smsBalanceAfter: parsed.balanceToman,
+          createdAt: now,
+        };
+        if (prev.reminders.notifyOnSms) {
+          const bankName = prev.banks.find((b) => b.id === bankId)?.name || 'بانک';
+          const title = `${parsed.type === 'deposit' ? 'واریز' : 'برداشت'} جدید — ${bankName}`;
+          const msg = `مبلغ ${formatCurrency(parsed.amountToman, prev.displayCurrency)} · برای تعیین بابت لمس کنید`;
+          sendAppNotification(title, msg);
+        }
+        setCategorizingTx(newTx);
+        return {
+          ...prev,
+          transactions: [newTx, ...prev.transactions],
+        };
+      });
+    },
+    []
+  );
+
+  // iOS Shortcuts Deep-Link Handler: /?sms_text=...&sms_sender=...
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const smsText = params.get('sms_text');
+      const smsSender = params.get('sms_sender') || 'iOS Shortcut';
+      if (smsText && smsText.trim().length > 4) {
+        processIncomingNativeSms(smsSender, smsText.trim(), 'ios_shortcut');
+        showToast('پیامک بانکی از میانبر آیفون دریافت و ثبت شد.');
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    } catch {
+      // Ignore invalid URL query params
+    }
+  }, [processIncomingNativeSms, showToast]);
+
+  useEffect(() => {
+    window.onAndroidSmsReceived = (sender: string, body: string) => {
+      processIncomingNativeSms(sender, body, 'sms');
+    };
+    window.onAndroidSmsPermissionChanged = (granted: boolean) => {
+      setData((prev) => ({ ...prev, smsPermission: granted ? 'granted' : 'denied' }));
+    };
+
+    if (isRunningInAndroidApk() && window.AndroidBridge?.consumePendingSms) {
+      try {
+        const rawQueue = window.AndroidBridge.consumePendingSms();
+        if (rawQueue) {
+          const items = JSON.parse(rawQueue) as Array<{ sender: string; body: string }>;
+          items.forEach((item) => processIncomingNativeSms(item.sender, item.body, 'sms'));
+        }
+      } catch {
+        // Ignore parse issues
+      }
+    }
+
+    return () => {
+      delete window.onAndroidSmsReceived;
+      delete window.onAndroidSmsPermissionChanged;
+    };
+  }, [processIncomingNativeSms]);
+
+  useEffect(() => {
+    if (!data.reminders.enabled) return;
+    const interval = setInterval(() => {
+      const now = new Date();
+      const todayStr = now.toISOString().slice(0, 10);
+      const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`;
+      if (
+        currentHHMM === data.reminders.time &&
+        data.reminders.lastTriggeredDate !== todayStr
+      ) {
+        const pending = data.transactions.filter((t) => t.categoryId === null).length;
+        const body =
+          pending > 0
+            ? `شما ${toPersianDigits(pending)} تراکنش منتظر تعیین بابت دارید. اسناد امروز را ثبت کنید.`
+            : 'یادآور روزانه: هزینه و درآمدهای امروز خود را در حسابداری کوچک من ثبت کنید.';
+        sendAppNotification('یادآور ثبت سند روزانه', body);
+        showToast(body);
+        setData((prev) => ({
+          ...prev,
+          reminders: { ...prev.reminders, lastTriggeredDate: todayStr },
+        }));
+      }
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [data.reminders, data.transactions, showToast]);
+
+  // Automated Due-Date Alert for Checks, Bank Facilities & LCs (Once per day)
+  useEffect(() => {
+    if (data.reminders.notifyOnObligations === false) return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayStr = today.toISOString().slice(0, 10);
+    if (data.reminders.lastObligationAlertDate === todayStr) return;
+
+    const urgent = data.obligations.filter((o) => {
+      if (o.status !== 'upcoming') return false;
+      const target = new Date(`${o.dueDate.slice(0, 10)}T00:00:00`);
+      const diff = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      return diff <= 3;
+    });
+
+    if (urgent.length === 0) return;
+
+    const first = urgent[0];
+    const kindWord =
+      first.kind === 'lc'
+        ? 'ال‌سی'
+        : first.kind === 'installment'
+        ? 'قسط تسهیلات'
+        : first.kind === 'sayadi_check'
+        ? 'چک صیادی'
+        : 'تعهد';
+    const body =
+      urgent.length === 1
+        ? `یادآور سررسید ${kindWord}: ${first.title} (${formatCurrency(
+            first.amount,
+            data.displayCurrency
+          )})`
+        : `شما ${toPersianDigits(
+            urgent.length
+          )} چک، قسط تسهیلات یا ال‌سی با سررسید نزدیک (۳ روز آینده) دارید.`;
+
+    void sendAppNotification('یادآور سررسید چک، تسهیلات و ال‌سی', body);
+    setData((prev) => ({
+      ...prev,
+      reminders: { ...prev.reminders, lastObligationAlertDate: todayStr },
+    }));
+  }, [
+    data.obligations,
+    data.reminders.notifyOnObligations,
+    data.reminders.lastObligationAlertDate,
+    data.displayCurrency,
+  ]);
+
+  const pendingTransactions = useMemo(
+    () => data.transactions.filter((t) => t.categoryId === null),
+    [data.transactions]
+  );
+  const pendingCount = pendingTransactions.length;
+
+  const urgentObligationsCount = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return data.obligations.filter((o) => {
+      if (o.status !== 'upcoming') return false;
+      const target = new Date(`${o.dueDate.slice(0, 10)}T00:00:00`);
+      const diff = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      return diff <= 3;
+    }).length;
+  }, [data.obligations]);
+
+  const getBankBalance = (bankId: string): number => {
+    const bank = data.banks.find((b) => b.id === bankId);
+    if (!bank) return 0;
+    const delta = data.transactions
+      .filter((t) => t.bankId === bankId)
+      .reduce((sum, t) => sum + (t.type === 'deposit' ? t.amount : -t.amount), 0);
+    return bank.initialBalance + delta;
+  };
+
+  const handleNavigate = (tab: NavTab, bankId?: string) => {
+    setActiveTab(tab);
+    if (bankId) setSelectedBankId(bankId);
+  };
+
+  const handleReadClipboardSms = async () => {
+    try {
+      if (!navigator.clipboard?.readText) {
+        setShowSmsImportModal(true);
+        showToast('متن پیامک را در کادر زیر Paste کنید.');
+        return;
+      }
+      const clipText = (await navigator.clipboard.readText()).trim();
+      if (!clipText) {
+        showToast('کلیپ‌بورد خالی است. ابتدا پیامک بانکی را کپی کنید.');
+        return;
+      }
+      const parsed = parseBankSms(clipText, 'Clipboard', data.senderRules, data.banks);
+      if (parsed.amountToman <= 0) {
+        setShowSmsImportModal(true);
+        showToast('مبلغ بانکی در متن کلیپ‌بورد تشخیص داده نشد؛ دستی بررسی کنید.');
+        return;
+      }
+      processIncomingNativeSms('Clipboard', clipText, 'ios_shortcut');
+      showToast('پیامک بانکی از کلیپ‌بورد خوانده شد. لطفاً بابت آن را انتخاب کنید.');
+    } catch {
+      setShowSmsImportModal(true);
+      showToast('اجازه خواندن کلیپ‌بورد داده نشد؛ متن پیامک را در پنجره زیر بچسبانید.');
+    }
+  };
+
+  const handleDownloadBackup = () => {
+    const json = JSON.stringify(data, null, 2);
+    const ok = downloadTextFile(
+      `hesabdari-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      json,
+      'application/json'
+    );
+    showToast(ok ? 'فایل بکاپ با موفقیت ذخیره شد.' : 'خطا در ذخیره فایل بکاپ.');
+  };
+
+  const handleSaveProfileFromOnboarding = async (
+    profile: UserProfile,
+    enableNotif: boolean
+  ) => {
+    if (enableNotif) {
+      await requestAppNotificationPermission();
+    }
+    setData((prev) => ({
+      ...prev,
+      profile,
+      reminders: { ...prev.reminders, enabled: enableNotif },
+    }));
+    showToast(`خوش آمدید ${profile.fullName}! مشخصات شما ذخیره شد.`);
+  };
+
+  const handleTestNotification = async () => {
+    const perm = await requestAppNotificationPermission();
+    const body =
+      pendingCount > 0
+        ? `یادآور ثبت سند: ${toPersianDigits(pendingCount)} پیامک بانکی منتظر تعیین بابت است.`
+        : 'یادآور ثبت سند: وقت ثبت خریدها و هزینه‌های امروز است.';
+    const sent = await sendAppNotification('حسابداری کوچک من — ثبت سند', body);
+    if (sent || perm === 'granted') {
+      showToast('نوتیفیکیشن یادآور ثبت سند ارسال شد.');
+    } else {
+      showToast(body);
+    }
+  };
+
+  const handleImportSms = (payload: {
+    sender: string;
+    rawText: string;
+    bankId: string;
+    type: TransactionType;
+    amountToman: number;
+    balanceToman?: number;
+    addSenderRule?: boolean;
+    smsUnit?: 'rial' | 'toman';
+  }) => {
+    const now = getTodayIsoLocal();
+    const newTx: Transaction = {
+      id: `tx-${Date.now()}`,
+      bankId: payload.bankId,
+      type: payload.type,
+      amount: payload.amountToman,
+      date: now,
+      categoryId: null,
+      note: '',
+      source: 'sms',
+      scope: 'personal',
+      smsRaw: payload.rawText,
+      smsSender: payload.sender,
+      smsBalanceAfter: payload.balanceToman,
+      createdAt: now,
+    };
+
+    setData((prev) => {
+      const updatedRules = [...prev.senderRules];
+      if (payload.addSenderRule) {
+        updatedRules.push({
+          id: `rule-${Date.now()}`,
+          senderIdentifier: payload.sender,
+          label: payload.sender,
+          matchMode: 'contains',
+          bankId: payload.bankId,
+          smsUnit: payload.smsUnit || 'rial',
+          enabled: true,
+        });
+      }
+      return {
+        ...prev,
+        senderRules: updatedRules,
+        transactions: [newTx, ...prev.transactions],
+      };
+    });
+
+    if (data.reminders.notifyOnSms) {
+      const bankName = data.banks.find((b) => b.id === payload.bankId)?.name || 'بانک';
+      sendAppNotification(
+        `پیامک جدید ${bankName}`,
+        `${payload.type === 'deposit' ? 'واریز' : 'برداشت'} ${formatCurrency(
+          payload.amountToman,
+          data.displayCurrency
+        )} — بابت را مشخص کنید`
+      );
+    }
+
+    setShowSmsImportModal(false);
+    setCategorizingTx(newTx);
+  };
+
+  const handleQuickCategorize = (txId: string, categoryId: string) => {
+    const catName = data.categories.find((c) => c.id === categoryId)?.name || 'ثبت شد';
+    const isCompanyCat =
+      categoryId === 'cat-company-petty' ||
+      categoryId === 'cat-biz-buy' ||
+      categoryId === 'cat-biz-sell';
+    setData((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((t) =>
+        t.id === txId
+          ? {
+              ...t,
+              categoryId,
+              scope: isCompanyCat ? 'company' : t.scope,
+              reimbursed: isCompanyCat ? false : t.reimbursed,
+            }
+          : t
+      ),
+    }));
+    showToast(`تراکنش در دسته «${catName}» ثبت شد.`);
+  };
+
+  const handleSaveCategorize = (
+    txId: string,
+    categoryId: string,
+    note: string,
+    scope: TransactionScope
+  ) => {
+    setData((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((t) =>
+        t.id === txId
+          ? {
+              ...t,
+              categoryId,
+              note,
+              scope,
+              reimbursed: scope === 'company' ? t.reimbursed ?? false : undefined,
+            }
+          : t
+      ),
+    }));
+    setCategorizingTx(null);
+    showToast('بابت تراکنش با موفقیت ذخیره شد.');
+  };
+
+  const handleAddManualTx = (payload: {
+    bankId: string;
+    type: TransactionType;
+    amountToman: number;
+    categoryId: string;
+    scope: TransactionScope;
+    note: string;
+    date: string;
+  }) => {
+    const newTx: Transaction = {
+      id: `tx-${Date.now()}`,
+      bankId: payload.bankId,
+      type: payload.type,
+      amount: payload.amountToman,
+      date: payload.date,
+      categoryId: payload.categoryId,
+      note: payload.note,
+      source: 'manual',
+      scope: payload.scope,
+      reimbursed: payload.scope === 'company' && payload.type === 'withdrawal' ? false : undefined,
+      createdAt: getTodayIsoLocal(),
+    };
+    setData((prev) => ({
+      ...prev,
+      transactions: [newTx, ...prev.transactions],
+    }));
+    showToast('تراکنش دستی با موفقیت ثبت شد.');
+  };
+
+  const handleSaveVoiceOrReceiptTx = (payload: {
+    bankId: string;
+    type: TransactionType;
+    amountToman: number;
+    categoryId: string;
+    scope: TransactionScope;
+    note: string;
+    date: string;
+    source: TransactionSource;
+  }) => {
+    const newTx: Transaction = {
+      id: `tx-${Date.now()}`,
+      bankId: payload.bankId,
+      type: payload.type,
+      amount: payload.amountToman,
+      date: payload.date,
+      categoryId: payload.categoryId,
+      note: payload.note,
+      source: payload.source,
+      scope: payload.scope,
+      reimbursed: payload.scope === 'company' && payload.type === 'withdrawal' ? false : undefined,
+      createdAt: getTodayIsoLocal(),
+    };
+    setData((prev) => ({
+      ...prev,
+      transactions: [newTx, ...prev.transactions],
+    }));
+    showToast(
+      payload.source === 'voice'
+        ? 'سند صوتی با موفقیت ثبت شد.'
+        : 'سند رسید کارت‌خوان با موفقیت ثبت شد.'
+    );
+  };
+
+  const handleDeleteTransaction = (txId: string) => {
+    setData((prev) => ({
+      ...prev,
+      transactions: prev.transactions.filter((t) => t.id !== txId),
+    }));
+  };
+
+  const handleAddObligation = (obligation: Omit<FinancialObligation, 'id' | 'status'>) => {
+    const created: FinancialObligation = {
+      id: `obl-${Date.now()}`,
+      status: 'upcoming',
+      ...obligation,
+    };
+    setData((prev) => ({
+      ...prev,
+      obligations: [created, ...prev.obligations],
+    }));
+    showToast(`«${created.title}» در دفتر تعهدات ثبت شد.`);
+  };
+
+  const handleAddObligationsBatch = (
+    obligationsList: Array<Omit<FinancialObligation, 'id' | 'status'>>,
+    summaryTitle: string
+  ) => {
+    const baseTs = Date.now();
+    const createdList: FinancialObligation[] = obligationsList.map((o, idx) => ({
+      id: `obl-${baseTs}-${idx}`,
+      status: 'upcoming',
+      ...o,
+    }));
+    setData((prev) => ({
+      ...prev,
+      obligations: [...createdList, ...prev.obligations],
+    }));
+    showToast(
+      `جدول ${toPersianDigits(createdList.length)} قسط ماهانه «${summaryTitle}» خودکار ساخته شد.`
+    );
+  };
+
+  const handleSettleObligation = (obligationId: string, logBankTransaction: boolean) => {
+    const target = data.obligations.find((o) => o.id === obligationId);
+    if (!target || target.status === 'settled') return;
+
+    const now = getTodayIsoLocal();
+    const linkedTxId = `tx-obl-${Date.now()}`;
+    const newTx: Transaction | null = logBankTransaction
+      ? {
+          id: linkedTxId,
+          bankId: target.bankId || data.banks[0]?.id || 'bank-mellat',
+          type: target.direction === 'receivable' ? 'deposit' : 'withdrawal',
+          amount: target.amount,
+          date: now,
+          categoryId:
+            target.scope === 'company'
+              ? 'cat-company-petty'
+              : target.direction === 'receivable'
+              ? 'cat-service'
+              : 'cat-other',
+          note: `تسویه ${target.title} (${target.partyName})${
+            target.sayadiCode ? ` · صیاد ${target.sayadiCode}` : ''
+          }`,
+          source: 'manual',
+          scope: target.scope,
+          reimbursed:
+            target.scope === 'company' && target.direction === 'payable' ? false : undefined,
+          createdAt: now,
+        }
+      : null;
+
+    setData((prev) => ({
+      ...prev,
+      obligations: prev.obligations.map((o) =>
+        o.id === obligationId
+          ? { ...o, status: 'settled', settledTransactionId: newTx?.id }
+          : o
+      ),
+      transactions: newTx ? [newTx, ...prev.transactions] : prev.transactions,
+    }));
+    showToast(`«${target.title}» تسویه و در گردش حساب ثبت شد.`);
+  };
+
+  const handleDeleteObligation = (obligationId: string) => {
+    setData((prev) => ({
+      ...prev,
+      obligations: prev.obligations.filter((o) => o.id !== obligationId),
+    }));
+  };
+
+  const handleMarkCompanyReimbursed = (txIds: string[]) => {
+    const idSet = new Set(txIds);
+    setData((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((t) =>
+        idSet.has(t.id) ? { ...t, reimbursed: true } : t
+      ),
+    }));
+    showToast('اسناد تنخواه شرکتی به عنوان تسویه‌شده ثبت شدند.');
+  };
+
+  const handleSubmitErpLead = (lead: Omit<ErpLeadRequest, 'id' | 'createdAt'>) => {
+    const created: ErpLeadRequest = {
+      id: `lead-${Date.now()}`,
+      createdAt: getTodayIsoLocal(),
+      ...lead,
+    };
+    setData((prev) => ({
+      ...prev,
+      erpLeads: [created, ...prev.erpLeads],
+    }));
+    showToast('درخواست دمو نرم‌افزار جامع شرکتی (ERP) با موفقیت ثبت شد.');
+  };
+
+  const handleAddBank = (bank: Omit<BankAccount, 'id'>) => {
+    const created: BankAccount = { id: `bank-${Date.now()}`, ...bank };
+    setData((prev) => ({ ...prev, banks: [...prev.banks, created] }));
+    setSelectedBankId(created.id);
+    showToast(`حساب «${created.name}» اضافه شد.`);
+  };
+
+  const handleDeleteBank = (bankId: string) => {
+    setData((prev) => {
+      const remaining = prev.banks.filter((b) => b.id !== bankId);
+      if (selectedBankId === bankId && remaining[0]) {
+        setSelectedBankId(remaining[0].id);
+      }
+      return {
+        ...prev,
+        banks: remaining,
+        transactions: prev.transactions.filter((t) => t.bankId !== bankId),
+        senderRules: prev.senderRules.filter((r) => r.bankId !== bankId),
+      };
+    });
+  };
+
+  const handleAddSenderRule = (rule: Omit<SmsSenderRule, 'id'>) => {
+    setData((prev) => ({
+      ...prev,
+      senderRules: [...prev.senderRules, { id: `rule-${Date.now()}`, ...rule }],
+    }));
+    showToast('فرستنده جدید به لیست مجاز اضافه شد.');
+  };
+
+  const handleToggleSenderRule = (ruleId: string) => {
+    setData((prev) => ({
+      ...prev,
+      senderRules: prev.senderRules.map((r) =>
+        r.id === ruleId ? { ...r, enabled: !r.enabled } : r
+      ),
+    }));
+  };
+
+  const handleDeleteSenderRule = (ruleId: string) => {
+    setData((prev) => ({
+      ...prev,
+      senderRules: prev.senderRules.filter((r) => r.id !== ruleId),
+    }));
+  };
+
+  const handleAddProduct = (product: Omit<Product, 'id'>) => {
+    setData((prev) => ({
+      ...prev,
+      products: [{ id: `prod-${Date.now()}`, ...product }, ...prev.products],
+    }));
+    showToast(`کالای «${product.name}» به انبار اضافه شد.`);
+  };
+
+  const handleUpdateProduct = (product: Product) => {
+    setData((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id === product.id ? product : p)),
+    }));
+    showToast('مشخصات کالا بروزرسانی شد.');
+  };
+
+  const handleDeleteProduct = (productId: string) => {
+    setData((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== productId),
+    }));
+  };
+
+  const handleUpdateAssetRates = (assetRates: AssetRates) => {
+    setData((prev) => ({
+      ...prev,
+      assetRates,
+      portfolioRates: {
+        ...prev.portfolioRates,
+        gold18k: assetRates.gold18kToman,
+        usd: assetRates.usdToman,
+      },
+    }));
+  };
+
+  const handleUpdatePortfolioRates = (portfolioRates: PortfolioRates) => {
+    setData((prev) => ({
+      ...prev,
+      portfolioRates,
+      assetRates: {
+        ...prev.assetRates,
+        gold18kToman: portfolioRates.gold18k,
+        usdToman: portfolioRates.usd,
+        updatedAt: new Date().toISOString().slice(0, 10),
+      },
+    }));
+    showToast('نرخ روز بازار بروزرسانی شد و سود/زیان پرتفوی مجدداً محاسبه گردید.');
+  };
+
+  const handleAddPortfolioTrade = (
+    trade: Omit<PortfolioTrade, 'id' | 'linkedTransactionId'>,
+    syncBank: boolean
+  ) => {
+    const meta = getAssetMeta(trade.assetType);
+    const id = `pf-${Date.now()}`;
+    const totalAmount =
+      trade.side === 'buy'
+        ? Math.round(trade.quantity * trade.unitPrice + (trade.fee || 0))
+        : Math.max(0, Math.round(trade.quantity * trade.unitPrice - (trade.fee || 0)));
+
+    const linkedTxId = syncBank && trade.bankId ? `tx-pf-${Date.now() + 1}` : undefined;
+    const linkedTx: Transaction | null =
+      syncBank && trade.bankId && totalAmount > 0
+        ? {
+            id: linkedTxId!,
+            bankId: trade.bankId,
+            type: trade.side === 'buy' ? 'withdrawal' : 'deposit',
+            amount: totalAmount,
+            date: trade.date,
+            categoryId: 'cat-other',
+            note: `${trade.side === 'buy' ? 'خرید' : 'فروش'} ${toPersianDigits(trade.quantity)} ${
+              meta.unit
+            } ${meta.shortLabel}${trade.note ? ` · ${trade.note}` : ''}`,
+            source: 'portfolio',
+            scope: 'personal',
+            createdAt: getTodayIsoLocal(),
+          }
+        : null;
+
+    const created: PortfolioTrade = {
+      id,
+      ...trade,
+      linkedTransactionId: linkedTxId,
+    };
+
+    setData((prev) => ({
+      ...prev,
+      portfolioTrades: [created, ...prev.portfolioTrades],
+      transactions: linkedTx ? [linkedTx, ...prev.transactions] : prev.transactions,
+    }));
+    showToast(
+      trade.side === 'buy'
+        ? `خرید ${meta.shortLabel} در پرتفوی ثبت شد.`
+        : `فروش ${meta.shortLabel} در پرتفوی ثبت شد.`
+    );
+  };
+
+  const handleDeletePortfolioTrade = (tradeId: string) => {
+    setData((prev) => {
+      const target = prev.portfolioTrades.find((t) => t.id === tradeId);
+      return {
+        ...prev,
+        portfolioTrades: prev.portfolioTrades.filter((t) => t.id !== tradeId),
+        transactions: target?.linkedTransactionId
+          ? prev.transactions.filter((tx) => tx.id !== target.linkedTransactionId)
+          : prev.transactions,
+      };
+    });
+  };
+
+  const handleAddParty = (party: Omit<PartyAccount, 'id'>) => {
+    const created: PartyAccount = { id: `party-${Date.now()}`, ...party };
+    setData((prev) => ({
+      ...prev,
+      parties: [created, ...prev.parties],
+    }));
+    showToast(`طرف‌حساب «${created.name}» اضافه شد.`);
+  };
+
+  const handleDeleteParty = (partyId: string) => {
+    setData((prev) => ({
+      ...prev,
+      parties: prev.parties.filter((p) => p.id !== partyId),
+      partySettlements: prev.partySettlements.filter((s) => s.partyId !== partyId),
+    }));
+  };
+
+  const handleAddPartySettlement = (
+    settlement: Omit<PartySettlement, 'id' | 'linkedTransactionId'>
+  ) => {
+    const partyName =
+      data.parties.find((p) => p.id === settlement.partyId)?.name || 'مشتری';
+    const settleId = `st-${Date.now()}`;
+    const txId = `tx-st-${Date.now() + 1}`;
+    const isReceive = settlement.direction === 'receive';
+
+    const linkedTx: Transaction = {
+      id: txId,
+      bankId: settlement.bankId || data.banks[0]?.id || 'bank-mellat',
+      type: isReceive ? 'deposit' : 'withdrawal',
+      amount: settlement.amount,
+      date: settlement.date,
+      categoryId: isReceive ? 'cat-biz-sell' : 'cat-biz-buy',
+      note: `${isReceive ? 'دریافت از مشتری' : 'پرداخت به طرف‌حساب'} ${partyName}${
+        settlement.note ? ` · ${settlement.note}` : ''
+      }`,
+      source: 'settlement',
+      scope: 'company',
+      createdAt: getTodayIsoLocal(),
+    };
+
+    const created: PartySettlement = {
+      id: settleId,
+      ...settlement,
+      linkedTransactionId: txId,
+    };
+
+    setData((prev) => ({
+      ...prev,
+      partySettlements: [created, ...prev.partySettlements],
+      transactions: [linkedTx, ...prev.transactions],
+    }));
+
+    showToast(
+      isReceive
+        ? `دریافت از ${partyName} در دفتر مشتری و بانک ثبت شد.`
+        : `پرداخت به ${partyName} در دفتر مشتری و بانک ثبت شد.`
+    );
+  };
+
+  const handleCreateTrade = (payload: {
+    type: 'sale' | 'purchase';
+    date: string;
+    partyId?: string;
+    partyName: string;
+    partyPhone?: string;
+    bankId: string;
+    items: TradeItem[];
+    discount: number;
+    paymentMode: TradePaymentMode;
+    paidAmount: number;
+    note: string;
+  }) => {
+    const subtotal = payload.items.reduce((s, it) => s + it.lineTotal, 0);
+    const totalAmount = Math.max(0, subtotal - payload.discount);
+    const paidAmount = Math.min(totalAmount, Math.max(0, payload.paidAmount));
+    const grossProfit =
+      payload.type === 'sale'
+        ? payload.items.reduce(
+            (s, it) => s + (it.unitPrice - it.costPriceAtTrade) * it.quantity,
+            0
+          ) - payload.discount
+        : 0;
+
+    const tradeId = `trade-${Date.now()}`;
+    const isSale = payload.type === 'sale';
+
+    // Match or auto-create PartyAccount so customer balances stay accurate
+    let resolvedPartyId = payload.partyId;
+    let newPartyToAdd: PartyAccount | null = null;
+    if (!resolvedPartyId) {
+      const existingByName = data.parties.find(
+        (p) => p.name.trim() === payload.partyName.trim()
+      );
+      if (existingByName) {
+        resolvedPartyId = existingByName.id;
+      } else if (
+        payload.partyName.trim() &&
+        payload.partyName.trim() !== 'مشتری حضوری' &&
+        payload.partyName.trim() !== 'تامین‌کننده'
+      ) {
+        resolvedPartyId = `party-${Date.now()}`;
+        newPartyToAdd = {
+          id: resolvedPartyId,
+          name: payload.partyName.trim(),
+          phone: payload.partyPhone || '',
+          openingBalance: 0,
+          note: '',
+        };
+      }
+    }
+
+    const txId = paidAmount > 0 ? `tx-${Date.now() + 1}` : '';
+    const linkedTx: Transaction | null =
+      paidAmount > 0
+        ? {
+            id: txId,
+            bankId: payload.bankId || data.banks[0]?.id || 'bank-mellat',
+            type: isSale ? 'deposit' : 'withdrawal',
+            amount: paidAmount,
+            date: payload.date,
+            categoryId: isSale ? 'cat-biz-sell' : 'cat-biz-buy',
+            note: `${isSale ? 'فروش به' : 'خرید از'} ${payload.partyName}${
+              paidAmount < totalAmount ? ' (پیش‌پرداخت)' : ''
+            }${payload.note ? ` · ${payload.note}` : ''}`,
+            source: 'trade',
+            scope: 'company',
+            reimbursed: isSale ? undefined : false,
+            linkedTradeId: tradeId,
+            createdAt: getTodayIsoLocal(),
+          }
+        : null;
+
+    const newTrade: TradeRecord = {
+      id: tradeId,
+      type: payload.type,
+      date: payload.date,
+      partyId: resolvedPartyId,
+      partyName: payload.partyName,
+      bankId: payload.bankId,
+      items: payload.items,
+      discount: payload.discount,
+      totalAmount,
+      paymentMode: payload.paymentMode,
+      paidAmount,
+      grossProfit,
+      note: payload.note,
+      linkedTransactionId: txId,
+    };
+
+    setData((prev) => {
+      const updatedProducts = prev.products.map((p) => {
+        const matchedQty = payload.items
+          .filter((it) => it.productId === p.id)
+          .reduce((s, it) => s + it.quantity, 0);
+        if (matchedQty === 0) return p;
+        return {
+          ...p,
+          stock: isSale ? Math.max(0, p.stock - matchedQty) : p.stock + matchedQty,
+        };
+      });
+
+      return {
+        ...prev,
+        products: updatedProducts,
+        parties: newPartyToAdd ? [newPartyToAdd, ...prev.parties] : prev.parties,
+        trades: [newTrade, ...prev.trades],
+        transactions: linkedTx ? [linkedTx, ...prev.transactions] : prev.transactions,
+      };
+    });
+
+    showToast(
+      payload.paymentMode === 'credit'
+        ? 'فاکتور نسیه در حساب مشتری و انبار ثبت شد.'
+        : isSale
+        ? 'فاکتور فروش ثبت و موجودی انبار بروز شد.'
+        : 'فاکتور خرید ثبت و به انبار اضافه شد.'
+    );
+  };
+
+  const handleAddCategory = (cat: Omit<TransactionCategory, 'id'>) => {
+    setData((prev) => ({
+      ...prev,
+      categories: [...prev.categories, { id: `cat-${Date.now()}`, ...cat }],
+    }));
+  };
+
+  const handleDeleteCategory = (catId: string) => {
+    setData((prev) => ({
+      ...prev,
+      categories: prev.categories.filter((c) => c.id !== catId),
+      transactions: prev.transactions.map((t) =>
+        t.categoryId === catId ? { ...t, categoryId: 'cat-other' } : t
+      ),
+    }));
+  };
+
+  const desktopNavItems: {
+    id: NavTab;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    badge?: number;
+  }[] = [
+    {
+      id: 'dashboard',
+      label: 'خانه',
+      icon: Home,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+    },
+    { id: 'banks', label: 'بانک‌ها', icon: Building2 },
+    {
+      id: 'business',
+      label: 'خرید و فروش',
+      icon: ShoppingBag,
+    },
+    {
+      id: 'obligations',
+      label: 'چک، وام و ال‌سی',
+      icon: FileCheck2,
+      badge: urgentObligationsCount > 0 ? urgentObligationsCount : undefined,
+    },
+    { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
+    { id: 'settings', label: 'تنظیمات', icon: Settings },
+  ];
+
+  const pageTitleMap: Record<NavTab, string> = {
+    dashboard: 'داشبورد روزانه',
+    banks: 'بانک‌ها و پیامک‌خوان',
+    obligations: 'چک صیادی، تسهیلات و ال‌سی (LC)',
+    reports: 'گزارش درآمد و هزینه',
+    business: 'خرید و فروش و پرتفوی طلا',
+    settings: 'تنظیمات و پشتیبان‌گیری',
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
+      {/* Desktop Sidebar (RTL Right Side) */}
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 h-screen p-5 justify-between">
+        <div className="space-y-6">
+          <div className="px-2">
+            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
+              حسابداری کوچک من
+            </h1>
+            {data.profile.fullName && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
+                {data.profile.fullName}
+                {data.profile.businessName ? ` · ${data.profile.businessName}` : ''}
+              </p>
+            )}
+          </div>
+
+          <nav className="space-y-1.5">
+            {desktopNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full h-11 px-3.5 rounded-2xl flex items-center justify-between text-sm font-bold transition-all ${
+                    active
+                      ? 'bg-teal-600 text-white shadow-[0_6px_16px_-6px_rgba(13,148,136,0.55)]'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`text-xs font-extrabold tabular-nums px-1.5 py-0.5 rounded-lg ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      {toPersianDigits(item.badge)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <PWAInstallButton />
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
+        {/* Compact Sticky Top App Bar */}
+        <header className="no-print sticky top-0 z-30 h-[52px] lg:h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800 px-4 lg:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="lg:hidden text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
+              {activeTab === 'dashboard' ? 'حسابداری کوچک من' : pageTitleMap[activeTab]}
+            </span>
+            <h2 className="hidden lg:block text-base font-extrabold text-slate-900 dark:text-white truncate">
+              {pageTitleMap[activeTab]}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleTestNotification}
+              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+              title="ارسال نوتیف یادآور ثبت سند"
+              aria-label="یادآور ثبت سند"
+            >
+              <Bell className="w-[18px] h-[18px]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('obligations')}
+              className={`relative lg:hidden min-h-[40px] min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
+                activeTab === 'obligations'
+                  ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title="چک صیادی، تسهیلات و ال‌سی"
+              aria-label="چک صیادی، تسهیلات و ال‌سی"
+            >
+              <FileCheck2 className="w-[18px] h-[18px]" />
+              {urgentObligationsCount > 0 && (
+                <span className="absolute top-1 left-1 text-[9px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                  {toPersianDigits(urgentObligationsCount)}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              className={`lg:hidden min-h-[40px] min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
+                activeTab === 'settings'
+                  ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title="تنظیمات"
+              aria-label="تنظیمات"
+            >
+              <Settings className="w-[18px] h-[18px]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
+              className="hidden sm:flex h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Mic className="w-4 h-4 shrink-0" />
+              <span>ثبت صوتی / اسکن رسید</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Future Ad Banner Slot (Only when Connected Mode + Ads Enabled) */}
+        {data.connection.mode === 'connected' && data.connection.adsEnabled && (
+          <div className="no-print w-full max-w-7xl mx-auto px-4 lg:px-8 pt-4">
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-center text-xs text-slate-500">
+              جایگاه تبلیغات متصل به سایت ({data.connection.siteUrl || 'آدرس سرور تنظیم نشده'})
+            </div>
+          </div>
+        )}
+
+        {/* Smooth Page Viewport */}
+        <main className="no-print flex-1 w-full max-w-7xl mx-auto px-4 lg:px-8 py-5 lg:py-6">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeTab === 'dashboard' && (
+                <DashboardView
+                  profile={data.profile}
+                  banks={data.banks}
+                  transactions={data.transactions}
+                  categories={data.categories}
+                  obligations={data.obligations}
+                  portfolioTrades={data.portfolioTrades}
+                  portfolioRates={data.portfolioRates}
+                  assetRates={data.assetRates}
+                  displayCurrency={data.displayCurrency}
+                  smsPermission={data.smsPermission}
+                  getBankBalance={getBankBalance}
+                  onSaveProfile={handleSaveProfileFromOnboarding}
+                  onUpdateAssetRates={handleUpdateAssetRates}
+                  onDownloadBackup={handleDownloadBackup}
+                  onQuickCategorize={handleQuickCategorize}
+                  onOpenCategorize={(tx) => setCategorizingTx(tx)}
+                  onOpenSmsImport={() => setShowSmsImportModal(true)}
+                  onOpenManualTx={() => setShowManualTxModal(true)}
+                  onOpenVoiceModal={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
+                  onOpenReceiptModal={() => setVoiceReceiptModal({ open: true, tab: 'receipt' })}
+                  onOpenAccountantModal={() =>
+                    setStatementModal({
+                      open: true,
+                      mode: 'accountant',
+                      txList: data.transactions,
+                      periodLabel: 'کل اسناد تنخواه شرکتی',
+                    })
+                  }
+                  onOpenIosGuide={() => setShowIosGuideModal(true)}
+                  onOpenGoldPortfolio={() => {
+                    setBusinessInitialTab('portfolio');
+                    setActiveTab('business');
+                  }}
+                  onSettleObligation={handleSettleObligation}
+                  onRequestSmsPermission={() => setShowPermissionModal(true)}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {activeTab === 'banks' && (
+                <BanksAndSmsView
+                  banks={data.banks}
+                  selectedBankId={selectedBankId}
+                  onSelectBank={setSelectedBankId}
+                  transactions={data.transactions}
+                  categories={data.categories}
+                  senderRules={data.senderRules}
+                  displayCurrency={data.displayCurrency}
+                  smsPermission={data.smsPermission}
+                  getBankBalance={getBankBalance}
+                  onAddBank={handleAddBank}
+                  onDeleteBank={handleDeleteBank}
+                  onAddSenderRule={handleAddSenderRule}
+                  onToggleSenderRule={handleToggleSenderRule}
+                  onDeleteSenderRule={handleDeleteSenderRule}
+                  onOpenCategorize={(tx) => setCategorizingTx(tx)}
+                  onDeleteTransaction={handleDeleteTransaction}
+                  onOpenSmsImport={() => setShowSmsImportModal(true)}
+                  onOpenManualTx={() => setShowManualTxModal(true)}
+                  onRequestSmsPermission={() => setShowPermissionModal(true)}
+                />
+              )}
+
+              {activeTab === 'obligations' && (
+                <ObligationsView
+                  obligations={data.obligations}
+                  banks={data.banks}
+                  displayCurrency={data.displayCurrency}
+                  onAddObligation={handleAddObligation}
+                  onAddObligationsBatch={handleAddObligationsBatch}
+                  onSettleObligation={handleSettleObligation}
+                  onDeleteObligation={handleDeleteObligation}
+                />
+              )}
+
+              {activeTab === 'reports' && (
+                <ReportsView
+                  banks={data.banks}
+                  transactions={data.transactions}
+                  categories={data.categories}
+                  trades={data.trades}
+                  displayCurrency={data.displayCurrency}
+                  onOpenStatementModal={(mode, txList, periodLabel) =>
+                    setStatementModal({ open: true, mode, txList, periodLabel })
+                  }
+                />
+              )}
+
+              {activeTab === 'business' && (
+                <BusinessView
+                  initialMainTab={businessInitialTab}
+                  products={data.products}
+                  trades={data.trades}
+                  parties={data.parties}
+                  partySettlements={data.partySettlements}
+                  portfolioTrades={data.portfolioTrades}
+                  portfolioRates={data.portfolioRates}
+                  banks={data.banks}
+                  displayCurrency={data.displayCurrency}
+                  onAddProduct={handleAddProduct}
+                  onUpdateProduct={handleUpdateProduct}
+                  onDeleteProduct={handleDeleteProduct}
+                  onCreateTrade={handleCreateTrade}
+                  onAddParty={handleAddParty}
+                  onDeleteParty={handleDeleteParty}
+                  onAddPartySettlement={handleAddPartySettlement}
+                  onAddPortfolioTrade={handleAddPortfolioTrade}
+                  onDeletePortfolioTrade={handleDeletePortfolioTrade}
+                  onUpdatePortfolioRates={handleUpdatePortfolioRates}
+                  onShareInvoice={(trade, party) =>
+                    setInvoiceShareModal({ open: true, mode: 'invoice', trade, party })
+                  }
+                  onSharePartyStatement={(ledger) =>
+                    setInvoiceShareModal({ open: true, mode: 'party_statement', ledger })
+                  }
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsView
+                  data={data}
+                  smsPermission={data.smsPermission}
+                  displayCurrency={data.displayCurrency}
+                  theme={data.theme}
+                  categories={data.categories}
+                  onSaveProfile={(profile: UserProfile) =>
+                    setData((prev) => ({ ...prev, profile }))
+                  }
+                  onSaveReminders={(reminders: ReminderSettings) =>
+                    setData((prev) => ({ ...prev, reminders }))
+                  }
+                  onSaveConnection={(connection: ConnectionSettings) =>
+                    setData((prev) => ({ ...prev, connection }))
+                  }
+                  onSaveAssetRates={handleUpdateAssetRates}
+                  onOpenIosGuide={() => setShowIosGuideModal(true)}
+                  onReadClipboardSms={() => void handleReadClipboardSms()}
+                  onSubmitErpLead={handleSubmitErpLead}
+                  onTestNotification={handleTestNotification}
+                  onRequestNotificationPermission={async () => {
+                    await requestAppNotificationPermission();
+                    showToast('وضعیت مجوز نوتیفیکیشن بروزرسانی شد.');
+                  }}
+                  onRequestSmsPermission={() => setShowPermissionModal(true)}
+                  onChangeCurrency={(currency: DisplayCurrency) =>
+                    setData((prev) => ({ ...prev, displayCurrency: currency }))
+                  }
+                  onChangeTheme={(theme: ThemeMode) =>
+                    setData((prev) => ({ ...prev, theme }))
+                  }
+                  onAddCategory={handleAddCategory}
+                  onDeleteCategory={handleDeleteCategory}
+                  onDownloadBackup={handleDownloadBackup}
+                  onImportBackup={(imported) => setData(imported)}
+                  onResetDefaults={() => setData(createInitialData())}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      {/* Modern Mobile Bottom Dock with Raised Center "+" Action Button */}
+      <nav className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800 pb-safe">
+        <div className="grid grid-cols-5 items-center h-[60px] px-1">
+          {[
+            { id: 'dashboard' as NavTab, label: 'خانه', icon: Home, badge: pendingCount },
+            { id: 'banks' as NavTab, label: 'بانک‌ها', icon: Building2, badge: 0 },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`relative min-h-[46px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  active
+                    ? 'text-teal-600 dark:text-teal-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="w-[21px] h-[21px]" />
+                <span className="text-[10px] font-bold tracking-tight">{item.label}</span>
+                {item.badge > 0 && (
+                  <span className="absolute top-1 left-1/2 translate-x-2 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {toPersianDigits(item.badge)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {/* Raised Center Quick Action Trigger */}
+          <div className="flex items-center justify-center -mt-6">
+            <button
+              type="button"
+              onClick={() => setShowQuickSheet(true)}
+              className="w-13 h-13 rounded-2xl bg-teal-600 text-white shadow-[0_8px_22px_-4px_rgba(13,148,136,0.55)] ring-4 ring-slate-50 dark:ring-slate-950 flex items-center justify-center hover:bg-teal-700 active:scale-95 transition-all"
+              aria-label="ثبت سریع سند صوتی، رسید یا پیامک"
+            >
+              <Plus className="w-6 h-6" />
+            </button>
+          </div>
+
+          {[
+            {
+              id: 'business' as NavTab,
+              label: 'خرید و فروش',
+              icon: ShoppingBag,
+              badge: 0,
+            },
+            { id: 'reports' as NavTab, label: 'گزارش‌ها', icon: BarChart3, badge: 0 },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`relative min-h-[46px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  active
+                    ? 'text-teal-600 dark:text-teal-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="w-[21px] h-[21px]" />
+                <span className="text-[10px] font-bold tracking-tight">{item.label}</span>
+                {item.badge > 0 && (
+                  <span className="absolute top-1 left-1/2 translate-x-2 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {toPersianDigits(item.badge)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Quick Action Sheet */}
+      <QuickActionSheet
+        open={showQuickSheet}
+        pendingCount={pendingCount}
+        onClose={() => setShowQuickSheet(false)}
+        onOpenVoice={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
+        onOpenReceipt={() => setVoiceReceiptModal({ open: true, tab: 'receipt' })}
+        onOpenSmsImport={() => setShowSmsImportModal(true)}
+        onOpenManualTx={() => setShowManualTxModal(true)}
+        onOpenObligations={() => setActiveTab('obligations')}
+        onOpenBusiness={() => setActiveTab('business')}
+        onCategorizeNextPending={() => {
+          if (pendingTransactions[0]) setCategorizingTx(pendingTransactions[0]);
+        }}
+      />
+
+      {/* Voice & Receipt Smart Entry Modal */}
+      <VoiceAndReceiptModal
+        open={voiceReceiptModal.open}
+        initialTab={voiceReceiptModal.tab}
+        banks={data.banks}
+        categories={data.categories}
+        displayCurrency={data.displayCurrency}
+        defaultBankId={selectedBankId}
+        onSaveTransaction={handleSaveVoiceOrReceiptTx}
+        onClose={() => setVoiceReceiptModal((s) => ({ ...s, open: false }))}
+      />
+
+      {/* Printable PDF Statement & WhatsApp/Eitaa Share */}
+      <StatementAndErpModal
+        open={statementModal.open}
+        initialMode={statementModal.mode}
+        profile={data.profile}
+        banks={data.banks}
+        categories={data.categories}
+        transactions={statementModal.txList || data.transactions}
+        displayCurrency={data.displayCurrency}
+        periodLabel={statementModal.periodLabel || 'گزارش جامع'}
+        onMarkCompanyReimbursed={handleMarkCompanyReimbursed}
+        onClose={() => setStatementModal((s) => ({ ...s, open: false }))}
+      />
+
+      {/* Single Invoice & Customer Statement Printable Share Modal */}
+      <InvoiceAndPartyShareModal
+        open={invoiceShareModal.open}
+        mode={invoiceShareModal.mode}
+        trade={invoiceShareModal.trade}
+        party={invoiceShareModal.party}
+        ledger={invoiceShareModal.ledger}
+        profile={data.profile}
+        banks={data.banks}
+        displayCurrency={data.displayCurrency}
+        onClose={() => setInvoiceShareModal((s) => ({ ...s, open: false }))}
+      />
+
+      {/* iOS Shortcuts & Clipboard Automation Modal */}
+      <IosShortcutGuideModal
+        open={showIosGuideModal}
+        onReadClipboardSms={() => void handleReadClipboardSms()}
+        onClose={() => setShowIosGuideModal(false)}
+      />
+
+      {/* Modals & Bottom Sheets */}
+      <SmsPermissionModal
+        open={showPermissionModal}
+        currentStatus={data.smsPermission}
+        onAllow={() => {
+          if (isRunningInAndroidApk()) {
+            window.AndroidBridge?.requestSmsPermission?.();
+          }
+          setData((prev) => ({ ...prev, smsPermission: 'granted' }));
+          setShowPermissionModal(false);
+        }}
+        onDeny={() => {
+          setData((prev) => ({ ...prev, smsPermission: 'denied' }));
+          setShowPermissionModal(false);
+        }}
+        onClose={() => setShowPermissionModal(false)}
+      />
+
+      <SmsImportModal
+        open={showSmsImportModal}
+        banks={data.banks}
+        senderRules={data.senderRules}
+        smsPermission={data.smsPermission}
+        onRequestPermission={() => setShowPermissionModal(true)}
+        onImportSms={handleImportSms}
+        onClose={() => setShowSmsImportModal(false)}
+      />
+
+      <CategorizeModal
+        transaction={categorizingTx}
+        bank={data.banks.find((b) => b.id === categorizingTx?.bankId)}
+        categories={data.categories}
+        displayCurrency={data.displayCurrency}
+        remainingCount={pendingCount}
+        onSave={handleSaveCategorize}
+        onClose={() => setCategorizingTx(null)}
+      />
+
+      <ManualTransactionModal
+        open={showManualTxModal}
+        banks={data.banks}
+        categories={data.categories}
+        displayCurrency={data.displayCurrency}
+        defaultBankId={selectedBankId}
+        onAdd={handleAddManualTx}
+        onClose={() => setShowManualTxModal(false)}
+      />
+
+      {/* Sleek Floating Toast */}
+      <AnimatePresence>
+        {toastMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.16 }}
+            className="no-print fixed top-16 lg:top-20 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] rounded-2xl bg-slate-900 dark:bg-teal-700 text-white px-4 py-3 text-xs font-semibold shadow-xl text-center"
+          >
+            {toastMsg}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="no-print">
+        <OfflineIndicator />
+      </div>
+    </div>
+  );
+}

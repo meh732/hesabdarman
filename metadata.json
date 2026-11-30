@@ -1,0 +1,6 @@
+{
+  "name": "حسابداری کوچک من",
+  "description": "اپلیکیشن حسابداری شخصی و کاسبی با پیامک‌خوان هوشمند بانکی، تفکیک واریز و برداشت هر بانک، دسته‌بندی سریع تراکنش‌ها و گزارش‌های ماهانه، سفارشی و سالانه.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

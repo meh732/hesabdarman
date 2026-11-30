@@ -1,0 +1,723 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Building2,
+  CreditCard,
+  MessageSquarePlus,
+  Plus,
+  Search,
+  ShieldCheck,
+  Tag,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
+import type {
+  BankAccount,
+  DisplayCurrency,
+  SmsPermissionStatus,
+  SmsSenderRule,
+  Transaction,
+  TransactionCategory,
+} from '../types';
+import { formatCurrency, formatJalaliDateTime, toPersianDigits } from '../utils/jalali';
+
+interface BanksAndSmsViewProps {
+  banks: BankAccount[];
+  selectedBankId: string;
+  onSelectBank: (bankId: string) => void;
+  transactions: Transaction[];
+  categories: TransactionCategory[];
+  senderRules: SmsSenderRule[];
+  displayCurrency: DisplayCurrency;
+  smsPermission: SmsPermissionStatus;
+  getBankBalance: (bankId: string) => number;
+  onAddBank: (bank: Omit<BankAccount, 'id'>) => void;
+  onDeleteBank: (bankId: string) => void;
+  onAddSenderRule: (rule: Omit<SmsSenderRule, 'id'>) => void;
+  onToggleSenderRule: (ruleId: string) => void;
+  onDeleteSenderRule: (ruleId: string) => void;
+  onOpenCategorize: (tx: Transaction) => void;
+  onDeleteTransaction: (txId: string) => void;
+  onOpenSmsImport: () => void;
+  onOpenManualTx: () => void;
+  onRequestSmsPermission: () => void;
+}
+
+const BANK_COLORS = ['#0D9488', '#0284C7', '#DC2626', '#D97706', '#4F46E5', '#0F172A'];
+
+export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
+  banks,
+  selectedBankId,
+  onSelectBank,
+  transactions,
+  categories,
+  senderRules,
+  displayCurrency,
+  smsPermission,
+  getBankBalance,
+  onAddBank,
+  onDeleteBank,
+  onAddSenderRule,
+  onToggleSenderRule,
+  onDeleteSenderRule,
+  onOpenCategorize,
+  onDeleteTransaction,
+  onOpenSmsImport,
+  onOpenManualTx,
+  onRequestSmsPermission,
+}) => {
+  const [subTab, setSubTab] = useState<'ledger' | 'senders'>('ledger');
+  const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdrawal' | 'pending'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAddBank, setShowAddBank] = useState(false);
+
+  const [newBankName, setNewBankName] = useState('');
+  const [newCardLast4, setNewCardLast4] = useState('');
+  const [newInitialBalance, setNewInitialBalance] = useState('');
+  const [newBankColor, setNewBankColor] = useState(BANK_COLORS[0]);
+
+  const [senderIdentifier, setSenderIdentifier] = useState('');
+  const [senderLabel, setSenderLabel] = useState('');
+  const [matchMode, setMatchMode] = useState<'contains' | 'exact'>('contains');
+  const [ruleBankId, setRuleBankId] = useState(banks[0]?.id || '');
+  const [smsUnit, setSmsUnit] = useState<'rial' | 'toman'>('rial');
+
+  const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0];
+
+  const bankTransactions = useMemo(() => {
+    if (!activeBank) return [];
+    return transactions
+      .filter((t) => t.bankId === activeBank.id)
+      .filter((t) => {
+        if (txFilter === 'deposit') return t.type === 'deposit';
+        if (txFilter === 'withdrawal') return t.type === 'withdrawal';
+        if (txFilter === 'pending') return t.categoryId === null;
+        return true;
+      })
+      .filter((t) => {
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.trim().toLowerCase();
+        const catName = categories.find((c) => c.id === t.categoryId)?.name || '';
+        return (
+          t.note.toLowerCase().includes(q) ||
+          catName.toLowerCase().includes(q) ||
+          (t.smsSender || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [activeBank, transactions, txFilter, searchQuery, categories]);
+
+  const bankStats = useMemo(() => {
+    if (!activeBank) return { deposits: 0, withdrawals: 0, balance: 0 };
+    const allForBank = transactions.filter((t) => t.bankId === activeBank.id);
+    const deposits = allForBank
+      .filter((t) => t.type === 'deposit')
+      .reduce((s, t) => s + t.amount, 0);
+    const withdrawals = allForBank
+      .filter((t) => t.type === 'withdrawal')
+      .reduce((s, t) => s + t.amount, 0);
+    return {
+      deposits,
+      withdrawals,
+      balance: getBankBalance(activeBank.id),
+    };
+  }, [activeBank, transactions, getBankBalance]);
+
+  const handleCreateBank = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBankName.trim()) return;
+    const rawBal = Number(newInitialBalance.replace(/[^0-9]/g, '')) || 0;
+    const initialToman = displayCurrency === 'rial' ? Math.round(rawBal / 10) : rawBal;
+    onAddBank({
+      name: newBankName.trim(),
+      cardLast4: newCardLast4.trim(),
+      initialBalance: initialToman,
+      accentColor: newBankColor,
+    });
+    setNewBankName('');
+    setNewCardLast4('');
+    setNewInitialBalance('');
+    setShowAddBank(false);
+  };
+
+  const handleCreateSenderRule = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!senderIdentifier.trim() || !ruleBankId) return;
+    onAddSenderRule({
+      senderIdentifier: senderIdentifier.trim(),
+      label: senderLabel.trim() || senderIdentifier.trim(),
+      matchMode,
+      bankId: ruleBankId,
+      smsUnit,
+      enabled: true,
+    });
+    setSenderIdentifier('');
+    setSenderLabel('');
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Sub-navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-2xl">
+          <button
+            type="button"
+            onClick={() => setSubTab('ledger')}
+            className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              subTab === 'ledger'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            گردش واریز و برداشت بانک‌ها
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('senders')}
+            className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              subTab === 'senders'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            فرستنده‌های پیامک ({toPersianDigits(senderRules.length)})
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenSmsImport}
+          className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+          <span>خواندن پیامک بانکی</span>
+        </button>
+      </div>
+
+      {subTab === 'ledger' ? (
+        <div className="space-y-5">
+          {/* Swipeable Fintech Bank Selector Carousel */}
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
+            {banks.map((bank) => {
+              const active = bank.id === activeBank?.id;
+              return (
+                <button
+                  key={bank.id}
+                  type="button"
+                  onClick={() => onSelectBank(bank.id)}
+                  className={`snap-start min-w-[196px] p-4 rounded-3xl border text-right transition-all shrink-0 active:scale-[0.98] ${
+                    active
+                      ? 'border-teal-600 bg-teal-50/70 dark:bg-teal-950/40 ring-1 ring-teal-600 shadow-[0_6px_20px_-8px_rgba(13,148,136,0.3)]'
+                      : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0"
+                      style={{ backgroundColor: bank.accentColor }}
+                    >
+                      {bank.isCash ? (
+                        <Wallet className="w-4 h-4" />
+                      ) : (
+                        <Building2 className="w-4 h-4" />
+                      )}
+                    </div>
+                    <span className="text-[11px] text-slate-400 tabular-nums flex items-center gap-1" dir="ltr">
+                      {!bank.isCash && <CreditCard className="w-3 h-3" />}
+                      {bank.cardLast4 ? `•••• ${bank.cardLast4}` : 'حساب'}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate mt-3">
+                    {bank.name}
+                  </div>
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-1">
+                    {formatCurrency(getBankBalance(bank.id), displayCurrency)}
+                  </div>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setShowAddBank(!showAddBank)}
+              className="snap-start min-w-[140px] p-4 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 flex flex-col items-center justify-center gap-2 text-xs font-bold shrink-0 transition-colors"
+            >
+              <Plus className="w-5 h-5" />
+              <span>افزودن بانک</span>
+            </button>
+          </div>
+
+          {showAddBank && (
+            <form
+              onSubmit={handleCreateBank}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-4"
+            >
+              <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                تعریف حساب بانکی جدید
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  value={newBankName}
+                  onChange={(e) => setNewBankName(e.target.value)}
+                  placeholder="نام بانک (مثلاً بانک صادرات)"
+                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  required
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  maxLength={4}
+                  value={newCardLast4}
+                  onChange={(e) => setNewCardLast4(e.target.value)}
+                  placeholder="۴ رقم آخر کارت (اختیاری)"
+                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  value={newInitialBalance}
+                  onChange={(e) => setNewInitialBalance(e.target.value)}
+                  placeholder={`موجودی اولیه (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
+                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-500">رنگ کارت:</span>
+                  {BANK_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setNewBankColor(c)}
+                      className={`w-7 h-7 rounded-xl transition-transform ${
+                        newBankColor === c ? 'ring-2 ring-offset-2 ring-teal-600 scale-105' : ''
+                      }`}
+                      style={{ backgroundColor: c }}
+                      aria-label="انتخاب رنگ"
+                    />
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBank(false)}
+                    className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  >
+                    انصراف
+                  </button>
+                  <button
+                    type="submit"
+                    className="h-10 px-5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700"
+                  >
+                    ذخیره بانک
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* Selected Bank Ledger Card */}
+          {activeBank && (
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0"
+                    style={{ backgroundColor: activeBank.accentColor }}
+                  >
+                    {activeBank.isCash ? (
+                      <Wallet className="w-5 h-5" />
+                    ) : (
+                      <Building2 className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                      {activeBank.name}
+                    </h3>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      موجودی فعلی:{' '}
+                      <strong className="text-slate-900 dark:text-white tabular-nums">
+                        {formatCurrency(bankStats.balance, displayCurrency)}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs">
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400 block">کل واریزها</span>
+                    <span className="font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      + {formatCurrency(bankStats.deposits, displayCurrency)}
+                    </span>
+                  </div>
+                  <div className="h-7 w-px bg-slate-200 dark:bg-slate-800" />
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400 block">کل برداشت‌ها</span>
+                    <span className="font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">
+                      − {formatCurrency(bankStats.withdrawals, displayCurrency)}
+                    </span>
+                  </div>
+                  {banks.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteBank(activeBank.id)}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      title="حذف این بانک"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Filter & Search Bar */}
+              <div className="p-3.5 sm:px-5 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'all', label: 'همه' },
+                    { id: 'deposit', label: 'واریزها' },
+                    { id: 'withdrawal', label: 'برداشت‌ها' },
+                    { id: 'pending', label: 'تعیین‌نشده' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setTxFilter(tab.id as typeof txFilter)}
+                      className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+                        txFilter === tab.id
+                          ? 'bg-slate-900 dark:bg-teal-600 text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 sm:w-52">
+                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="جستجو در شرح یا دسته..."
+                      className="w-full h-9 pr-9 pl-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenManualTx}
+                    className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    + ثبت تراکنش
+                  </button>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {bankTransactions.length === 0 ? (
+                  <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                    هیچ تراکنشی در این فیلتر یافت نشد.
+                  </div>
+                ) : (
+                  bankTransactions.map((tx) => {
+                    const isDeposit = tx.type === 'deposit';
+                    const isPending = tx.categoryId === null;
+                    const catName =
+                      categories.find((c) => c.id === tx.categoryId)?.name || 'تعیین‌نشده';
+                    return (
+                      <div
+                        key={tx.id}
+                        className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                              isDeposit
+                                ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {isDeposit ? (
+                              <ArrowDownLeft className="w-4 h-4" />
+                            ) : (
+                              <ArrowUpRight className="w-4 h-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span
+                              className={`text-sm font-bold block truncate ${
+                                isPending
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-slate-900 dark:text-white'
+                              }`}
+                            >
+                              {isPending ? 'در انتظار تعیین بابت' : catName}
+                            </span>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {tx.note || (tx.source === 'sms' ? 'پیامک بانکی' : 'ثبت دستی')}
+                              {tx.smsSender ? ` · ${tx.smsSender}` : ''} ·{' '}
+                              {formatJalaliDateTime(tx.date)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`text-sm font-extrabold tabular-nums ${
+                              isDeposit
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {isDeposit ? '+' : '−'} {formatCurrency(tx.amount, displayCurrency)}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => onOpenCategorize(tx)}
+                            className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 ${
+                              isPending
+                                ? 'bg-amber-600 text-white hover:bg-amber-700'
+                                : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <Tag className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">
+                              {isPending ? 'تعیین بابت' : 'ویرایش'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTransaction(tx.id)}
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            title="حذف تراکنش"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Sms Sender Rules Manager */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    وضعیت مجوز خواندن پیامک
+                  </h3>
+                </div>
+                <span
+                  className={`text-xs font-bold ${
+                    smsPermission === 'granted'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  {smsPermission === 'granted'
+                    ? 'مجوز فعال'
+                    : smsPermission === 'denied'
+                    ? 'رد شده'
+                    : 'نیاز به تایید'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-3.5">
+                تنها پیامک‌هایی که از شماره یا نام ارسال‌کننده‌های مجاز شما دریافت شوند پردازش شده و مستقیم در لیست همان بانک قرار می‌گیرند.
+              </p>
+              <button
+                type="button"
+                onClick={onRequestSmsPermission}
+                className="w-full h-11 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                {smsPermission === 'granted' ? 'مدیریت مجوز پیامک' : 'درخواست اجازه دسترسی پیامک'}
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleCreateSenderRule}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-3.5"
+            >
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                افزودن شماره یا نام ارسال‌کننده خاص
+              </h3>
+
+              <div>
+                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                  شماره یا نام دقیق فرستنده پیامک
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={senderIdentifier}
+                  onChange={(e) => setSenderIdentifier(e.target.value)}
+                  placeholder="مثلاً BankMellat یا +983000700"
+                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                  عنوان نمایشی (اختیاری)
+                </label>
+                <input
+                  type="text"
+                  value={senderLabel}
+                  onChange={(e) => setSenderLabel(e.target.value)}
+                  placeholder="مثلاً پیامک کارت حقوق ملت"
+                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                    متصل به بانک
+                  </label>
+                  <select
+                    value={ruleBankId}
+                    onChange={(e) => setRuleBankId(e.target.value)}
+                    className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                  >
+                    {banks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                    واحد مبلغ در پیامک
+                  </label>
+                  <select
+                    value={smsUnit}
+                    onChange={(e) => setSmsUnit(e.target.value as 'rial' | 'toman')}
+                    className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                  >
+                    <option value="rial">ریال (تبدیل به تومان)</option>
+                    <option value="toman">تومان</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                  روش تطبیق نام/شماره
+                </label>
+                <select
+                  value={matchMode}
+                  onChange={(e) => setMatchMode(e.target.value as 'contains' | 'exact')}
+                  className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                >
+                  <option value="contains">شامل این عبارت باشد</option>
+                  <option value="exact">دقیقاً برابر باشد</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-11 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all"
+              >
+                ثبت فرستنده مجاز
+              </button>
+            </form>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  لیست ارسال‌کننده‌های مجاز پیامک
+                </h3>
+                <span className="text-xs text-slate-500">
+                  {toPersianDigits(senderRules.length)} قانون ثبت‌شده
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {senderRules.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    هنوز شماره یا نام ارسال‌کننده‌ای تعریف نشده است.
+                  </div>
+                ) : (
+                  senderRules.map((rule) => {
+                    const bank = banks.find((b) => b.id === rule.bankId);
+                    return (
+                      <div
+                        key={rule.id}
+                        className="px-5 py-4 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              dir="ltr"
+                              className="text-sm font-extrabold text-slate-900 dark:text-white font-mono"
+                            >
+                              {rule.senderIdentifier}
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              · {rule.label}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            بانک: {bank?.name || 'نامشخص'} · واحد:{' '}
+                            {rule.smsUnit === 'rial' ? 'ریال' : 'تومان'} ·{' '}
+                            {rule.matchMode === 'exact' ? 'تطبیق دقیق' : 'تطبیق جزئی'}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={rule.enabled}
+                            onClick={() => onToggleSenderRule(rule.id)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                              rule.enabled ? 'bg-teal-600' : 'bg-slate-200 dark:bg-slate-700'
+                            }`}
+                            title={rule.enabled ? 'فعال' : 'غیرفعال'}
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                                rule.enabled ? '-translate-x-6' : '-translate-x-1'
+                              }`}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSenderRule(rule.id)}
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            title="حذف فرستنده"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

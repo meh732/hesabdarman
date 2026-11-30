@@ -1,0 +1,106 @@
+export interface AndroidBridgeInterface {
+  isNativeAndroid?: () => boolean;
+  hasSmsPermission?: () => boolean;
+  requestSmsPermission?: () => void;
+  requestNotificationPermission?: () => void;
+  showNotification?: (title: string, body: string) => void;
+  scheduleDailyReminder?: (hour: number, minute: number, enabled: boolean) => void;
+  consumePendingSms?: () => string;
+  setConnectionConfig?: (mode: string, siteUrl: string, adsEnabled: boolean) => void;
+  saveFileToDownloads?: (fileName: string, content: string, mimeType: string) => boolean;
+}
+
+declare global {
+  interface Window {
+    AndroidBridge?: AndroidBridgeInterface;
+    onAndroidSmsReceived?: (sender: string, body: string) => void;
+    onAndroidSmsPermissionChanged?: (granted: boolean) => void;
+  }
+}
+
+export function isRunningInAndroidApk(): boolean {
+  return Boolean(typeof window !== 'undefined' && window.AndroidBridge?.isNativeAndroid?.());
+}
+
+export function downloadTextFile(fileName: string, content: string, mimeType: string): boolean {
+  if (isRunningInAndroidApk() && window.AndroidBridge?.saveFileToDownloads) {
+    try {
+      return window.AndroidBridge.saveFileToDownloads(fileName, content, mimeType);
+    } catch {
+      // Fallback to browser download
+    }
+  }
+
+  try {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type NotificationPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
+
+export function getBrowserNotificationPermission(): NotificationPermissionState {
+  if (isRunningInAndroidApk()) return 'granted';
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}
+
+export async function requestAppNotificationPermission(): Promise<NotificationPermissionState> {
+  if (isRunningInAndroidApk()) {
+    window.AndroidBridge?.requestNotificationPermission?.();
+    return 'granted';
+  }
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  try {
+    const res = await Notification.requestPermission();
+    return res;
+  } catch {
+    return Notification.permission;
+  }
+}
+
+export async function sendAppNotification(title: string, body: string): Promise<boolean> {
+  if (isRunningInAndroidApk() && window.AndroidBridge?.showNotification) {
+    window.AndroidBridge.showNotification(title, body);
+    return true;
+  }
+
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/pwa-192x192.png',
+          badge: '/pwa-192x192.png',
+          dir: 'rtl',
+          lang: 'fa',
+          tag: 'hesabdari-doc-reminder',
+        });
+        return true;
+      }
+    }
+    new Notification(title, {
+      body,
+      icon: '/pwa-192x192.png',
+      dir: 'rtl',
+      lang: 'fa',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
