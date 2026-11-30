@@ -39,7 +39,7 @@ echo [OK] Using Android SDK: %ANDROID_HOME%
 echo.
 echo [1/4] Installing npm dependencies (if needed)...
 if not exist "node_modules" (
-    call npm install
+    call npm install --legacy-peer-deps --no-audit --no-fund
     if errorlevel 1 exit /b 1
 )
 

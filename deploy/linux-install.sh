@@ -53,9 +53,9 @@ install_system_deps() {
   apt-get update -qq
   apt-get install -y -qq nginx curl tar ca-certificates gnupg
 
-  if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 20 ]]; then
-    echo "[2/5] Installing Node.js 20 LTS..."
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+  if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 22 ]]; then
+    echo "[2/5] Installing Node.js 22 LTS..."
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
     apt-get install -y -qq nodejs
   else
     echo "[2/5] Node.js $(node -v) already installed."
@@ -71,7 +71,7 @@ build_web_pwa() {
 
   echo "[4/5] Installing npm packages & building Vite PWA bundle..."
   cd "${INSTALL_DIR}"
-  npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+  npm ci --legacy-peer-deps --no-audit --no-fund || npm install --legacy-peer-deps --no-audit --no-fund
   npm run build
 }
 
@@ -219,7 +219,7 @@ action_restore() {
   tar -xzf "${archive_path}" -C /
   load_config
   cd "${INSTALL_DIR}"
-  npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+  npm ci --legacy-peer-deps --no-audit --no-fund || npm install --legacy-peer-deps --no-audit --no-fund
   npm run build
   configure_nginx
   echo "[OK] Backup restored and Nginx reloaded."
@@ -241,7 +241,7 @@ action_update() {
     tar --exclude='node_modules' --exclude='.git' --exclude='android' --exclude='dist' -cf - -C "${REPO_ROOT}" . | tar -xf - -C "${INSTALL_DIR}"
   fi
   cd "${INSTALL_DIR}"
-  npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+  npm ci --legacy-peer-deps --no-audit --no-fund || npm install --legacy-peer-deps --no-audit --no-fund
   npm run build
   configure_nginx
   echo "[OK] Application updated and PWA rebuilt!"
