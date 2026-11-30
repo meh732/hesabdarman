@@ -98,7 +98,17 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                val url = request.url
+                val direct = assetLoader.shouldInterceptRequest(url)
+                if (direct != null) return direct
+                if (url.host == "appassets.androidplatform.net") {
+                    val path = url.path ?: "/"
+                    if (!path.startsWith("/public/")) {
+                        val rewritten = url.buildUpon().path("/public$path").build()
+                        return assetLoader.shouldInterceptRequest(rewritten)
+                    }
+                }
+                return null
             }
         }
 
