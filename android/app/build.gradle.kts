@@ -24,12 +24,10 @@ android {
 
     signingConfigs {
         create("release") {
-            val envStoreFile = System.getenv("RELEASE_STORE_FILE")
-            val storePath = if (!envStoreFile.isNullOrBlank()) envStoreFile else "${System.getProperty("user.home")}/debug.keystore"
-            storeFile = file(storePath)
-            storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: "hesabdar_release_2026"
-            keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "hesabdar"
-            keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: "hesabdar_release_2026"
+            storeFile = file("release-keystore.jks")
+            storePassword = "hesabdar_release_2026"
+            keyAlias = "hesabdar"
+            keyPassword = "hesabdar_release_2026"
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
