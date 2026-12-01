@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
+  Calendar,
   Check,
   Copy,
   RotateCcw,
@@ -10,12 +11,19 @@ import {
   Spool,
   X,
 } from 'lucide-react';
-import { toEnglishDigits, toPersianDigits } from '../utils/jalali';
+import {
+  getCurrentJalali,
+  gregorianToJalali,
+  jalaliToGregorian,
+  JALALI_MONTHS,
+  toEnglishDigits,
+  toPersianDigits,
+} from '../utils/jalali';
 import { registerChildBackHandler } from '../utils/notifications';
 
 interface UnitAndYarnConverterModalProps {
   open: boolean;
-  initialTab?: 'standard' | 'yarn';
+  initialTab?: 'standard' | 'yarn' | 'date';
   onClose: () => void;
 }
 
@@ -296,7 +304,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
   initialTab = 'standard',
   onClose,
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'standard' | 'yarn'>(initialTab);
+  const [activeSubTab, setActiveSubTab] = useState<'standard' | 'yarn' | 'date'>(initialTab);
   const [stdCategory, setStdCategory] = useState<StandardCategory>('all');
 
   // State for Standard Units: tracks each pair's live side & string values
@@ -321,10 +329,24 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
   const [activeYarnRawInput, setActiveYarnRawInput] = useState<string>('30');
   const [copiedYarn, setCopiedYarn] = useState(false);
 
+  // Date Converter State
+  const now = new Date();
+  const [gYear, setGYear] = useState<string>(String(now.getFullYear()));
+  const [gMonth, setGMonth] = useState<string>(String(now.getMonth() + 1));
+  const [gDay, setGDay] = useState<string>(String(now.getDate()));
+
+  const curJ = getCurrentJalali();
+  const [jYear, setJYear] = useState<string>(String(curJ.jy));
+  const [jMonth, setJMonth] = useState<string>(String(curJ.jm));
+  const [jDay, setJDay] = useState<string>(String(curJ.jd));
+
+  const [copiedDate, setCopiedDate] = useState<string | null>(null);
+
   React.useEffect(() => {
     if (open) {
       setActiveSubTab(initialTab);
       setCopiedYarn(false);
+      setCopiedDate(null);
     }
   }, [open, initialTab]);
 
@@ -418,6 +440,51 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
     }
   };
 
+  // Date conversion computed values
+  const computedJalali = useMemo(() => {
+    const y = Number(toEnglishDigits(gYear));
+    const m = Number(toEnglishDigits(gMonth));
+    const d = Number(toEnglishDigits(gDay));
+    if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    try {
+      return gregorianToJalali(y, m, d);
+    } catch {
+      return null;
+    }
+  }, [gYear, gMonth, gDay]);
+
+  const computedGregorian = useMemo(() => {
+    const y = Number(toEnglishDigits(jYear));
+    const m = Number(toEnglishDigits(jMonth));
+    const d = Number(toEnglishDigits(jDay));
+    if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    try {
+      return jalaliToGregorian(y, m, d);
+    } catch {
+      return null;
+    }
+  }, [jYear, jMonth, jDay]);
+
+  const handleSetTodayDates = () => {
+    const nowD = new Date();
+    setGYear(String(nowD.getFullYear()));
+    setGMonth(String(nowD.getMonth() + 1));
+    setGDay(String(nowD.getDate()));
+
+    const cur = getCurrentJalali();
+    setJYear(String(cur.jy));
+    setJMonth(String(cur.jm));
+    setJDay(String(cur.jd));
+  };
+
+  const handleCopyText = async (text: string, typeKey: string) => {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedDate(typeKey);
+      setTimeout(() => setCopiedDate(null), 2000);
+    } catch {}
+  };
+
   if (!open) return null;
 
   return (
@@ -454,7 +521,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                  تبدیل واحدهای استاندارد مهندسی (وزن، دما، طول، گرماژ) و نمرات ۹گانه نخ
+                  تبدیل واحدهای استاندارد مهندسی، نمرات نخ و تقویم میلادی/شمسی
                 </p>
               </div>
             </div>
@@ -469,32 +536,44 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
             </button>
           </div>
 
-          {/* Two Sub-Sections Switcher */}
+          {/* Sub-Sections Switcher */}
           <div className="bg-white dark:bg-slate-900 border-b border-slate-200/70 dark:border-slate-800 px-4 sm:px-6 py-3 shrink-0">
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl max-w-xl">
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl max-w-2xl">
               <button
                 type="button"
                 onClick={() => setActiveSubTab('standard')}
-                className={`h-10 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-2 ${
+                className={`h-10 px-2 sm:px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
                   activeSubTab === 'standard'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Scale className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                <span>تبدیل وزن و واحدهای استاندارد</span>
+                <span className="truncate">واحدها و وزن</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveSubTab('yarn')}
-                className={`h-10 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-2 ${
+                className={`h-10 px-2 sm:px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
                   activeSubTab === 'yarn'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Spool className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>تبدیل نمرات نخ (۹ سیستم)</span>
+                <span className="truncate">نمرات نخ (۹ گانه)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('date')}
+                className={`h-10 px-2 sm:px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
+                  activeSubTab === 'date'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Calendar className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span className="truncate">میلادی ⇄ شمسی</span>
               </button>
             </div>
           </div>
@@ -616,7 +695,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                   })}
                 </div>
               </div>
-            ) : (
+            ) : activeSubTab === 'yarn' ? (
               /* Yarn Count Converter Sub-Section */
               <div className="space-y-4">
                 {/* Slide-Rule Visual Ruler Bar + TEX Hairline Control */}
@@ -782,6 +861,229 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                     <strong className="text-teal-700 dark:text-teal-400">سیستم مستقیم (TEX, DTEX, DEN, LBS):</strong>{' '}
                     عدد بزرگ‌تر یعنی نخ <strong>ضخیم‌تر و سنگین‌تر</strong> است.
                   </span>
+                </div>
+              </div>
+            ) : (
+              /* Gregorian ⇄ Jalali Date Converter Sub-Section */
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                    تبدیل دوطرفه تاریخ تقویم میلادی و هجری شمسی
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSetTodayDates}
+                    className="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 flex items-center gap-1.5"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>تاریخ امروز</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Gregorian to Jalali Box */}
+                  <div className="rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                        میلادی به شمسی
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        Gregorian → Jalali
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">سال میلادی</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={gYear}
+                          onChange={(e) => setGYear(sanitizeNumericInput(e.target.value))}
+                          placeholder="2026"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">ماه (1-12)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={gMonth}
+                          onChange={(e) => setGMonth(sanitizeNumericInput(e.target.value))}
+                          placeholder="12"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">روز (1-31)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={gDay}
+                          onChange={(e) => setGDay(sanitizeNumericInput(e.target.value))}
+                          placeholder="31"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                      </div>
+                    </div>
+
+                    {computedJalali ? (
+                      <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3 space-y-2">
+                        <div className="flex items-center justify-between text-xs font-bold text-blue-900 dark:text-blue-200">
+                          <span>نتیجه تبدیل به شمسی:</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyText(
+                                `${computedJalali.jy}/${String(computedJalali.jm).padStart(
+                                  2,
+                                  '0'
+                                )}/${String(computedJalali.jd).padStart(2, '0')}`,
+                                'g2j'
+                              )
+                            }
+                            className="h-7 px-2.5 rounded-lg bg-white dark:bg-blue-900 text-[11px] font-bold text-blue-700 dark:text-blue-200 border border-blue-200 dark:border-blue-700 flex items-center gap-1 shadow-xs"
+                          >
+                            {copiedDate === 'g2j' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                <span>کپی شد</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>کپی</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <div
+                          dir="rtl"
+                          className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums"
+                        >
+                          {toPersianDigits(
+                            `${computedJalali.jd} ${JALALI_MONTHS[computedJalali.jm - 1]} ${
+                              computedJalali.jy
+                            }`
+                          )}
+                        </div>
+                        <div
+                          dir="ltr"
+                          className="text-xs font-bold text-blue-700 dark:text-blue-300 tabular-nums"
+                        >
+                          {computedJalali.jy}/{String(computedJalali.jm).padStart(2, '0')}/
+                          {String(computedJalali.jd).padStart(2, '0')}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3 text-center text-xs text-slate-400">
+                        تاریخ میلادی نامعتبر است
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Jalali to Gregorian Box */}
+                  <div className="rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                        شمسی به میلادی
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        Jalali → Gregorian
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">سال شمسی</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={jYear}
+                          onChange={(e) => setJYear(sanitizeNumericInput(e.target.value))}
+                          placeholder="1405"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">ماه (۱ تا ۱۲)</label>
+                        <select
+                          value={jMonth}
+                          onChange={(e) => setJMonth(e.target.value)}
+                          className="w-full h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                        >
+                          {JALALI_MONTHS.map((mName, idx) => (
+                            <option key={idx + 1} value={idx + 1}>
+                              {idx + 1}. {mName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">روز (1-31)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={jDay}
+                          onChange={(e) => setJDay(sanitizeNumericInput(e.target.value))}
+                          placeholder="10"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                        />
+                      </div>
+                    </div>
+
+                    {computedGregorian ? (
+                      <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-3 space-y-2">
+                        <div className="flex items-center justify-between text-xs font-bold text-rose-900 dark:text-rose-200">
+                          <span>نتیجه تبدیل به میلادی:</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyText(
+                                `${computedGregorian.gy}-${String(computedGregorian.gm).padStart(
+                                  2,
+                                  '0'
+                                )}-${String(computedGregorian.gd).padStart(2, '0')}`,
+                                'j2g'
+                              )
+                            }
+                            className="h-7 px-2.5 rounded-lg bg-white dark:bg-rose-900 text-[11px] font-bold text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-700 flex items-center gap-1 shadow-xs"
+                          >
+                            {copiedDate === 'j2g' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                <span>کپی شد</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>کپی</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <div
+                          dir="ltr"
+                          className="text-base font-black text-slate-900 dark:text-white tabular-nums"
+                        >
+                          {computedGregorian.gy}-{String(computedGregorian.gm).padStart(2, '0')}-
+                          {String(computedGregorian.gd).padStart(2, '0')}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3 text-center text-xs text-slate-400">
+                        تاریخ شمسی نامعتبر است
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

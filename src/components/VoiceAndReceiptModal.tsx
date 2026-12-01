@@ -208,6 +208,18 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
 
   const toggleVoiceCapture = async () => {
     setErrorMsg(null);
+    setStatusMsg(null);
+
+    try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tempStream.getTracks().forEach((t) => t.stop());
+      }
+    } catch {
+      setErrorMsg('دسترسی به میکروفون داده نشد. لطفاً دسترسی میکروفون را در تنظیمات مرورگر یا گوشی فعال کنید.');
+      return;
+    }
+
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionLike;
       webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -236,17 +248,18 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
         };
         rec.onerror = () => {
           setIsListening(false);
-          setErrorMsg('میکروفون یا تشخیص گفتار مرورگر در دسترس نیست. می‌توانید جمله را تایپ کنید.');
+          setErrorMsg('خطا در تشخیص گفتار. لطفاً جمله را تایپ کنید.');
         };
         rec.onend = () => {
           setIsListening(false);
         };
         recognitionRef.current = rec;
         setIsListening(true);
+        setStatusMsg('در حال گوش دادن به صحبت شما...');
         rec.start();
       } catch {
         setIsListening(false);
-        setErrorMsg('دسترسی به میکروفون مرورگر ممکن نشد.');
+        setErrorMsg('راه‌اندازی تشخیص گفتار ممکن نشد.');
       }
       return;
     }
@@ -277,6 +290,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecordingAudio(true);
+      setStatusMsg('در حال ضبط صوت...');
     } catch {
       setErrorMsg('دسترسی میکروفون رد شد یا مرورگر شما از ضبط صوت پشتیبانی نمی‌کند.');
     }
