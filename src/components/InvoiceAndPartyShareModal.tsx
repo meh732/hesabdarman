@@ -346,8 +346,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
       if (res.ok) {
         setFeedback(
           res.method === 'download_fallback'
-            ? 'فایل PDF دانلود شد و آماده ارسال در واتساپ یا ایتا است.'
-            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ واتساپ، ایتا یا تلگرام را انتخاب کنید.'
+            ? 'فایل PDF ساخته و دانلود شد و آماده ارسال است.'
+            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ برنامه مورد نظر خود را انتخاب کنید.'
         );
       }
     } finally {
@@ -382,7 +382,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   : 'صورت‌حساب دو ستونی مشتری (بدهکار / بستانکار)'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                با دو انگشت روی برگه زوم کنید، خروجی PDF بگیرید یا مستقیم فایل را به واتساپ و ایتا بفرستید
+                با دو انگشت روی برگه زوم کنید، خروجی پی‌دی‌اف بگیرید و مستقیم فایل را ارسال کنید
               </p>
             </div>
             <button
@@ -406,7 +406,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               <span>
                 {busyAction === 'share'
                   ? 'در حال آماده‌سازی فایل...'
-                  : 'ارسال فایل (واتساپ / ایتا)'}
+                  : 'خروجی پی‌دی‌اف و ارسال'}
               </span>
             </button>
 
@@ -417,7 +417,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               className="h-10 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-60 flex items-center gap-1.5"
             >
               <FileDown className="w-4 h-4 text-amber-400" />
-              <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود PDF'}</span>
+              <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود خروجی پی‌دی‌اف'}</span>
             </button>
 
             <button

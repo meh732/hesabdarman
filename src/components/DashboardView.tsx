@@ -18,6 +18,7 @@ import {
   MessageSquarePlus,
   Mic,
   Plus,
+  RefreshCw,
   SlidersHorizontal,
   Smartphone,
   Wallet,
@@ -69,6 +70,7 @@ interface DashboardViewProps {
   onCompleteOnboarding: (payload: OnboardingCompletePayload) => void;
   onChangeThemePreview: (theme: ThemeMode) => void;
   onUpdateAssetRates: (rates: AssetRates) => void;
+  onSyncLiveRates?: () => Promise<boolean>;
   onDownloadBackup: () => void;
   onQuickCategorize: (txId: string, categoryId: string) => void;
   onOpenCategorize: (tx: Transaction) => void;
@@ -108,6 +110,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onCompleteOnboarding,
   onChangeThemePreview,
   onUpdateAssetRates,
+  onSyncLiveRates,
   onDownloadBackup,
   onQuickCategorize,
   onOpenCategorize,
@@ -126,6 +129,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const [scopeFilter, setScopeFilter] = useState<'all' | TransactionScope>('all');
   const [editingRates, setEditingRates] = useState(false);
+  const [syncingLive, setSyncingLive] = useState(false);
   const [usdInput, setUsdInput] = useState(String(assetRates.usdToman));
   const [goldInput, setGoldInput] = useState(String(assetRates.gold18kToman));
 
@@ -380,22 +384,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setUsdInput(String(assetRates.usdToman));
-                  setGoldInput(String(assetRates.gold18kToman));
-                  setEditingRates((v) => !v);
-                }}
-                className="text-[11px] text-slate-300 hover:text-teal-300 flex items-center gap-1 transition-colors"
-              >
-                <Edit3 className="w-3 h-3" />
-                <span className="tabular-nums">
-                  {assetRates.displayUnit === 'gold'
-                    ? `طلا: ${toPersianDigits(assetRates.gold18kToman.toLocaleString('en-US'))}`
-                    : `دلار: ${toPersianDigits(assetRates.usdToman.toLocaleString('en-US'))}`}
-                </span>
-              </button>
+              <div className="flex items-center gap-2.5">
+                {onSyncLiveRates && (
+                  <button
+                    type="button"
+                    disabled={syncingLive}
+                    onClick={async () => {
+                      setSyncingLive(true);
+                      try {
+                        await onSyncLiveRates();
+                      } finally {
+                        setSyncingLive(false);
+                      }
+                    }}
+                    className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 transition-colors disabled:opacity-50"
+                    title="بروزرسانی نرخ زنده دلار و طلا از alanchand.com"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${syncingLive ? 'animate-spin' : ''}`} />
+                    <span>زنده</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsdInput(String(assetRates.usdToman));
+                    setGoldInput(String(assetRates.gold18kToman));
+                    setEditingRates((v) => !v);
+                  }}
+                  className="text-[11px] text-slate-300 hover:text-teal-300 flex items-center gap-1 transition-colors"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span className="tabular-nums">
+                    {assetRates.displayUnit === 'gold'
+                      ? `طلا: ${toPersianDigits(assetRates.gold18kToman.toLocaleString('en-US'))}`
+                      : `دلار: ${toPersianDigits(assetRates.usdToman.toLocaleString('en-US'))}`}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Inline Quick Rate Editor */}

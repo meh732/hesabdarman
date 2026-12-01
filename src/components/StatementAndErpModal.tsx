@@ -264,8 +264,8 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       if (res.ok) {
         setShareFeedback(
           res.method === 'download_fallback'
-            ? 'فایل PDF دانلود شد و آماده ارسال در واتساپ یا ایتا است.'
-            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ واتساپ، ایتا یا تلگرام را انتخاب کنید.'
+            ? 'فایل PDF ساخته و دانلود شد و آماده ارسال است.'
+            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ برنامه مورد نظر خود را انتخاب کنید.'
         );
       }
     } finally {
@@ -344,7 +344,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                 صورت‌حساب دو ستونی (بدهکار / بستانکار) · خروجی PDF و اشتراک فایل
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                نمایش در قاب مخصوص موبایل با قابلیت زوم دو انگشتی، دانلود PDF و ارسال مستقیم فایل به واتساپ و ایتا
+                نمایش در قاب مخصوص موبایل با قابلیت زوم دو انگشتی، خروجی پی‌دی‌اف و ارسال مستقیم فایل
               </p>
             </div>
             <button
@@ -396,7 +396,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                 <span>
                   {busyAction === 'share'
                     ? 'در حال آماده‌سازی فایل...'
-                    : 'ارسال فایل (واتساپ / ایتا)'}
+                    : 'خروجی پی‌دی‌اف و ارسال'}
                 </span>
               </button>
 
@@ -407,7 +407,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                 className="h-10 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-60 flex items-center gap-1.5"
               >
                 <FileDown className="w-4 h-4 text-amber-400" />
-                <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود PDF'}</span>
+                <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود خروجی پی‌دی‌اف'}</span>
               </button>
 
               <button

@@ -356,7 +356,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>PDF / واتساپ و ایتا</span>
+              <span>خروجی پی‌دی‌اف و ارسال</span>
             </button>
 
             <button

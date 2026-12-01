@@ -4,11 +4,14 @@ import {
   ArrowUpRight,
   Building2,
   CreditCard,
+  Eye,
+  EyeOff,
   FileText,
   MessageSquarePlus,
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Tag,
   Trash2,
   Wallet,
@@ -37,12 +40,15 @@ interface BanksAndSmsViewProps {
   getBankBalance: (bankId: string) => number;
   onAddBank: (bank: Omit<BankAccount, 'id'>, defaultSenders?: string[]) => void;
   onDeleteBank: (bankId: string) => void;
+  onAddSubAccount: (bankId: string, accountNumber: string, monitored: boolean) => void;
+  onToggleSubAccountMonitoring: (bankId: string, accountNumber: string) => void;
   onAddSenderRule: (rule: Omit<SmsSenderRule, 'id'>) => void;
   onToggleSenderRule: (ruleId: string) => void;
   onDeleteSenderRule: (ruleId: string) => void;
   onOpenCategorize: (tx: Transaction) => void;
   onDeleteTransaction: (txId: string) => void;
   onOpenSmsImport: () => void;
+  onOpenSmsDiscovery: () => void;
   onOpenManualTx: () => void;
   onRequestSmsPermission: () => void;
   onOpenBankStatement: (bank: BankAccount, txList: Transaction[]) => void;
@@ -62,12 +68,15 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   getBankBalance,
   onAddBank,
   onDeleteBank,
+  onAddSubAccount,
+  onToggleSubAccountMonitoring,
   onAddSenderRule,
   onToggleSenderRule,
   onDeleteSenderRule,
   onOpenCategorize,
   onDeleteTransaction,
   onOpenSmsImport,
+  onOpenSmsDiscovery,
   onOpenManualTx,
   onRequestSmsPermission,
   onOpenBankStatement,
@@ -76,6 +85,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdrawal' | 'pending'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddBank, setShowAddBank] = useState(banks.length === 0);
+  const [newSubAccountInput, setNewSubAccountInput] = useState('');
 
   useEffect(() => {
     return registerChildBackHandler(() => {
@@ -209,14 +219,25 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenSmsImport}
-          className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
-        >
-          <MessageSquarePlus className="w-4 h-4" />
-          <span>خواندن پیامک بانکی</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenSmsDiscovery}
+            className="h-10 px-4 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Sparkles className="w-4 h-4 text-amber-400" />
+            <span>اسکن هوشمند بانک‌ها و شماره‌حساب‌ها</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSmsImport}
+            className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <MessageSquarePlus className="w-4 h-4" />
+            <span>خواندن پیامک بانکی</span>
+          </button>
+        </div>
       </div>
 
       {subTab === 'ledger' ? (
@@ -421,7 +442,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>صورت‌حساب بانک (PDF / اشتراک)</span>
+                    <span>خروجی پی‌دی‌اف و ارسال</span>
                   </button>
 
                   {banks.length > 1 && (
@@ -436,6 +457,82 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   )}
                 </div>
               </div>
+
+              {/* Per-Account Monitoring Section (e.g. monitor 2 of 3 accounts of Refah Bank and ignore 1) */}
+              {!activeBank.isCash && (
+                <div className="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-teal-600" />
+                      <span>شماره‌حساب‌های متصل و وضعیت پایش پیامک</span>
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!newSubAccountInput.trim()) return;
+                        onAddSubAccount(activeBank.id, newSubAccountInput.trim(), true);
+                        setNewSubAccountInput('');
+                      }}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={newSubAccountInput}
+                        onChange={(e) => setNewSubAccountInput(e.target.value)}
+                        placeholder="افزودن شماره حساب..."
+                        className="h-8 w-40 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-mono"
+                      />
+                      <button
+                        type="submit"
+                        className="h-8 px-2.5 rounded-lg bg-slate-900 dark:bg-teal-600 text-white text-[11px] font-bold"
+                      >
+                        + افزودن
+                      </button>
+                    </form>
+                  </div>
+
+                  {activeBank.subAccounts && activeBank.subAccounts.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {activeBank.subAccounts.map((sub) => (
+                        <button
+                          key={sub.accountNumber}
+                          type="button"
+                          onClick={() =>
+                            onToggleSubAccountMonitoring(activeBank.id, sub.accountNumber)
+                          }
+                          className={`h-8 px-3 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                            sub.monitored
+                              ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200'
+                              : 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                          }`}
+                          title="برای تغییر وضعیت پایش این شماره حساب کلیک کنید"
+                        >
+                          <span dir="ltr" className="font-mono">
+                            {toPersianDigits(sub.accountNumber)}
+                          </span>
+                          <span className="text-[10px] opacity-80">·</span>
+                          {sub.monitored ? (
+                            <span className="flex items-center gap-1 text-teal-700 dark:text-teal-300">
+                              <Eye className="w-3 h-3" />
+                              پایش فعال
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300">
+                              <EyeOff className="w-3 h-3" />
+                              عدم پایش
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      با «اسکن هوشمند بانک‌ها و شماره‌حساب‌ها» یا افزودن شماره حساب در کادر بالا، می‌توانید پایش پیامک را برای هر شماره حساب این بانک جداگانه فعال یا متوقف کنید.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Filter & Search Bar */}
               <div className="p-3.5 sm:px-5 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -524,7 +621,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                             </span>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                               {tx.note || (tx.source === 'sms' ? 'پیامک بانکی' : 'ثبت دستی')}
-                              {tx.smsSender ? ` · ${tx.smsSender}` : ''} ·{' '}
+                              {tx.smsSender ? ` · ${tx.smsSender}` : ''}
+                              {tx.accountNumber ? ` · حساب ${toPersianDigits(tx.accountNumber)}` : ''} ·{' '}
                               {formatJalaliDateTime(tx.date)}
                             </div>
                           </div>

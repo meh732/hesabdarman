@@ -10,6 +10,7 @@ import {
   Globe,
   Moon,
   Plus,
+  RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -25,17 +26,21 @@ import type {
   ConnectionSettings,
   DisplayCurrency,
   ErpLeadRequest,
+  PortfolioRates,
   ReminderSettings,
   SmsPermissionStatus,
   ThemeMode,
   TransactionCategory,
   UserProfile,
 } from '../types';
+import { fetchLiveRatesFromAlanchand } from '../utils/alanchandRates';
+import { DEFAULT_GITHUB_REPO } from '../utils/appUpdater';
 import { toEnglishDigits } from '../utils/jalali';
 import {
   getBrowserNotificationPermission,
   isRunningInAndroidApk,
 } from '../utils/notifications';
+import { AppUpdateCard } from './AppUpdateCard';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -48,6 +53,7 @@ interface SettingsViewProps {
   onSaveReminders: (reminders: ReminderSettings) => void;
   onSaveConnection: (connection: ConnectionSettings) => void;
   onSaveAssetRates: (rates: AssetRates) => void;
+  onSyncPortfolioRates?: (rates: PortfolioRates) => void;
   onOpenIosGuide: () => void;
   onReadClipboardSms: () => void;
   onSubmitErpLead: (lead: Omit<ErpLeadRequest, 'id' | 'createdAt'>) => void;
@@ -74,6 +80,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSaveReminders,
   onSaveConnection,
   onSaveAssetRates,
+  onSyncPortfolioRates,
   onOpenIosGuide,
   onReadClipboardSms,
   onSubmitErpLead,
@@ -97,6 +104,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [usdRateInput, setUsdRateInput] = useState(String(data.assetRates.usdToman));
   const [goldRateInput, setGoldRateInput] = useState(String(data.assetRates.gold18kToman));
   const [ratesSavedMsg, setRatesSavedMsg] = useState('');
+  const [syncingAlanchand, setSyncingAlanchand] = useState(false);
 
   const [siteUrl, setSiteUrl] = useState(data.connection.siteUrl);
   const [newCatName, setNewCatName] = useState('');
@@ -423,11 +431,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onSubmit={handleRatesSave}
           className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5"
         >
-          <div className="flex items-center gap-2">
-            <Coins className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              نرخ مرجع محاسبه دارایی (دلار و طلای ۱۸ عیار)
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Coins className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                نرخ مرجع طلا و دلار (alanchand.com)
+              </h3>
+            </div>
+            <button
+              type="button"
+              disabled={syncingAlanchand}
+              onClick={async () => {
+                setSyncingAlanchand(true);
+                setRatesSavedMsg('');
+                try {
+                  const res = await fetchLiveRatesFromAlanchand();
+                  if (res) {
+                    setUsdRateInput(String(res.rates.usd));
+                    setGoldRateInput(String(res.rates.gold18k));
+                    onSyncPortfolioRates?.(res.rates);
+                    onSaveAssetRates({
+                      ...data.assetRates,
+                      usdToman: res.rates.usd,
+                      gold18kToman: res.rates.gold18k,
+                      updatedAt: new Date().toISOString().slice(0, 10),
+                    });
+                    setRatesSavedMsg(`نرخ زنده از alanchand.com بروز شد (${res.whenLabel})`);
+                  } else {
+                    setRatesSavedMsg('عدم دسترسی موقت به alanchand.com؛ اینترنت را بررسی کنید.');
+                  }
+                } finally {
+                  setSyncingAlanchand(false);
+                }
+              }}
+              className="h-8 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[11px] font-bold flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3 h-3 ${syncingAlanchand ? 'animate-spin' : ''}`} />
+              <span>{syncingAlanchand ? 'در حال دریافت...' : 'دریافت زنده'}</span>
+            </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -460,7 +501,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
             ) : (
               <span className="text-[11px] text-slate-400">
-                کارکرد کاملاً آفلاین برای تبدیل موجودی در کارت اصلی داشبورد
+                همگام با alanchand.com + قابل ویرایش آفلاین
               </span>
             )}
             <button
@@ -503,8 +544,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </div>
 
-      {/* Right Column: Standalone/Site Connection, Backup, Categories */}
+      {/* Right Column: GitHub Auto-Update, Standalone/Site Connection, Backup, Categories */}
       <div className="lg:col-span-6 space-y-5">
+        <AppUpdateCard
+          githubRepo={data.connection.githubRepo || DEFAULT_GITHUB_REPO}
+          onChangeGithubRepo={(repo) =>
+            onSaveConnection({ ...data.connection, githubRepo: repo })
+          }
+        />
+
         {/* Future Site & Ads Connection Config */}
         <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
           <div className="flex items-center justify-between">
