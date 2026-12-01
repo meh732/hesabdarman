@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeftRight,
   Camera,
   ChevronLeft,
   FileCheck2,
@@ -23,6 +24,7 @@ interface QuickActionSheetProps {
   onOpenManualTx: () => void;
   onOpenObligations: () => void;
   onOpenBusiness: () => void;
+  onOpenConverter: () => void;
   onCategorizeNextPending: () => void;
 }
 
@@ -36,6 +38,7 @@ export const QuickActionSheet: React.FC<QuickActionSheetProps> = ({
   onOpenManualTx,
   onOpenObligations,
   onOpenBusiness,
+  onOpenConverter,
   onCategorizeNextPending,
 }) => {
   return (
@@ -217,6 +220,30 @@ export const QuickActionSheet: React.FC<QuickActionSheetProps> = ({
                   <ChevronLeft className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenConverter();
+                }}
+                className="w-full p-3 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 flex items-center justify-between gap-3 text-right hover:bg-slate-100/80 dark:hover:bg-slate-800 active:scale-[0.98] transition-all"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
+                    <ArrowLeftRight className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      تبدیل واحدها و نمرات نخ
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      تبدیل وزن، دما، گرماژ و ۹ سیستم نمره نخ
+                    </div>
+                  </div>
+                </div>
+                <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
             </div>
           </motion.div>
         </motion.div>

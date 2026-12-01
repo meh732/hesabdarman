@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeftRight,
   BarChart3,
   Bell,
   Building2,
@@ -30,6 +31,7 @@ import { SmsImportModal } from './components/SmsImportModal';
 import { SmsPermissionModal } from './components/SmsPermissionModal';
 import { StatementAndErpModal } from './components/StatementAndErpModal';
 import { GithubUpdatePromptModal } from './components/AppUpdateCard';
+import { UnitAndYarnConverterModal } from './components/UnitAndYarnConverterModal';
 import { VoiceAndReceiptModal } from './components/VoiceAndReceiptModal';
 import { createInitialData, createSampleDemoData } from './data/defaults';
 import type {
@@ -194,6 +196,10 @@ export default function App() {
     ledger?: PartyLedgerSummary | null;
   }>({ open: false, mode: 'invoice' });
   const [showIosGuideModal, setShowIosGuideModal] = useState(false);
+  const [showConverterModal, setShowConverterModal] = useState<{
+    open: boolean;
+    tab: 'standard' | 'yarn';
+  }>({ open: false, tab: 'standard' });
   const [categorizingTx, setCategorizingTx] = useState<Transaction | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -221,6 +227,10 @@ export default function App() {
     // 1. Close highest-priority open modal or bottom sheet
     if (availableUpdate) {
       setAvailableUpdate(null);
+      return 'handled';
+    }
+    if (showConverterModal.open) {
+      setShowConverterModal((s) => ({ ...s, open: false }));
       return 'handled';
     }
     if (invoiceShareModal.open) {
@@ -288,6 +298,7 @@ export default function App() {
     return 'handled';
   }, [
     availableUpdate,
+    showConverterModal.open,
     invoiceShareModal.open,
     statementModal.open,
     categorizingTx,
@@ -1746,7 +1757,18 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+        <div className="space-y-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setShowConverterModal({ open: true, tab: 'standard' })}
+            className="w-full h-10 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center justify-between transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <ArrowLeftRight className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+              <span>تبدیل واحدها و نخ</span>
+            </span>
+            <span className="text-[10px] text-slate-400">ابزار جانبی</span>
+          </button>
           <PWAInstallButton />
         </div>
       </aside>
@@ -1770,6 +1792,17 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowConverterModal({ open: true, tab: 'standard' })}
+              className="min-h-[40px] px-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors"
+              title="تبدیل واحدهای استاندارد و نمرات نخ"
+              aria-label="تبدیل واحدها و نمرات نخ"
+            >
+              <ArrowLeftRight className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+              <span className="text-[11px] font-extrabold">تبدیل</span>
+            </button>
+
             <button
               type="button"
               onClick={handleTestNotification}
@@ -2125,10 +2158,21 @@ export default function App() {
         onOpenSmsImport={() => setShowSmsImportModal(true)}
         onOpenManualTx={() => setShowManualTxModal(true)}
         onOpenObligations={() => setActiveTab('obligations')}
-        onOpenBusiness={() => setActiveTab('business')}
+        onOpenBusiness={() => {
+          setBusinessInitialTab('commerce');
+          setActiveTab('business');
+        }}
+        onOpenConverter={() => setShowConverterModal({ open: true, tab: 'standard' })}
         onCategorizeNextPending={() => {
           if (pendingTransactions[0]) setCategorizingTx(pendingTransactions[0]);
         }}
+      />
+
+      {/* Peripheral Unit & Yarn Count Converter Modal */}
+      <UnitAndYarnConverterModal
+        open={showConverterModal.open}
+        initialTab={showConverterModal.tab}
+        onClose={() => setShowConverterModal((s) => ({ ...s, open: false }))}
       />
 
       {/* Voice & Receipt Smart Entry Modal */}

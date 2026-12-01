@@ -141,6 +141,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
   const [discountInput, setDiscountInput] = useState('');
   const [tradeNote, setTradeNote] = useState('');
   const [cartItems, setCartItems] = useState<TradeItem[]>([]);
+  const [showCustomItemBox, setShowCustomItemBox] = useState(false);
+  const [customItemName, setCustomItemName] = useState('');
+  const [customItemUnit, setCustomItemUnit] = useState('عدد');
+  const [customItemQty, setCustomItemQty] = useState('1');
+  const [customItemPrice, setCustomItemPrice] = useState('');
 
   // Customer Form State
   const [showPartyForm, setShowPartyForm] = useState(false);
@@ -325,6 +330,35 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
       next[idx] = { ...item, quantity: nextQty, lineTotal: nextQty * item.unitPrice };
       return next;
     });
+  };
+
+  const handleAddCustomLineItem = () => {
+    const name = customItemName.trim();
+    const qty = Math.max(0.01, Number(toEnglishDigits(customItemQty)) || 1);
+    const unitPrice = parseMoney(customItemPrice);
+    if (!name || unitPrice <= 0) return;
+    setCartItems((prev) => [
+      ...prev,
+      {
+        productId: `custom-${Date.now()}`,
+        productName: name,
+        unit: customItemUnit.trim() || 'عدد',
+        quantity: qty,
+        unitPrice,
+        costPriceAtTrade: tradeType === 'purchase' ? unitPrice : 0,
+        lineTotal: Math.round(qty * unitPrice),
+      },
+    ]);
+    setCustomItemName('');
+    setCustomItemQty('1');
+    setCustomItemPrice('');
+    setShowCustomItemBox(false);
+  };
+
+  const handleStartTradeForParty = (partyId: string) => {
+    setSelectedPartyId(partyId);
+    setMainTab('commerce');
+    setCommerceTab('trades');
   };
 
   const handleSwitchTradeType = (nextType: 'sale' | 'purchase') => {
@@ -568,16 +602,103 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               </button>
             </div>
 
-            {/* One-Tap Product Tiles */}
-            {products.length === 0 ? (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-                ابتدا از بخش «انبار و کالا» حداقل یک کالا تعریف کنید.
+            {/* One-Tap Product Tiles + Inline Custom Item */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  {products.length > 0
+                    ? 'برای افزودن به فاکتور روی کالا لمس کنید:'
+                    : 'اقلام فاکتور را اضافه کنید:'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomItemBox((v) => !v)}
+                  className="text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors"
+                >
+                  {showCustomItemBox ? 'بستن آیتم دستی' : '+ ردیف / خدمات دستی'}
+                </button>
               </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  برای افزودن به فاکتور روی کالا لمس کنید:
+
+              {showCustomItemBox && (
+                <div className="rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/20 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-900 dark:text-teal-200">
+                    افزودن کالا یا خدمات آزاد (بدون نیاز به تعریف در انبار)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={customItemName}
+                      onChange={(e) => setCustomItemName(e.target.value)}
+                      placeholder="نام کالا یا شرح خدمات"
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={customItemUnit}
+                      onChange={(e) => setCustomItemUnit(e.target.value)}
+                      placeholder="واحد (عدد / متر / کیلو)"
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      dir="ltr"
+                      value={customItemQty}
+                      onChange={(e) => setCustomItemQty(e.target.value)}
+                      placeholder="تعداد"
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                    />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={customItemPrice}
+                      onChange={(e) => setCustomItemPrice(e.target.value)}
+                      placeholder={`فی واحد (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomLineItem}
+                      disabled={!customItemName.trim() || parseMoney(customItemPrice) <= 0}
+                      className="col-span-2 sm:col-span-1 h-9 px-3 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-40"
+                    >
+                      افزودن به فاکتور
+                    </button>
+                  </div>
                 </div>
+              )}
+
+              {products.length === 0 ? (
+                <div className="rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    هنوز کالایی در انبار تعریف نشده است. می‌توانید ردیف دستی بزنید یا کالا به انبار اضافه کنید.
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {!showCustomItemBox && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomItemBox(true)}
+                        className="h-8 px-2.5 rounded-lg bg-teal-600 text-white font-bold"
+                      >
+                        + ردیف دستی
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCommerceTab('products');
+                        setShowProductForm(true);
+                      }}
+                      className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 font-bold"
+                    >
+                      تعریف کالا در انبار
+                    </button>
+                  </div>
+                </div>
+              ) : (
                 <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-0.5">
                   {products.map((p) => {
                     const price = tradeType === 'sale' ? p.sellPrice : p.buyPrice;
@@ -614,8 +735,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     );
                   })}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Cart Items */}
             {cartItems.length > 0 && (
@@ -630,7 +751,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         {item.productName}
                       </div>
                       <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
-                        {formatCurrency(item.lineTotal, displayCurrency)}
+                        فی: {formatCurrency(item.unitPrice, displayCurrency)} · جمع:{' '}
+                        <strong className="text-slate-800 dark:text-slate-200">
+                          {formatCurrency(item.lineTotal, displayCurrency)}
+                        </strong>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -944,7 +1068,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                             className="h-8 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-100 hover:border-teal-500 flex items-center gap-1.5 shrink-0"
                           >
                             <Share2 className="w-3.5 h-3.5 text-teal-600" />
-                            <span>ارسال فاکتور</span>
+                            <span>مشاهده و PDF فاکتور</span>
                           </button>
                         </div>
                       </div>
@@ -956,25 +1080,35 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
         </div>
       ) : commerceTab === 'customers' ? (
         /* Customer / Party Debtor-Creditor Ledger */
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* Customer KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
-              <div className="text-xs text-slate-500">کل طلب از مشتریان (بدهکاران)</div>
-              <div className="text-lg font-extrabold text-amber-700 dark:text-amber-400 tabular-nums mt-1.5">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                طلب شما از مشتریان
+              </div>
+              <div className="text-lg font-extrabold text-amber-700 dark:text-amber-400 tabular-nums mt-1">
                 {formatCurrency(customerKpis.totalReceivableFromDebtors, displayCurrency)}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                مبلغی که مشتریان باید به شما بپردازند
               </div>
             </div>
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
-              <div className="text-xs text-slate-500">کل بدهی به طرف‌حساب‌ها (طلبکاران)</div>
-              <div className="text-lg font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-1.5">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                بدهی شما به طرف‌حساب‌ها
+              </div>
+              <div className="text-lg font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-1">
                 {formatCurrency(customerKpis.totalPayableToCreditors, displayCurrency)}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                مبلغی که باید به فروشنده/طرف‌حساب بدهید
               </div>
             </div>
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex items-center justify-between gap-2">
               <div>
                 <div className="text-xs text-slate-500">دفتر طرف‌حساب‌ها</div>
-                <div className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums mt-1.5">
+                <div className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums mt-1">
                   {toPersianDigits(customerKpis.count)} نفر / مجموعه
                 </div>
               </div>
@@ -987,6 +1121,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 <span>{showPartyForm ? 'بستن' : 'مشتری جدید'}</span>
               </button>
             </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            <strong className="text-slate-900 dark:text-white">راهنمای حساب مشتری: </strong>
+            با ثبت فاکتور نسیه یا دریافت/پرداخت وجه، مانده هر مشتری خودکار بروز می‌شود. برای مشاهده و ارسال صورت‌حساب رسمی، روی{' '}
+            <strong className="text-teal-700 dark:text-teal-400">«صورت‌حساب و PDF»</strong> بزنید.
           </div>
 
           {/* Add Customer Form */}
@@ -1162,6 +1302,18 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           <span>فروش: {formatCurrency(ledger.totalSales, displayCurrency)}</span>
                           <span>·</span>
                           <span>دریافتی: {formatCurrency(ledger.totalReceived, displayCurrency)}</span>
+                          {ledger.totalPurchases > 0 && (
+                            <>
+                              <span>·</span>
+                              <span>خرید: {formatCurrency(ledger.totalPurchases, displayCurrency)}</span>
+                            </>
+                          )}
+                          {ledger.totalPaid > 0 && (
+                            <>
+                              <span>·</span>
+                              <span>پرداختی: {formatCurrency(ledger.totalPaid, displayCurrency)}</span>
+                            </>
+                          )}
                           {ledger.party.note && (
                             <>
                               <span>·</span>
@@ -1185,12 +1337,20 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                             ? 'تسویه کامل'
                             : formatCurrency(Math.abs(ledger.balance), displayCurrency)}
                         </div>
-                        <div className="text-[11px] font-semibold text-slate-500">
+                        <div
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                            ledger.status === 'debtor'
+                              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                              : ledger.status === 'creditor'
+                              ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300'
+                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                          }`}
+                        >
                           {ledger.status === 'debtor'
-                            ? 'مشتری بدهکار است (طلب ما)'
+                            ? 'باید از مشتری بگیرید (بدهکار)'
                             : ledger.status === 'creditor'
-                            ? 'مشتری طلبکار است (بدهی ما)'
-                            : 'بدون مانده'}
+                            ? 'باید به ایشان بپردازید (طلبکار)'
+                            : 'حساب صاف است'}
                         </div>
                       </div>
                     </div>
@@ -1204,7 +1364,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           className="h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 flex items-center gap-1"
                         >
                           <ArrowDownLeft className="w-3.5 h-3.5" />
-                          <span>دریافت از مشتری</span>
+                          <span>دریافت وجه</span>
                         </button>
                         <button
                           type="button"
@@ -1212,7 +1372,15 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           className="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/60 flex items-center gap-1"
                         >
                           <ArrowUpRight className="w-3.5 h-3.5" />
-                          <span>پرداخت به مشتری</span>
+                          <span>پرداخت وجه</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartTradeForParty(ledger.party.id)}
+                          className="h-9 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 dark:hover:bg-teal-900/60 flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>فاکتور جدید</span>
                         </button>
                         <button
                           type="button"
@@ -1220,7 +1388,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500 flex items-center gap-1.5"
                         >
                           <FileText className="w-3.5 h-3.5 text-teal-600" />
-                          <span>ارسال صورت‌حساب</span>
+                          <span>صورت‌حساب و PDF</span>
                         </button>
                       </div>
 
@@ -1323,6 +1491,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     {/* Expandable Chronological Ledger */}
                     {isExpanded && (
                       <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+                        <div className="px-3 py-2 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                          بدهکار (بد) = فروش یا افزایش بدهی مشتری · بستانکار (بس) = پرداخت یا واریز مشتری
+                        </div>
                         <table className="w-full text-right text-xs border-collapse">
                           <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500">
                             <tr>
@@ -1354,7 +1525,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                                       <div className="text-[11px] text-slate-400">{entry.note}</div>
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-3 tabular-nums whitespace-nowrap">
+                                  <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-rose-700 dark:text-rose-400">
                                     {entry.debit > 0
                                       ? formatCurrency(entry.debit, displayCurrency)
                                       : '—'}

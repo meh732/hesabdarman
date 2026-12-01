@@ -489,15 +489,33 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                 <div className="text-[10px] text-slate-500 font-semibold">
-                  {mode === 'accountant' ? 'تنخواه تسویه‌نشده' : 'تراز / مانده'}
+                  {mode === 'accountant'
+                    ? 'تنخواه تسویه‌نشده'
+                    : totals.net >= 0
+                    ? 'تراز خالص (مثبت)'
+                    : 'تراز خالص (منفی)'}
                 </div>
-                <div className="text-xs font-extrabold text-slate-900 tabular-nums mt-1">
+                <div
+                  className={`text-xs font-extrabold tabular-nums mt-1 ${
+                    mode === 'accountant'
+                      ? 'text-amber-700'
+                      : totals.net >= 0
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
+                  }`}
+                >
                   {formatCurrency(
-                    mode === 'accountant' ? totals.unreimbursed : totals.net,
+                    mode === 'accountant' ? totals.unreimbursed : Math.abs(totals.net),
                     displayCurrency
                   )}
                 </div>
               </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
+              <strong className="text-slate-800">راهنمای سریع: </strong>
+              ستون <strong className="text-rose-700">بدهکار</strong> نشان‌دهنده برداشت/خروج وجه از حساب و ستون{' '}
+              <strong className="text-emerald-700">بستانکار</strong> نشان‌دهنده واریز/ورود وجه به حساب است.
             </div>
 
             {/* Side-by-Side Two-Column Debit (بدهکار) & Credit (بستانکار) Ledger Table */}

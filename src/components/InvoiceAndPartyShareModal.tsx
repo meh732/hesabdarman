@@ -82,6 +82,20 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
       const bankName = banks.find((b) => b.id === trade.bankId)?.name || '—';
       const docTitle = isSale ? 'فاکتور رسمی فروش کالا' : 'فاکتور خرید کالا';
 
+      // Sale: invoice total is Debit (بدهکار - customer owes us), payment is Credit (بستانکار)
+      // Purchase: invoice total is Credit (بستانکار - we owe supplier), our payment is Debit (بدهکار)
+      const invoiceTotalDebit = isSale ? trade.totalAmount : 0;
+      const invoiceTotalCredit = isSale ? 0 : trade.totalAmount;
+      const paidDebit = isSale ? 0 : paid;
+      const paidCredit = isSale ? paid : 0;
+
+      const balanceStatusText =
+        remaining === 0
+          ? 'تسویه کامل'
+          : isSale
+          ? `${formatCurrency(remaining, displayCurrency)} بدهکار (طلب ما)`
+          : `${formatCurrency(remaining, displayCurrency)} بستانکار (بدهی به فروشنده)`;
+
       const spec: PrintableDocumentSpec = {
         title: docTitle,
         subtitle: ownerTitle,
@@ -95,17 +109,22 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
         ],
         kpis: [
           {
-            label: 'بدهکار (مبلغ فاکتور)',
+            label: isSale ? 'بدهکار مشتری (مبلغ فاکتور)' : 'بستانکار فروشنده (مبلغ فاکتور)',
             value: formatCurrency(trade.totalAmount, displayCurrency),
             tone: 'amber',
           },
           {
-            label: 'بستانکار (پرداخت‌شده)',
+            label: isSale ? 'بستانکار (دریافت‌شده از مشتری)' : 'بدهکار (پرداخت‌شده به فروشنده)',
             value: formatCurrency(paid, displayCurrency),
             tone: 'emerald',
           },
           {
-            label: remaining > 0 ? 'مانده بدهکار (نسیه)' : 'وضعیت حساب فاکتور',
+            label:
+              remaining > 0
+                ? isSale
+                  ? 'مانده طلب ما از مشتری (نسیه)'
+                  : 'مانده بدهی ما به فروشنده (نسیه)'
+                : 'وضعیت حساب فاکتور',
             value: remaining > 0 ? formatCurrency(remaining, displayCurrency) : 'تسویه کامل',
             tone: remaining > 0 ? 'rose' : 'emerald',
           },
@@ -115,8 +134,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
           { header: 'شرح کالا / خدمات', widthWeight: 32, align: 'right' },
           { header: 'تعداد', widthWeight: 12, align: 'center' },
           { header: 'فی واحد', widthWeight: 16, align: 'center' },
-          { header: 'بدهکار (مبلغ)', widthWeight: 16, align: 'center' },
-          { header: 'بستانکار (تسویه)', widthWeight: 16, align: 'left' },
+          { header: 'بدهکار', widthWeight: 16, align: 'center' },
+          { header: 'بستانکار', widthWeight: 16, align: 'left' },
         ],
         rows: [
           ...trade.items.map((it, idx) => [
@@ -131,12 +150,13 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               align: 'center' as const,
             },
             {
-              text: formatCurrency(it.lineTotal, displayCurrency),
-              tone: 'rose' as const,
+              text: isSale ? formatCurrency(it.lineTotal, displayCurrency) : '—',
+              tone: isSale ? ('rose' as const) : ('slate' as const),
               align: 'center' as const,
             },
             {
-              text: '—',
+              text: !isSale ? formatCurrency(it.lineTotal, displayCurrency) : '—',
+              tone: !isSale ? ('emerald' as const) : ('slate' as const),
               align: 'left' as const,
             },
           ]),
@@ -145,15 +165,19 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 [
                   { text: '—', align: 'center' as const },
                   {
-                    text: `دریافت / پرداخت وجه (${bankName})`,
+                    text: `${isSale ? 'دریافت وجه از مشتری' : 'پرداخت وجه به فروشنده'} (${bankName})`,
                     tone: 'emerald' as const,
                   },
                   { text: '—', align: 'center' as const },
                   { text: '—', align: 'center' as const },
-                  { text: '—', align: 'center' as const },
                   {
-                    text: formatCurrency(paid, displayCurrency),
-                    tone: 'emerald' as const,
+                    text: paidDebit > 0 ? formatCurrency(paidDebit, displayCurrency) : '—',
+                    tone: paidDebit > 0 ? ('rose' as const) : ('slate' as const),
+                    align: 'center' as const,
+                  },
+                  {
+                    text: paidCredit > 0 ? formatCurrency(paidCredit, displayCurrency) : '—',
+                    tone: paidCredit > 0 ? ('emerald' as const) : ('slate' as const),
                     align: 'left' as const,
                   },
                 ],
@@ -163,10 +187,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
         footerSummaryRow: [
           { text: '', align: 'center' },
           {
-            text:
-              remaining > 0
-                ? `جمع کل (مانده نسیه: ${formatCurrency(remaining, displayCurrency)})`
-                : 'جمع کل (تسویه کامل)',
+            text: `جمع کل (${balanceStatusText})`,
             tone: 'bold',
           },
           { text: '', align: 'center' },
@@ -178,19 +199,23 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
             align: 'center',
           },
           {
-            text: formatCurrency(trade.totalAmount, displayCurrency),
+            text: formatCurrency(isSale ? invoiceTotalDebit : paidDebit, displayCurrency),
             tone: 'rose',
             align: 'center',
           },
           {
-            text: formatCurrency(paid, displayCurrency),
+            text: formatCurrency(isSale ? paidCredit : invoiceTotalCredit, displayCurrency),
             tone: 'emerald',
             align: 'left',
           },
         ],
         extraNotes: trade.note ? [`توضیحات فاکتور: ${trade.note}`] : undefined,
-        rightSignatureLabel: `مهر و امضای فروشنده (${profile.fullName || '................'})`,
-        leftSignatureLabel: `امضای خریدار (${trade.partyName})`,
+        rightSignatureLabel: isSale
+          ? `مهر و امضای فروشنده (${profile.fullName || '................'})`
+          : `مهر و امضای فروشنده (${trade.partyName})`,
+        leftSignatureLabel: isSale
+          ? `امضای خریدار (${trade.partyName})`
+          : `امضای خریدار (${profile.fullName || '................'})`,
       };
 
       const fileName = `faktor-${trade.id.slice(-6)}.pdf`;
@@ -198,8 +223,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
       const shareCaption = `${shareTitle}\nمبلغ کل: ${formatCurrency(
         trade.totalAmount,
         displayCurrency
-      )} | پرداخت‌شده: ${formatCurrency(paid, displayCurrency)}${
-        remaining > 0 ? ` | مانده نسیه: ${formatCurrency(remaining, displayCurrency)}` : ''
+      )} | ${isSale ? 'دریافت‌شده' : 'پرداخت‌شده'}: ${formatCurrency(paid, displayCurrency)}${
+        remaining > 0 ? ` | مانده نسیه: ${formatCurrency(remaining, displayCurrency)}` : ' | تسویه کامل'
       }`;
       return { spec, fileName, shareTitle, shareCaption };
     }
@@ -564,36 +589,57 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                       <tbody className="divide-y divide-slate-200">
                         <tr>
                           <td className="py-2 px-2.5 font-semibold border-l border-slate-200">
-                            جمع کل فاکتور پس از تخفیف
+                            جمع کل فاکتور {trade.discount > 0 ? `(پس از تخفیف ${formatCurrency(trade.discount, displayCurrency)})` : ''}
                           </td>
                           <td className="py-2 px-2.5 text-center font-extrabold tabular-nums border-l border-slate-200 text-rose-700 bg-rose-50/40">
-                            {formatCurrency(trade.totalAmount, displayCurrency)}
+                            {isSale ? formatCurrency(trade.totalAmount, displayCurrency) : '—'}
                           </td>
-                          <td className="py-2 px-2.5 text-center text-slate-400 border-l border-slate-200">
-                            —
+                          <td className="py-2 px-2.5 text-center font-extrabold tabular-nums border-l border-slate-200 text-emerald-700 bg-emerald-50/40">
+                            {!isSale ? formatCurrency(trade.totalAmount, displayCurrency) : '—'}
                           </td>
-                          <td className="py-2 px-2.5 text-left font-bold tabular-nums text-rose-700">
-                            {formatCurrency(trade.totalAmount, displayCurrency)} بد
+                          <td
+                            className={`py-2 px-2.5 text-left font-bold tabular-nums ${
+                              isSale ? 'text-rose-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            {formatCurrency(trade.totalAmount, displayCurrency)} {isSale ? 'بد' : 'بس'}
                           </td>
                         </tr>
                         <tr>
                           <td className="py-2 px-2.5 font-semibold border-l border-slate-200">
-                            مبلغ پرداخت‌شده ({bankName})
+                            {isSale ? 'دریافت‌شده از مشتری' : 'پرداخت‌شده به فروشنده'} ({bankName})
                           </td>
-                          <td className="py-2 px-2.5 text-center text-slate-400 border-l border-slate-200">
-                            —
+                          <td className="py-2 px-2.5 text-center font-extrabold tabular-nums border-l border-slate-200 text-rose-700 bg-rose-50/40">
+                            {!isSale ? (paid > 0 ? formatCurrency(paid, displayCurrency) : '۰') : '—'}
                           </td>
                           <td className="py-2 px-2.5 text-center font-extrabold tabular-nums border-l border-slate-200 text-emerald-700 bg-emerald-50/40">
-                            {paid > 0 ? formatCurrency(paid, displayCurrency) : '۰'}
+                            {isSale ? (paid > 0 ? formatCurrency(paid, displayCurrency) : '۰') : '—'}
                           </td>
                           <td className="py-2 px-2.5 text-left font-extrabold tabular-nums">
                             {remaining === 0
                               ? 'تسویه کامل'
-                              : `${formatCurrency(remaining, displayCurrency)} بد`}
+                              : `${formatCurrency(remaining, displayCurrency)} ${isSale ? 'بد' : 'بس'}`}
                           </td>
                         </tr>
                       </tbody>
                     </table>
+                  </div>
+
+                  {/* Plain-Persian Summary Strip so Users Never Get Confused */}
+                  <div
+                    className={`rounded-xl px-3 py-2 text-[11px] font-semibold border ${
+                      remaining === 0
+                        ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
+                        : isSale
+                        ? 'bg-amber-50/80 border-amber-200 text-amber-900'
+                        : 'bg-rose-50/80 border-rose-200 text-rose-900'
+                    }`}
+                  >
+                    {remaining === 0
+                      ? 'وضعیت فاکتور: این فاکتور به‌صورت کامل تسویه شده و مانده‌ای ندارد.'
+                      : isSale
+                      ? `نتیجه حساب: مشتری مبلغ ${formatCurrency(remaining, displayCurrency)} بابت این فاکتور به شما بدهکار است.`
+                      : `نتیجه حساب: شما مبلغ ${formatCurrency(remaining, displayCurrency)} بابت این فاکتور به فروشنده بدهکار هستید.`}
                   </div>
 
                   {trade.note && (
@@ -604,8 +650,14 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   )}
 
                   <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 text-[11px] text-slate-500">
-                    <div>مهر و امضای فروشنده: ...........................</div>
-                    <div className="text-left">امضای خریدار: ...........................</div>
+                    <div>
+                      مهر و امضای فروشنده ({isSale ? profile.fullName || 'ما' : trade.partyName}):
+                      .................
+                    </div>
+                    <div className="text-left">
+                      امضای خریدار ({isSale ? trade.partyName : profile.fullName || 'ما'}):
+                      .................
+                    </div>
                   </div>
                 </div>
               );
@@ -656,9 +708,9 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                       <div className="text-[10px] text-slate-500 font-semibold">
                         {ledger.status === 'debtor'
-                          ? 'مانده بدهکار (طلب ما)'
+                          ? 'مانده نهایی (طلب ما)'
                           : ledger.status === 'creditor'
-                          ? 'مانده بستانکار (بدهی ما)'
+                          ? 'مانده نهایی (بدهی ما)'
                           : 'وضعیت حساب'}
                       </div>
                       <div
@@ -675,6 +727,13 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                           : formatCurrency(Math.abs(ledger.balance), displayCurrency)}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Clear Plain-Persian Guide for Customer Statement */}
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
+                    <strong className="text-slate-800">راهنمای خواندن صورت‌حساب: </strong>
+                    ستون <strong className="text-rose-700">بدهکار (بد)</strong> یعنی فاکتور فروش یا افزایش بدهی مشتری به شما ·
+                    ستون <strong className="text-emerald-700">بستانکار (بس)</strong> یعنی مبلغ دریافتی از مشتری یا خرید از ایشان.
                   </div>
 
                   {/* Side-by-Side Two-Column Debit (بدهکار) & Credit (بستانکار) Ledger Table */}
