@@ -104,9 +104,11 @@ jobs:
       - name: Generate Wrapper & Assemble Signed Release APK
         working-directory: android
         run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
           gradle wrapper --gradle-version 8.10.2 --distribution-type bin
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Prepare Release APK File
         run: |

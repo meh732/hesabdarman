@@ -25,21 +25,15 @@ android {
     signingConfigs {
         create("release") {
             val envStoreFile = System.getenv("RELEASE_STORE_FILE")
-            val resolvedFile = if (!envStoreFile.isNullOrBlank()) {
-                file(envStoreFile)
-            } else {
-                file("release-keystore.p12")
-            }
-            if (resolvedFile.exists()) {
-                storeFile = resolvedFile
-                storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: "hesabdar_release_2026"
-                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "hesabdar"
-                keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: "hesabdar_release_2026"
-                enableV1Signing = true
-                enableV2Signing = true
-                enableV3Signing = true
-                enableV4Signing = true
-            }
+            val storePath = if (!envStoreFile.isNullOrBlank()) envStoreFile else "${System.getProperty("user.home")}/debug.keystore"
+            storeFile = file(storePath)
+            storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: "hesabdar_release_2026"
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "hesabdar"
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: "hesabdar_release_2026"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = true
         }
     }
 
@@ -47,12 +41,7 @@ android {
         release {
             isMinifyEnabled = false
             isDebuggable = false
-            val releaseSign = signingConfigs.findByName("release")
-            signingConfig = if (releaseSign?.storeFile?.exists() == true) {
-                releaseSign
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
