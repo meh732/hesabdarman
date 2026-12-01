@@ -7,6 +7,7 @@ import {
   Coins,
   Edit3,
   Plus,
+  RefreshCw,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -19,6 +20,7 @@ import type {
   PortfolioRates,
   PortfolioTrade,
 } from '../types';
+import { fetchLiveRatesFromAlanchand } from '../utils/alanchandRates';
 import {
   formatCurrency,
   formatJalaliDateTime,
@@ -80,6 +82,12 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
   const selectedMeta = getAssetMeta(assetType);
   const selectedHolding = summary.holdings.find((h) => h.assetType === assetType);
 
+  const [syncingLive, setSyncingLive] = useState(false);
+  const [liveStatusLabel, setLiveStatusLabel] = useState<string>('');
+  const [mesghalLive, setMesghalLive] = useState<number>(
+    Math.round((rates.gold_melted || 26005355) * 4.3318)
+  );
+
   const openRatesEditor = () => {
     const next = {} as Record<PortfolioAssetType, string>;
     for (const asset of PORTFOLIO_ASSETS) {
@@ -87,6 +95,28 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
     }
     setDraftRates(next);
     setShowRatesEditor((v) => !v);
+  };
+
+  const handleFetchFromAlanchand = async () => {
+    setSyncingLive(true);
+    try {
+      const res = await fetchLiveRatesFromAlanchand();
+      if (res) {
+        const next = {} as Record<PortfolioAssetType, string>;
+        for (const asset of PORTFOLIO_ASSETS) {
+          next[asset.id] = String(res.rates[asset.id] ?? asset.defaultRate);
+        }
+        setDraftRates(next);
+        setMesghalLive(res.mesghalToman);
+        setLiveStatusLabel(`نرخ زنده از alanchand.com (${res.whenLabel})`);
+        onUpdatePortfolioRates(res.rates);
+        setUnitPriceInput(String(res.rates[assetType] || selectedMeta.defaultRate));
+      } else {
+        setLiveStatusLabel('عدم دسترسی موقت به alanchand.com؛ اینترنت را بررسی کنید.');
+      }
+    } finally {
+      setSyncingLive(false);
+    }
   };
 
   const handleSaveRates = (e: React.FormEvent) => {
@@ -212,17 +242,43 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                 نرخ مرجع ۱۸ عیار:{' '}
                 {toPersianDigits((rates.gold18k || 0).toLocaleString('en-US'))} تومان
               </span>
+              {mesghalLive > 0 && (
+                <>
+                  <span className="text-slate-600">·</span>
+                  <span>
+                    مثقال آب‌شده: {toPersianDigits(mesghalLive.toLocaleString('en-US'))} تومان
+                  </span>
+                </>
+              )}
             </div>
+            {liveStatusLabel && (
+              <div className="text-[11px] text-teal-300 font-semibold mt-1">
+                {liveStatusLabel}
+              </div>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={openRatesEditor}
-            className="h-10 px-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition-colors shrink-0"
-          >
-            {showRatesEditor ? <X className="w-4 h-4" /> : <Edit3 className="w-3.5 h-3.5" />}
-            <span>{showRatesEditor ? 'بستن نرخ‌ها' : 'بروزرسانی نرخ روز بازار'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleFetchFromAlanchand()}
+              disabled={syncingLive}
+              className="h-10 px-3.5 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-sm"
+              title="دریافت مستقیم نرخ طلا، سکه و دلار از سایت الان‌چند (alanchand.com)"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingLive ? 'animate-spin' : ''}`} />
+              <span>{syncingLive ? 'در حال دریافت...' : 'نرخ زنده alanchand.com'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openRatesEditor}
+              className="h-10 px-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition-colors"
+            >
+              {showRatesEditor ? <X className="w-4 h-4" /> : <Edit3 className="w-3.5 h-3.5" />}
+              <span>{showRatesEditor ? 'بستن' : 'ویرایش دستی'}</span>
+            </button>
+          </div>
         </div>
 
         {/* 3 Clean P&L Metrics */}

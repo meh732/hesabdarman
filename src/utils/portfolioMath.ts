@@ -25,7 +25,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'گرم',
     step: '0.01',
     color: '#D97706',
-    defaultRate: 4650000,
+    defaultRate: 26005360,
   },
   {
     id: 'gold_melted',
@@ -34,7 +34,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'گرم',
     step: '0.01',
     color: '#B45309',
-    defaultRate: 4620000,
+    defaultRate: 26005355,
   },
   {
     id: 'coin_emami',
@@ -43,7 +43,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'عدد',
     step: '1',
     color: '#0D9488',
-    defaultRate: 53500000,
+    defaultRate: 265000000,
   },
   {
     id: 'coin_half',
@@ -52,7 +52,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'عدد',
     step: '1',
     color: '#0284C7',
-    defaultRate: 28400000,
+    defaultRate: 141000000,
   },
   {
     id: 'coin_quarter',
@@ -61,7 +61,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'عدد',
     step: '1',
     color: '#0F172A',
-    defaultRate: 17600000,
+    defaultRate: 75500000,
   },
   {
     id: 'coin_gram',
@@ -70,7 +70,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'عدد',
     step: '1',
     color: '#475569',
-    defaultRate: 8400000,
+    defaultRate: 38000000,
   },
   {
     id: 'usd',
@@ -79,7 +79,7 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     unit: 'دلار',
     step: '1',
     color: '#059669',
-    defaultRate: 72000,
+    defaultRate: 299900,
   },
 ];
 

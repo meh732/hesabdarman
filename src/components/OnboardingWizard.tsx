@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BellRing,
   Building2,
@@ -8,6 +8,7 @@ import {
   Coins,
   Moon,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -25,6 +26,7 @@ import type {
   ThemeMode,
   UserProfile,
 } from '../types';
+import { fetchLiveRatesFromAlanchand } from '../utils/alanchandRates';
 import { formatCurrency, toEnglishDigits, toPersianDigits } from '../utils/jalali';
 
 export interface OnboardingCompletePayload {
@@ -83,12 +85,43 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [customBalance, setCustomBalance] = useState('');
   const [customSender, setCustomSender] = useState('');
 
-  // Step 3: Gold & Currency Reference Rates
+  // Step 3: Gold & Currency Reference Rates (synced with alanchand.com)
   const [gold18kInput, setGold18kInput] = useState(String(initialRates.gold18k));
   const [meltedInput, setMeltedInput] = useState(String(initialRates.gold_melted));
   const [emamiInput, setEmamiInput] = useState(String(initialRates.coin_emami));
+  const [halfInput, setHalfInput] = useState(String(initialRates.coin_half));
   const [quarterInput, setQuarterInput] = useState(String(initialRates.coin_quarter));
+  const [gramCoinInput, setGramCoinInput] = useState(String(initialRates.coin_gram));
   const [usdInput, setUsdInput] = useState(String(initialRates.usd));
+  const [syncingAlanchand, setSyncingAlanchand] = useState(false);
+  const [alanchandStatus, setAlanchandStatus] = useState<string>('');
+  const [mesghalPreview, setMesghalPreview] = useState<number>(0);
+
+  const syncFromAlanchand = useCallback(async () => {
+    setSyncingAlanchand(true);
+    try {
+      const res = await fetchLiveRatesFromAlanchand();
+      if (res) {
+        setGold18kInput(String(res.rates.gold18k));
+        setMeltedInput(String(res.rates.gold_melted));
+        setEmamiInput(String(res.rates.coin_emami));
+        setHalfInput(String(res.rates.coin_half));
+        setQuarterInput(String(res.rates.coin_quarter));
+        setGramCoinInput(String(res.rates.coin_gram));
+        setUsdInput(String(res.rates.usd));
+        setMesghalPreview(res.mesghalToman);
+        setAlanchandStatus(`نرخ لحظه‌ای از alanchand.com (${res.whenLabel})`);
+      } else {
+        setAlanchandStatus('عدم دسترسی موقت؛ نرخ‌های پیش‌فرض بارگذاری شد.');
+      }
+    } finally {
+      setSyncingAlanchand(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void syncFromAlanchand();
+  }, [syncFromAlanchand]);
 
   // Step 4: Reminders & Permissions
   const [reminderEnabled, setReminderEnabled] = useState(initialReminders.enabled);
@@ -195,7 +228,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       gold18k: parseNum(gold18kInput, DEFAULT_PORTFOLIO_RATES.gold18k),
       gold_melted: parseNum(meltedInput, DEFAULT_PORTFOLIO_RATES.gold_melted),
       coin_emami: parseNum(emamiInput, DEFAULT_PORTFOLIO_RATES.coin_emami),
+      coin_half: parseNum(halfInput, DEFAULT_PORTFOLIO_RATES.coin_half),
       coin_quarter: parseNum(quarterInput, DEFAULT_PORTFOLIO_RATES.coin_quarter),
+      coin_gram: parseNum(gramCoinInput, DEFAULT_PORTFOLIO_RATES.coin_gram),
       usd: parseNum(usdInput, DEFAULT_PORTFOLIO_RATES.usd),
     };
 
@@ -566,19 +601,42 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
         {step === 3 && (
           <div className="space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <Coins className="w-5 h-5" />
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <Coins className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    گام سوم: نرخ روز طلا، سکه و دلار (متصل به alanchand.com)
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    نرخ‌های زیر به صورت خودکار و مستقیم از سایت <strong className="text-teal-700 dark:text-teal-300">alanchand.com</strong> دریافت شده‌اند و هر زمان قابل بروزرسانی هستند.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  گام سوم: نرخ روز طلا، سکه و دلار (برای پرتفوی و محاسبه سود/زیان)
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  اگر پس‌انداز طلا، سکه یا ارز دارید نرخ روز (به تومان) را تنظیم کنید؛ در هر زمان از بخش «خرید و فروش &gt; پرتفوی طلا» هم قابل تغییر است.
-                </p>
-              </div>
+
+              <button
+                type="button"
+                onClick={() => void syncFromAlanchand()}
+                disabled={syncingAlanchand}
+                className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-60 flex items-center gap-1.5 shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingAlanchand ? 'animate-spin' : ''}`} />
+                <span>{syncingAlanchand ? 'در حال دریافت...' : 'بروزرسانی از الان‌چند'}</span>
+              </button>
             </div>
+
+            {alanchandStatus && (
+              <div className="rounded-2xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/70 px-3.5 py-2 text-xs text-teal-800 dark:text-teal-200 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">{alanchandStatus}</span>
+                {mesghalPreview > 0 && (
+                  <span className="tabular-nums text-[11px]">
+                    مظنه مثقال طلا: <strong>{formatCurrency(mesghalPreview, 'toman')}</strong>
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
@@ -640,6 +698,24 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   onChange={(e) => setEmamiInput(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
                 />
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  {formatCurrency(parseNum(emamiInput, 0), 'toman')}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">نیم‌سکه (تومان)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  value={halfInput}
+                  onChange={(e) => setHalfInput(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                />
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  {formatCurrency(parseNum(halfInput, 0), 'toman')}
+                </div>
               </div>
 
               <div>
@@ -652,6 +728,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   onChange={(e) => setQuarterInput(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
                 />
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  {formatCurrency(parseNum(quarterInput, 0), 'toman')}
+                </div>
               </div>
             </div>
           </div>

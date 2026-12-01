@@ -121,6 +121,19 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      proxy: {
+        '/api/alanchand-live': {
+          target: 'https://alanchand.com',
+          changeOrigin: true,
+          rewrite: () =>
+            '/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,x.usdt',
+        },
+        '/api/alanchand-html': {
+          target: 'https://alanchand.com',
+          changeOrigin: true,
+          rewrite: () => '/',
+        },
+      },
     },
   };
 });

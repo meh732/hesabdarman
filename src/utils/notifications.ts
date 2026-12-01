@@ -16,6 +16,7 @@ export interface AndroidBridgeInterface {
     caption: string
   ) => boolean;
   printCurrentPage?: (jobName: string) => void;
+  fetchAlanchandLive?: () => string;
 }
 
 declare global {

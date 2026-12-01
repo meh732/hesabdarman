@@ -14,13 +14,13 @@ function daysOffsetDate(daysDelta: number): string {
 }
 
 export const DEFAULT_PORTFOLIO_RATES: PortfolioRates = {
-  gold18k: 4650000,
-  gold_melted: 4620000,
-  coin_emami: 53500000,
-  coin_half: 28400000,
-  coin_quarter: 17600000,
-  coin_gram: 8400000,
-  usd: 72000,
+  gold18k: 26005360,
+  gold_melted: 26005355,
+  coin_emami: 265000000,
+  coin_half: 141000000,
+  coin_quarter: 75500000,
+  coin_gram: 38000000,
+  usd: 299900,
 };
 
 export const DEFAULT_CATEGORIES: TransactionCategory[] = [

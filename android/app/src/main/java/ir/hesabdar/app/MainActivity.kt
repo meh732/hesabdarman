@@ -39,6 +39,8 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Calendar
 import java.util.Locale
 
@@ -195,6 +197,22 @@ class MainActivity : AppCompatActivity() {
             ): WebResourceResponse? {
                 val url = request.url
                 if (url.host == "appassets.androidplatform.net") {
+                    if (url.path?.endsWith("/api/alanchand-live") == true) {
+                        val jsonStr = fetchAlanchandFromNetwork()
+                        if (jsonStr.isNotBlank()) {
+                            return WebResourceResponse(
+                                "application/json",
+                                "UTF-8",
+                                200,
+                                "OK",
+                                mapOf(
+                                    "Access-Control-Allow-Origin" to "*",
+                                    "Cache-Control" to "no-store"
+                                ),
+                                ByteArrayInputStream(jsonStr.toByteArray(Charsets.UTF_8))
+                            )
+                        }
+                    }
                     return assetLoader.shouldInterceptRequest(url)
                 }
                 return super.shouldInterceptRequest(view, request)
@@ -500,6 +518,34 @@ class MainActivity : AppCompatActivity() {
                     // Ignore if print service unavailable on device
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun fetchAlanchandLive(): String {
+            return fetchAlanchandFromNetwork()
+        }
+    }
+
+    private fun fetchAlanchandFromNetwork(): String {
+        val targetUrl = "https://alanchand.com/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,x.usdt"
+        return try {
+            val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                )
+                setRequestProperty("Accept", "application/json,text/plain,*/*")
+            }
+            if (conn.responseCode in 200..299) {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                ""
+            }
+        } catch (_: Exception) {
+            ""
         }
     }
 }
