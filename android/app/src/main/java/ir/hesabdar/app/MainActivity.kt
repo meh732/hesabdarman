@@ -576,7 +576,7 @@ class MainActivity : AppCompatActivity() {
         fun getAppVersionInfo(): String {
             return try {
                 val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+                    packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
                 } else {
                     @Suppress("DEPRECATION")
                     packageManager.getPackageInfo(packageName, 0)
@@ -654,7 +654,7 @@ class MainActivity : AppCompatActivity() {
                         return@Thread
                     }
 
-                    val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
+                    val totalBytes = (conn.getHeaderField("Content-Length")?.toLongOrNull() ?: 1L).coerceAtLeast(1L)
                     val updateDir = File(cacheDir, "apk_updates").apply { mkdirs() }
                     val apkFile = File(updateDir, safeName)
                     val buffer = ByteArray(16 * 1024)

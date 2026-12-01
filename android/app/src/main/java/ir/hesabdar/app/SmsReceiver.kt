@@ -11,8 +11,78 @@ import android.provider.Telephony
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 class SmsReceiver : BroadcastReceiver() {
+
+    companion object {
+        private val PERSONAL_PHONE_REGEX = Regex("^(?:\\+?98|0098|0)?9\\d{9}$")
+        private val BANK_SENDER_TOKENS = listOf(
+            "refah", "mellat", "blubank", "blu", "melli", "bmi", "sepah", "bsi",
+            "saderat", "tejarat", "bki", "keshavarzi", "maskan", "pasargad", "bpi",
+            "saman", "sb24", "parsian", "pec", "enbank", "eghtesad", "shahr",
+            "ayandeh", "sina", "sarmayeh", "karafarin", "dey", "postbank", "resalat",
+            "mehriran", "qmb", "bank", "983000700", "3000700", "982000700",
+            "9820003", "98300033", "9830009494", "30009494", "98100060"
+        )
+        private val BANK_BODY_KEYWORDS = listOf(
+            "واریز", "برداشت", "موجودی", "مانده", "حساب", "سپرده",
+            "کارت", "خرید", "انتقال", "ریال", "ريال", "تومان",
+            "تراکنش", "مبلغ", "بستانکار", "بدهکار", "پایا", "ساتنا", "شبا",
+            "بانک"
+        )
+        private val AMOUNT_DIGIT_REGEX = Regex("\\d[\\d,٬.]{2,}")
+
+        private fun normalizeDigits(input: String): String {
+            val sb = StringBuilder(input.length)
+            for (ch in input) {
+                when (ch) {
+                    in '۰'..'۹' -> sb.append(('0'.code + (ch.code - '۰'.code)).toChar())
+                    in '٠'..'٩' -> sb.append(('0'.code + (ch.code - '٠'.code)).toChar())
+                    else -> sb.append(ch)
+                }
+            }
+            return sb.toString()
+        }
+
+        fun isPersonalPhoneSender(sender: String): Boolean {
+            val clean = normalizeDigits(sender)
+                .replace(Regex("[\\s\\-()]+"), "")
+                .trim()
+            if (clean.isEmpty()) return false
+            if (PERSONAL_PHONE_REGEX.matches(clean)) return true
+            if (clean.matches(Regex("^(?:\\+?98|0098)?0\\d{9,10}$")) &&
+                !clean.startsWith("983000") &&
+                !clean.startsWith("982000") &&
+                !clean.startsWith("981000")
+            ) {
+                return true
+            }
+            return false
+        }
+
+        fun isBankSms(sender: String, body: String): Boolean {
+            if (body.isBlank()) return false
+            if (isPersonalPhoneSender(sender)) return false
+
+            val normSender = normalizeDigits(sender).trim().lowercase(Locale.US)
+            val normBody = normalizeDigits(body).lowercase(Locale.US)
+
+            val hasMoneyDigits = AMOUNT_DIGIT_REGEX.containsMatchIn(normBody)
+            var keywordHits = 0
+            for (kw in BANK_BODY_KEYWORDS) {
+                if (normBody.contains(kw)) keywordHits++
+            }
+
+            val senderLooksLikeBank = BANK_SENDER_TOKENS.any { normSender.contains(it) }
+            return if (senderLooksLikeBank) {
+                hasMoneyDigits && keywordHits >= 1
+            } else {
+                hasMoneyDigits && keywordHits >= 2
+            }
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
@@ -20,7 +90,7 @@ class SmsReceiver : BroadcastReceiver() {
 
         val sender = messages[0].originatingAddress ?: "Unknown"
         val body = messages.joinToString("") { it.messageBody ?: "" }
-        if (body.isBlank()) return
+        if (!isBankSms(sender, body)) return
 
         val active = MainActivity.activeInstance
         if (active != null) {

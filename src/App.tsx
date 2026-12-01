@@ -25,15 +25,18 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuickActionSheet } from './components/QuickActionSheet';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
+import { SmsDiscoveryModal, type SmsDiscoveryApplyPayload } from './components/SmsDiscoveryModal';
 import { SmsImportModal } from './components/SmsImportModal';
 import { SmsPermissionModal } from './components/SmsPermissionModal';
 import { StatementAndErpModal } from './components/StatementAndErpModal';
+import { GithubUpdatePromptModal } from './components/AppUpdateCard';
 import { VoiceAndReceiptModal } from './components/VoiceAndReceiptModal';
 import { createInitialData, createSampleDemoData } from './data/defaults';
 import type {
   AppData,
   AssetRates,
   BankAccount,
+  BankSubAccount,
   ConnectionSettings,
   DisplayCurrency,
   ErpLeadRequest,
@@ -57,6 +60,12 @@ import type {
   TransactionType,
   UserProfile,
 } from './types';
+import { fetchLiveRatesFromAlanchand } from './utils/alanchandRates';
+import {
+  checkGithubAppUpdate,
+  DEFAULT_GITHUB_REPO,
+  type GithubUpdateCheckResult,
+} from './utils/appUpdater';
 import { formatCurrency, getTodayIsoLocal, toPersianDigits } from './utils/jalali';
 import {
   downloadTextFile,
@@ -66,7 +75,7 @@ import {
   sendAppNotification,
 } from './utils/notifications';
 import { getAssetMeta, type PartyLedgerSummary } from './utils/portfolioMath';
-import { parseBankSms } from './utils/smsParser';
+import { normalizeAccountToken, parseBankSms } from './utils/smsParser';
 
 const STORAGE_KEY = 'hesabdari_kochak_v2';
 const LEGACY_STORAGE_KEY = 'hesabdari_kochak_v1';
@@ -163,8 +172,10 @@ export default function App() {
 
   const [showPermissionModal, setShowPermissionModal] = useState(false);
   const [showSmsImportModal, setShowSmsImportModal] = useState(false);
+  const [showSmsDiscoveryModal, setShowSmsDiscoveryModal] = useState(false);
   const [showManualTxModal, setShowManualTxModal] = useState(false);
   const [showQuickSheet, setShowQuickSheet] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<GithubUpdateCheckResult | null>(null);
   const [voiceReceiptModal, setVoiceReceiptModal] = useState<{
     open: boolean;
     tab: 'voice' | 'receipt';
@@ -208,6 +219,10 @@ export default function App() {
   // Unified Hardware Back Button & Browser History Handler (Android APK + Mobile Web / PWA)
   const handleStepBack = useCallback((): 'handled' | 'exit' => {
     // 1. Close highest-priority open modal or bottom sheet
+    if (availableUpdate) {
+      setAvailableUpdate(null);
+      return 'handled';
+    }
     if (invoiceShareModal.open) {
       setInvoiceShareModal((s) => ({ ...s, open: false }));
       return 'handled';
@@ -226,6 +241,10 @@ export default function App() {
     }
     if (showManualTxModal) {
       setShowManualTxModal(false);
+      return 'handled';
+    }
+    if (showSmsDiscoveryModal) {
+      setShowSmsDiscoveryModal(false);
       return 'handled';
     }
     if (showSmsImportModal) {
@@ -268,11 +287,13 @@ export default function App() {
     showToast('برای خروج از برنامه، دکمه بازگشت را دوباره بزنید');
     return 'handled';
   }, [
+    availableUpdate,
     invoiceShareModal.open,
     statementModal.open,
     categorizingTx,
     voiceReceiptModal.open,
     showManualTxModal,
+    showSmsDiscoveryModal,
     showSmsImportModal,
     showPermissionModal,
     showIosGuideModal,
@@ -339,18 +360,119 @@ export default function App() {
     }
   }, [data.reminders, data.connection]);
 
+  const handleSyncLiveRates = useCallback(async (): Promise<boolean> => {
+    const res = await fetchLiveRatesFromAlanchand();
+    if (!res) {
+      showToast('عدم دسترسی موقت به alanchand.com؛ نرخ قبلی حفظ شد.');
+      return false;
+    }
+    setData((prev) => ({
+      ...prev,
+      portfolioRates: res.rates,
+      assetRates: {
+        ...prev.assetRates,
+        usdToman: res.rates.usd,
+        gold18kToman: res.rates.gold18k,
+        updatedAt: new Date().toISOString().slice(0, 10),
+      },
+    }));
+    showToast(`نرخ زنده طلا و دلار از alanchand.com بروز شد.`);
+    return true;
+  }, [showToast]);
+
+  // Auto-sync live Alanchand rates & check GitHub updates quietly on startup
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const rateRes = await fetchLiveRatesFromAlanchand();
+      if (!cancelled && rateRes) {
+        setData((prev) => ({
+          ...prev,
+          portfolioRates: rateRes.rates,
+          assetRates: {
+            ...prev.assetRates,
+            usdToman: rateRes.rates.usd,
+            gold18kToman: rateRes.rates.gold18k,
+            updatedAt: new Date().toISOString().slice(0, 10),
+          },
+        }));
+      }
+
+      const updRes = await checkGithubAppUpdate(
+        data.connection.githubRepo || DEFAULT_GITHUB_REPO
+      );
+      if (!cancelled && updRes.result?.hasUpdate) {
+        setAvailableUpdate(updRes.result);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Run once at startup with initial repo config
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const processIncomingNativeSms = useCallback(
     (sender: string, body: string, source: TransactionSource = 'sms') => {
       setData((prev) => {
         const parsed = parseBankSms(body, sender, prev.senderRules, prev.banks);
-        if (parsed.amountToman <= 0) {
+        // Never import personal messages or non-monetary SMS
+        if (parsed.isPersonal || parsed.amountToman <= 0) {
           return prev;
         }
-        // For automatic Android receiver require matchedRule; for iOS Shortcut / clipboard allow any parsed bank SMS
-        if (source === 'sms' && !parsed.matchedRule) {
+        // Never import transactions for an account explicitly set to "عدم پایش" (ignored)
+        if (parsed.isAccountIgnored) {
           return prev;
         }
-        const { banks: updatedBanks, bankId } = ensureBankExists(prev.banks, parsed.bankId);
+        // For automatic Android receiver require matchedRule OR high-confidence catalog match on an existing bank
+        if (source === 'sms' && !parsed.matchedRule && !parsed.bankId) {
+          return prev;
+        }
+
+        let updatedBanks = [...prev.banks];
+        let bankId = parsed.bankId || '';
+        if (!bankId && parsed.detectedBankCatalog) {
+          const cat = parsed.detectedBankCatalog;
+          const createdBank: BankAccount = {
+            id: `bank-${Date.now()}`,
+            name: cat.name,
+            cardLast4: '',
+            accountNumber: parsed.extractedAccountNumber || undefined,
+            monitored: true,
+            subAccounts: parsed.extractedAccountNumber
+              ? [{ accountNumber: parsed.extractedAccountNumber, monitored: true }]
+              : [],
+            initialBalance: 0,
+            accentColor: cat.accentColor,
+          };
+          updatedBanks = [...updatedBanks, createdBank];
+          bankId = createdBank.id;
+        } else {
+          const ensured = ensureBankExists(updatedBanks, bankId);
+          updatedBanks = ensured.banks;
+          bankId = ensured.bankId;
+        }
+
+        // Record newly seen account number on that bank (as monitored: true) so user can toggle it anytime
+        if (parsed.extractedAccountNumber) {
+          const normAcc = normalizeAccountToken(parsed.extractedAccountNumber);
+          updatedBanks = updatedBanks.map((b) => {
+            if (b.id !== bankId) return b;
+            const subs = b.subAccounts || [];
+            const exists = subs.some(
+              (s) => normalizeAccountToken(s.accountNumber) === normAcc
+            );
+            if (exists) return b;
+            return {
+              ...b,
+              subAccounts: [
+                ...subs,
+                { accountNumber: parsed.extractedAccountNumber!, monitored: true },
+              ],
+            };
+          });
+        }
+
         const now = getTodayIsoLocal();
         const newTx: Transaction = {
           id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -364,6 +486,7 @@ export default function App() {
           scope: 'personal',
           smsRaw: body,
           smsSender: sender || 'Bank',
+          accountNumber: parsed.extractedAccountNumber || undefined,
           smsBalanceAfter: parsed.balanceToman,
           createdAt: now,
         };
@@ -618,20 +741,65 @@ export default function App() {
     sender: string;
     rawText: string;
     bankId: string;
+    createBankFromCatalog?: {
+      name: string;
+      accentColor: string;
+      accountNumber?: string;
+    };
     type: TransactionType;
     amountToman: number;
     balanceToman?: number;
+    accountNumber?: string;
     addSenderRule?: boolean;
     smsUnit?: 'rial' | 'toman';
   }) => {
     const now = getTodayIsoLocal();
     let createdTx: Transaction | null = null;
+    let resolvedName = '';
 
     setData((prev) => {
+      let workingBanks = [...prev.banks];
+      let targetBankId = payload.bankId;
+
+      if (payload.createBankFromCatalog) {
+        const createdBank: BankAccount = {
+          id: `bank-${Date.now()}`,
+          name: payload.createBankFromCatalog.name,
+          cardLast4: '',
+          accountNumber: payload.createBankFromCatalog.accountNumber,
+          monitored: true,
+          subAccounts: payload.createBankFromCatalog.accountNumber
+            ? [{ accountNumber: payload.createBankFromCatalog.accountNumber, monitored: true }]
+            : [],
+          initialBalance: 0,
+          accentColor: payload.createBankFromCatalog.accentColor,
+        };
+        workingBanks = [...workingBanks, createdBank];
+        targetBankId = createdBank.id;
+      }
+
       const { banks: updatedBanks, bankId: resolvedBankId } = ensureBankExists(
-        prev.banks,
-        payload.bankId
+        workingBanks,
+        targetBankId
       );
+
+      const finalBanks = payload.accountNumber
+        ? updatedBanks.map((b) => {
+            if (b.id !== resolvedBankId) return b;
+            const normAcc = normalizeAccountToken(payload.accountNumber!);
+            const subs = b.subAccounts || [];
+            if (subs.some((s) => normalizeAccountToken(s.accountNumber) === normAcc)) {
+              return b;
+            }
+            return {
+              ...b,
+              subAccounts: [...subs, { accountNumber: payload.accountNumber!, monitored: true }],
+            };
+          })
+        : updatedBanks;
+
+      resolvedName = finalBanks.find((b) => b.id === resolvedBankId)?.name || 'بانک';
+
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
         bankId: resolvedBankId,
@@ -644,6 +812,7 @@ export default function App() {
         scope: 'personal',
         smsRaw: payload.rawText,
         smsSender: payload.sender,
+        accountNumber: payload.accountNumber,
         smsBalanceAfter: payload.balanceToman,
         createdAt: now,
       };
@@ -654,25 +823,25 @@ export default function App() {
         updatedRules.push({
           id: `rule-${Date.now()}`,
           senderIdentifier: payload.sender,
-          label: payload.sender,
+          label: `${payload.sender} (${resolvedName})`,
           matchMode: 'contains',
           bankId: resolvedBankId,
           smsUnit: payload.smsUnit || 'rial',
           enabled: true,
+          detectedBankName: resolvedName,
         });
       }
       return {
         ...prev,
-        banks: updatedBanks,
+        banks: finalBanks,
         senderRules: updatedRules,
         transactions: [newTx, ...prev.transactions],
       };
     });
 
     if (data.reminders.notifyOnSms) {
-      const bankName = data.banks.find((b) => b.id === payload.bankId)?.name || 'بانک';
       sendAppNotification(
-        `پیامک جدید ${bankName}`,
+        `پیامک جدید ${resolvedName || 'بانک'}`,
         `${payload.type === 'deposit' ? 'واریز' : 'برداشت'} ${formatCurrency(
           payload.amountToman,
           data.displayCurrency
@@ -978,6 +1147,199 @@ export default function App() {
       ...prev,
       senderRules: prev.senderRules.filter((r) => r.id !== ruleId),
     }));
+  };
+
+  const handleSetSubAccountMonitoring = (
+    bankId: string,
+    accountNumber: string,
+    monitored: boolean
+  ) => {
+    const normTarget = normalizeAccountToken(accountNumber);
+    setData((prev) => {
+      const updatedBanks = prev.banks.map((b) => {
+        if (b.id !== bankId) return b;
+        const subs: BankSubAccount[] = [...(b.subAccounts || [])];
+        const idx = subs.findIndex(
+          (s) => normalizeAccountToken(s.accountNumber) === normTarget
+        );
+        if (idx >= 0) {
+          subs[idx] = { ...subs[idx], monitored };
+        } else {
+          subs.push({ accountNumber, monitored });
+        }
+        return { ...b, subAccounts: subs };
+      });
+
+      const updatedRules = prev.senderRules.map((r) => {
+        if (r.bankId !== bankId) return r;
+        const currentIgnored = new Set((r.ignoredAccounts || []).map(normalizeAccountToken));
+        const rawList = [...(r.ignoredAccounts || [])];
+        if (!monitored && !currentIgnored.has(normTarget)) {
+          rawList.push(accountNumber);
+        } else if (monitored) {
+          return {
+            ...r,
+            ignoredAccounts: rawList.filter(
+              (acc) => normalizeAccountToken(acc) !== normTarget
+            ),
+          };
+        }
+        return { ...r, ignoredAccounts: rawList };
+      });
+
+      return { ...prev, banks: updatedBanks, senderRules: updatedRules };
+    });
+    showToast(
+      monitored
+        ? `پایش پیامک برای شماره حساب ${toPersianDigits(accountNumber)} فعال شد.`
+        : `شماره حساب ${toPersianDigits(accountNumber)} از پایش پیامک‌ها کنار گذاشته شد.`
+    );
+  };
+
+  const handleToggleSubAccountMonitoring = (bankId: string, accountNumber: string) => {
+    const bank = data.banks.find((b) => b.id === bankId);
+    const normTarget = normalizeAccountToken(accountNumber);
+    const existing = bank?.subAccounts?.find(
+      (s) => normalizeAccountToken(s.accountNumber) === normTarget
+    );
+    const nextMonitored = existing ? !existing.monitored : false;
+    handleSetSubAccountMonitoring(bankId, accountNumber, nextMonitored);
+  };
+
+  const handleApplySmsDiscovery = (payload: SmsDiscoveryApplyPayload) => {
+    let importedCount = 0;
+    let ignoredAccountsCount = 0;
+
+    setData((prev) => {
+      let banks = [...prev.banks];
+      let rules = [...prev.senderRules];
+      const existingRawSet = new Set(
+        prev.transactions.filter((t) => t.smsRaw).map((t) => t.smsRaw!.trim())
+      );
+      const newTxs: Transaction[] = [];
+      let tsCounter = Date.now();
+
+      for (const mapping of payload.mappings) {
+        let bankId = mapping.targetBankId;
+        if (!bankId) {
+          // Reuse existing bank with same name if created earlier in loop
+          const existingByName = banks.find(
+            (b) => b.name.trim() === mapping.detectedBankName.trim()
+          );
+          if (existingByName) {
+            bankId = existingByName.id;
+          } else {
+            bankId = `bank-${tsCounter++}`;
+            banks.push({
+              id: bankId,
+              name: mapping.detectedBankName,
+              cardLast4: '',
+              monitored: true,
+              subAccounts: [],
+              initialBalance: 0,
+              accentColor: mapping.accentColor,
+            });
+          }
+        }
+
+        // Merge discovered subAccounts + monitored flags
+        banks = banks.map((b) => {
+          if (b.id !== bankId) return b;
+          const mergedSubs: BankSubAccount[] = [...(b.subAccounts || [])];
+          for (const acc of mapping.accounts) {
+            if (!acc.monitored) ignoredAccountsCount += 1;
+            const normAcc = normalizeAccountToken(acc.accountNumber);
+            const idx = mergedSubs.findIndex(
+              (s) => normalizeAccountToken(s.accountNumber) === normAcc || s.accountNumber === acc.accountNumber
+            );
+            if (idx >= 0) {
+              mergedSubs[idx] = { ...mergedSubs[idx], monitored: acc.monitored };
+            } else {
+              mergedSubs.push({
+                accountNumber: acc.accountNumber,
+                monitored: acc.monitored,
+              });
+            }
+          }
+          return { ...b, subAccounts: mergedSubs };
+        });
+
+        const ignoredList = mapping.accounts
+          .filter((a) => !a.monitored)
+          .map((a) => a.accountNumber);
+
+        // Add or update Sender Rule
+        const existingRuleIdx = rules.findIndex(
+          (r) =>
+            r.senderIdentifier.trim().toLowerCase() ===
+            mapping.senderIdentifier.trim().toLowerCase()
+        );
+        if (existingRuleIdx >= 0) {
+          rules[existingRuleIdx] = {
+            ...rules[existingRuleIdx],
+            bankId,
+            enabled: true,
+            detectedBankName: mapping.detectedBankName,
+            ignoredAccounts: ignoredList,
+          };
+        } else {
+          rules.push({
+            id: `rule-${tsCounter++}`,
+            senderIdentifier: mapping.senderIdentifier,
+            label: mapping.detectedBankName,
+            matchMode: 'contains',
+            bankId,
+            smsUnit: mapping.smsUnit,
+            enabled: true,
+            detectedBankName: mapping.detectedBankName,
+            ignoredAccounts: ignoredList,
+          });
+        }
+
+        if (payload.alsoImportTransactions) {
+          for (const msg of mapping.importMessages) {
+            if (existingRawSet.has(msg.body.trim())) continue;
+            existingRawSet.add(msg.body.trim());
+            importedCount += 1;
+            newTxs.push({
+              id: `tx-${tsCounter++}`,
+              bankId,
+              type: msg.type,
+              amount: msg.amountToman,
+              date: msg.dateIso,
+              categoryId: null,
+              note: '',
+              source: 'sms',
+              scope: 'personal',
+              smsRaw: msg.body,
+              smsSender: msg.sender,
+              accountNumber: msg.accountNumber,
+              smsBalanceAfter: msg.balanceToman,
+              createdAt: getTodayIsoLocal(),
+            });
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        banks,
+        senderRules: rules,
+        transactions: [...newTxs, ...prev.transactions],
+      };
+    });
+
+    showToast(
+      `بانک‌ها و سرشماره‌ها ذخیره شدند${
+        importedCount > 0 ? ` (${toPersianDigits(importedCount)} تراکنش ثبت شد` : ''
+      }${
+        ignoredAccountsCount > 0
+          ? `${importedCount > 0 ? ' · ' : ' ('}${toPersianDigits(ignoredAccountsCount)} حساب در عدم پایش)`
+          : importedCount > 0
+          ? ')'
+          : ''
+      }`
+    );
   };
 
   const handleAddProduct = (product: Omit<Product, 'id'>) => {
@@ -1501,6 +1863,7 @@ export default function App() {
                     setData((prev) => ({ ...prev, theme }))
                   }
                   onUpdateAssetRates={handleUpdateAssetRates}
+                  onSyncLiveRates={handleSyncLiveRates}
                   onDownloadBackup={handleDownloadBackup}
                   onQuickCategorize={handleQuickCategorize}
                   onOpenCategorize={(tx) => setCategorizingTx(tx)}
@@ -1540,12 +1903,15 @@ export default function App() {
                   getBankBalance={getBankBalance}
                   onAddBank={handleAddBank}
                   onDeleteBank={handleDeleteBank}
+                  onAddSubAccount={handleSetSubAccountMonitoring}
+                  onToggleSubAccountMonitoring={handleToggleSubAccountMonitoring}
                   onAddSenderRule={handleAddSenderRule}
                   onToggleSenderRule={handleToggleSenderRule}
                   onDeleteSenderRule={handleDeleteSenderRule}
                   onOpenCategorize={(tx) => setCategorizingTx(tx)}
                   onDeleteTransaction={handleDeleteTransaction}
                   onOpenSmsImport={() => setShowSmsImportModal(true)}
+                  onOpenSmsDiscovery={() => setShowSmsDiscoveryModal(true)}
                   onOpenManualTx={() => setShowManualTxModal(true)}
                   onRequestSmsPermission={() => setShowPermissionModal(true)}
                   onOpenBankStatement={(bank, txList) =>
@@ -1631,6 +1997,7 @@ export default function App() {
                     setData((prev) => ({ ...prev, connection }))
                   }
                   onSaveAssetRates={handleUpdateAssetRates}
+                  onSyncPortfolioRates={handleUpdatePortfolioRates}
                   onOpenIosGuide={() => setShowIosGuideModal(true)}
                   onReadClipboardSms={() => void handleReadClipboardSms()}
                   onSubmitErpLead={handleSubmitErpLead}
@@ -1835,7 +2202,23 @@ export default function App() {
         smsPermission={data.smsPermission}
         onRequestPermission={() => setShowPermissionModal(true)}
         onImportSms={handleImportSms}
+        onToggleAccountMonitoring={handleSetSubAccountMonitoring}
         onClose={() => setShowSmsImportModal(false)}
+      />
+
+      <SmsDiscoveryModal
+        open={showSmsDiscoveryModal}
+        banks={data.banks}
+        senderRules={data.senderRules}
+        smsPermission={data.smsPermission}
+        onRequestSmsPermission={() => setShowPermissionModal(true)}
+        onApplyDiscovery={handleApplySmsDiscovery}
+        onClose={() => setShowSmsDiscoveryModal(false)}
+      />
+
+      <GithubUpdatePromptModal
+        update={availableUpdate}
+        onDismiss={() => setAvailableUpdate(null)}
       />
 
       <CategorizeModal

@@ -11,8 +11,10 @@ android {
         applicationId = "ir.hesabdar.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        val envVerCode = System.getenv("RELEASE_VERSION_CODE")?.toIntOrNull()
+        val envVerName = System.getenv("RELEASE_VERSION_NAME")?.takeIf { it.isNotBlank() }
+        versionCode = envVerCode ?: 4
+        versionName = envVerName ?: "1.3.0"
     }
 
     dependenciesInfo {

@@ -34,6 +34,7 @@ export interface ConnectionSettings {
   mode: 'standalone' | 'connected';
   siteUrl: string;
   adsEnabled: boolean;
+  githubRepo?: string;
 }
 
 export interface AssetRates {
@@ -103,10 +104,19 @@ export interface ErpLeadRequest {
   createdAt: string;
 }
 
+export interface BankSubAccount {
+  accountNumber: string;
+  label?: string;
+  monitored: boolean;
+}
+
 export interface BankAccount {
   id: string;
   name: string;
   cardLast4: string;
+  accountNumber?: string;
+  monitored?: boolean;
+  subAccounts?: BankSubAccount[];
   initialBalance: number; // stored in Toman
   accentColor: string;
   isCash?: boolean;
@@ -120,6 +130,8 @@ export interface SmsSenderRule {
   bankId: string;
   smsUnit: 'rial' | 'toman';
   enabled: boolean;
+  detectedBankName?: string;
+  ignoredAccounts?: string[];
 }
 
 export interface TransactionCategory {
@@ -141,6 +153,7 @@ export interface Transaction {
   reimbursed?: boolean; // Whether company petty cash expense has been reimbursed
   smsRaw?: string;
   smsSender?: string;
+  accountNumber?: string;
   smsBalanceAfter?: number;
   linkedTradeId?: string;
   createdAt: string;

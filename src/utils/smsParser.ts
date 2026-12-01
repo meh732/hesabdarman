@@ -1,6 +1,194 @@
 import type { BankAccount, SmsSenderRule, TransactionType } from '../types';
 import { getTodayIsoLocal, toEnglishDigits } from './jalali';
 
+export interface IranianBankCatalogEntry {
+  id: string;
+  name: string;
+  accentColor: string;
+  defaultUnit: 'rial' | 'toman';
+  senderPatterns: string[];
+  textKeywords: string[];
+}
+
+export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
+  {
+    id: 'refah',
+    name: 'بانک رفاه کارگران',
+    accentColor: '#16A34A',
+    defaultUnit: 'rial',
+    senderPatterns: ['refah', 'refahbank', 'bankrefah', '983000700', '3000700', '982000700'],
+    textKeywords: ['بانک رفاه', 'رفاه کارگران', 'رفاه'],
+  },
+  {
+    id: 'mellat',
+    name: 'بانک ملت',
+    accentColor: '#DC2626',
+    defaultUnit: 'rial',
+    senderPatterns: ['mellat', 'bankmellat', '9820003', '98300033', '200033'],
+    textKeywords: ['بانک ملت', 'ملت'],
+  },
+  {
+    id: 'blu',
+    name: 'بلوبانک (سامان)',
+    accentColor: '#0284C7',
+    defaultUnit: 'rial',
+    senderPatterns: ['blubank', 'blu', 'blujr'],
+    textKeywords: ['بلوبانک', 'بلو بانک', 'blu'],
+  },
+  {
+    id: 'melli',
+    name: 'بانک ملی ایران',
+    accentColor: '#D97706',
+    defaultUnit: 'rial',
+    senderPatterns: ['bmi', 'melli', 'bankmelli', '9830009494', '30009494', '98100060'],
+    textKeywords: ['بانک ملی', 'ملی ایران', 'بام ملی'],
+  },
+  {
+    id: 'sepah',
+    name: 'بانک سپه',
+    accentColor: '#0F766E',
+    defaultUnit: 'rial',
+    senderPatterns: ['sepah', 'banksepah', 'ansar', 'ghavamin', 'hekmat', 'kosar', 'mehreghtesad'],
+    textKeywords: ['بانک سپه', 'سپه'],
+  },
+  {
+    id: 'saderat',
+    name: 'بانک صادرات ایران',
+    accentColor: '#1D4ED8',
+    defaultUnit: 'rial',
+    senderPatterns: ['bsi', 'saderat', 'banksaderat', 'sepehr'],
+    textKeywords: ['بانک صادرات', 'صادرات'],
+  },
+  {
+    id: 'tejarat',
+    name: 'بانک تجارت',
+    accentColor: '#4338CA',
+    defaultUnit: 'rial',
+    senderPatterns: ['tejarat', 'banktejarat', 'tejaratbank'],
+    textKeywords: ['بانک تجارت', 'تجارت'],
+  },
+  {
+    id: 'keshavarzi',
+    name: 'بانک کشاورزی',
+    accentColor: '#15803D',
+    defaultUnit: 'rial',
+    senderPatterns: ['bki', 'keshavarzi', 'agri', 'agribank'],
+    textKeywords: ['بانک کشاورزی', 'کشاورزی'],
+  },
+  {
+    id: 'maskan',
+    name: 'بانک مسکن',
+    accentColor: '#EA580C',
+    defaultUnit: 'rial',
+    senderPatterns: ['maskan', 'bankmaskan', 'bank-maskan'],
+    textKeywords: ['بانک مسکن', 'مسکن'],
+  },
+  {
+    id: 'pasargad',
+    name: 'بانک پاسارگاد',
+    accentColor: '#B45309',
+    defaultUnit: 'rial',
+    senderPatterns: ['pasargad', 'bpi', 'bankpasargad', 'wepod'],
+    textKeywords: ['بانک پاسارگاد', 'پاسارگاد', 'ویپاد'],
+  },
+  {
+    id: 'saman',
+    name: 'بانک سامان',
+    accentColor: '#0369A1',
+    defaultUnit: 'toman',
+    senderPatterns: ['saman', 'samanbank', 'sb24'],
+    textKeywords: ['بانک سامان', 'سامان'],
+  },
+  {
+    id: 'parsian',
+    name: 'بانک پارسیان',
+    accentColor: '#9333EA',
+    defaultUnit: 'rial',
+    senderPatterns: ['parsian', 'pec', 'parsianbank'],
+    textKeywords: ['بانک پارسیان', 'پارسیان'],
+  },
+  {
+    id: 'enbank',
+    name: 'بانک اقتصاد نوین',
+    accentColor: '#7C3AED',
+    defaultUnit: 'rial',
+    senderPatterns: ['enbank', 'eghtesad', 'eghtesadnovin'],
+    textKeywords: ['اقتصاد نوین', 'اقتصادنوین'],
+  },
+  {
+    id: 'shahr',
+    name: 'بانک شهر',
+    accentColor: '#BE123C',
+    defaultUnit: 'rial',
+    senderPatterns: ['shahr', 'shahrbank', 'citybank'],
+    textKeywords: ['بانک شهر', 'شهرنت'],
+  },
+  {
+    id: 'ayandeh',
+    name: 'بانک آینده',
+    accentColor: '#854D0E',
+    defaultUnit: 'rial',
+    senderPatterns: ['ayandeh', 'ba24', 'abplus'],
+    textKeywords: ['بانک آینده', 'آینده'],
+  },
+  {
+    id: 'sina',
+    name: 'بانک سینا',
+    accentColor: '#0D9488',
+    defaultUnit: 'rial',
+    senderPatterns: ['sina', 'sinabank'],
+    textKeywords: ['بانک سینا', 'سینا'],
+  },
+  {
+    id: 'sarmayeh',
+    name: 'بانک سرمایه',
+    accentColor: '#475569',
+    defaultUnit: 'rial',
+    senderPatterns: ['sarmayeh', 'sarmaye'],
+    textKeywords: ['بانک سرمایه'],
+  },
+  {
+    id: 'karafarin',
+    name: 'بانک کارآفرین',
+    accentColor: '#047857',
+    defaultUnit: 'rial',
+    senderPatterns: ['karafarin'],
+    textKeywords: ['بانک کارآفرین', 'کارآفرین'],
+  },
+  {
+    id: 'dey',
+    name: 'بانک دی',
+    accentColor: '#0E7490',
+    defaultUnit: 'rial',
+    senderPatterns: ['dey', 'daybank', 'bankdey'],
+    textKeywords: ['بانک دی'],
+  },
+  {
+    id: 'postbank',
+    name: 'پست بانک ایران',
+    accentColor: '#166534',
+    defaultUnit: 'rial',
+    senderPatterns: ['postbank', 'post'],
+    textKeywords: ['پست بانک', 'پست‌بانک'],
+  },
+  {
+    id: 'resalat',
+    name: 'بانک قرض‌الحسنه رسالت',
+    accentColor: '#0284C7',
+    defaultUnit: 'rial',
+    senderPatterns: ['resalat', 'rqbank', 'mresalat'],
+    textKeywords: ['بانک رسالت', 'قرض الحسنه رسالت', 'قرض‌الحسنه رسالت', 'رسالت'],
+  },
+  {
+    id: 'mehr',
+    name: 'بانک قرض‌الحسنه مهر ایران',
+    accentColor: '#059669',
+    defaultUnit: 'rial',
+    senderPatterns: ['mehriran', 'qmb', 'mehrbank'],
+    textKeywords: ['مهر ایران', 'مهرایران', 'قرض الحسنه مهر'],
+  },
+];
+
 export interface ParsedSmsResult {
   matchedRule: SmsSenderRule | null;
   bankId: string | null;
@@ -13,6 +201,41 @@ export interface ParsedSmsResult {
   dateIso: string;
   confidence: 'high' | 'medium' | 'low';
   reason?: string;
+  isPersonal: boolean;
+  detectedBankCatalog: IranianBankCatalogEntry | null;
+  detectedBy?: 'sender' | 'text' | 'rule';
+  extractedAccountNumber: string;
+  isAccountIgnored: boolean;
+}
+
+export interface RawInboxSmsItem {
+  sender: string;
+  body: string;
+  date?: number;
+}
+
+export interface DiscoveredAccountItem {
+  accountNumber: string;
+  monitored: boolean;
+  messageCount: number;
+  sampleBalanceToman?: number;
+}
+
+export interface DiscoveredSenderBankGroup {
+  key: string;
+  senderIdentifier: string;
+  detectedBankName: string;
+  accentColor: string;
+  detectedUnit: 'rial' | 'toman';
+  matchedBy: 'sender' | 'text';
+  suggestedBankId: string;
+  accounts: DiscoveredAccountItem[];
+  messages: Array<{
+    sender: string;
+    body: string;
+    dateIso: string;
+    parsed: ParsedSmsResult;
+  }>;
 }
 
 const DEPOSIT_KEYWORDS = [
@@ -40,6 +263,159 @@ const WITHDRAWAL_KEYWORDS = [
   '-',
 ];
 
+const BANK_TRANSACTION_KEYWORDS = [
+  'واریز',
+  'برداشت',
+  'موجودی',
+  'مانده',
+  'حساب',
+  'کارت',
+  'خرید',
+  'انتقال',
+  'ریال',
+  'ريال',
+  'تومان',
+  'تراکنش',
+  'مبلغ',
+  'بستانکار',
+  'بدهکار',
+  'پایا',
+  'ساتنا',
+  'شبا',
+  'سپرده',
+  'قسط',
+  'سود',
+];
+
+export function normalizeAccountToken(acc: string): string {
+  return toEnglishDigits(acc)
+    .replace(/[\s*\-_.#:/\\]+/g, '')
+    .replace(/^0+/, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Strictly identifies personal mobile numbers (09xxxxxxxxx, +989xxxxxxxxx, 989xxxxxxxxx, 00989...)
+ * so personal SMS messages are never suggested or imported as bank alerts.
+ */
+export function isPersonalSender(sender: string): boolean {
+  const clean = toEnglishDigits(sender).replace(/[\s\-()]+/g, '').trim();
+  if (!clean) return false;
+  if (/^(?:\+?98|0098|0)?9\d{9}$/.test(clean)) return true;
+  // Also catch landline personal/business numbers like 021xxxxxxx if 10-11 digits starting with 0
+  if (/^(?:\+?98|0098)?0\d{9,10}$/.test(clean) && !clean.startsWith('983000') && !clean.startsWith('982000') && !clean.startsWith('981000')) {
+    return true;
+  }
+  return false;
+}
+
+export function hasBankTransactionContent(text: string): boolean {
+  const norm = toEnglishDigits(text).toLowerCase();
+  const keywordHits = BANK_TRANSACTION_KEYWORDS.filter((kw) => norm.includes(kw)).length;
+  const hasMoneyNumber = /\d[\d,٬.]{2,}/.test(norm);
+  return keywordHits >= 2 && hasMoneyNumber;
+}
+
+export function detectBankFromSenderAndText(
+  sender: string,
+  text: string
+): { bank: IranianBankCatalogEntry; by: 'sender' | 'text' } | null {
+  const normSender = toEnglishDigits(sender).trim().toLowerCase();
+  const compactSender = normSender.replace(/[^a-z0-9]/g, '');
+
+  if (normSender && !isPersonalSender(normSender)) {
+    for (const bank of IRANIAN_BANKS_CATALOG) {
+      for (const pat of bank.senderPatterns) {
+        const cleanPat = pat.toLowerCase();
+        if (normSender.includes(cleanPat) || compactSender.includes(cleanPat.replace(/[^a-z0-9]/g, ''))) {
+          return { bank, by: 'sender' };
+        }
+      }
+    }
+  }
+
+  const normText = toEnglishDigits(text).toLowerCase();
+  for (const bank of IRANIAN_BANKS_CATALOG) {
+    if (bank.textKeywords.some((kw) => normText.includes(kw.toLowerCase()))) {
+      return { bank, by: 'text' };
+    }
+  }
+
+  return null;
+}
+
+export function extractAccountNumberFromSms(text: string): string {
+  const norm = toEnglishDigits(text);
+
+  // 1. Explicit labeled patterns: حساب / سپرده / کارت / شبا
+  const labeledPatterns: RegExp[] = [
+    /(?:شماره\s*)?(?:حساب|سپرده)\s*(?:شما)?\s*[:：\-]?\s*([*\d][*\d.\-/\s]{2,22}\d)/i,
+    /(?:از|به)\s*(?:حساب|سپرده)\s*[:：\-]?\s*([*\d][*\d.\-/\s]{2,22}\d)/i,
+    /(?:حساب|سپرده)\s+(\*[0-9]{3,8}|[0-9]{2,6}[-./][0-9]{2,10}(?:[-./][0-9]{1,6})?|[0-9]{4,18})/i,
+    /(?:کارت|شماره\s*کارت)\s*[:：\-]?\s*(\*[0-9]{4}|[0-9]{4}[-*\s]{1,8}[0-9]{4})/i,
+  ];
+
+  for (const rx of labeledPatterns) {
+    const match = norm.match(rx);
+    if (match?.[1]) {
+      const candidate = match[1].replace(/\s+/g, '').replace(/\.+$/, '');
+      const digitsOnly = candidate.replace(/\D/g, '');
+      if (digitsOnly.length >= 3 && digitsOnly.length <= 18) {
+        return candidate;
+      }
+    }
+  }
+
+  // 2. Hyphenated/dotted bank account format like 101-800-45123-1 or 1234.56.7890
+  const structuredMatch = norm.match(/\b(\d{2,5}[-./]\d{2,8}(?:[-./]\d{1,6})+)\b/);
+  if (structuredMatch?.[1]) {
+    const candidate = structuredMatch[1];
+    // Exclude Jalali dates like 1404/09/10 or 1404-09-10
+    if (!/^(?:13|14)\d{2}[-./]\d{1,2}[-./]\d{1,2}$/.test(candidate)) {
+      return candidate;
+    }
+  }
+
+  // 3. Masked *1234 or **1234
+  const maskedMatch = norm.match(/(\*{1,4}\d{3,6})/);
+  if (maskedMatch?.[1]) {
+    return maskedMatch[1];
+  }
+
+  return '';
+}
+
+export function isBankAccountMonitored(
+  bank: BankAccount | null | undefined,
+  rule: SmsSenderRule | null | undefined,
+  accountNumber: string
+): boolean {
+  if (bank && bank.monitored === false) return false;
+  if (!accountNumber) return true;
+
+  const targetNorm = normalizeAccountToken(accountNumber);
+  if (!targetNorm) return true;
+
+  if (rule?.ignoredAccounts?.length) {
+    const isIgnoredInRule = rule.ignoredAccounts.some((acc) => {
+      const n = normalizeAccountToken(acc);
+      return n === targetNorm || (n.length >= 4 && targetNorm.endsWith(n)) || (targetNorm.length >= 4 && n.endsWith(targetNorm));
+    });
+    if (isIgnoredInRule) return false;
+  }
+
+  if (bank?.subAccounts?.length) {
+    const sub = bank.subAccounts.find((s) => {
+      const n = normalizeAccountToken(s.accountNumber);
+      return n === targetNorm || (n.length >= 4 && targetNorm.endsWith(n)) || (targetNorm.length >= 4 && n.endsWith(targetNorm));
+    });
+    if (sub && sub.monitored === false) return false;
+  }
+
+  return true;
+}
+
 export function matchSenderRule(sender: string, rules: SmsSenderRule[]): SmsSenderRule | null {
   const normalizedSender = toEnglishDigits(sender).trim().toLowerCase();
   if (!normalizedSender) return null;
@@ -59,7 +435,11 @@ export function matchSenderRule(sender: string, rules: SmsSenderRule[]): SmsSend
   return null;
 }
 
-function guessBankFromText(text: string, banks: BankAccount[]): BankAccount | null {
+function guessBankFromText(
+  text: string,
+  banks: BankAccount[],
+  catalogMatch: IranianBankCatalogEntry | null
+): BankAccount | null {
   const norm = toEnglishDigits(text).toLowerCase();
   for (const bank of banks) {
     if (bank.isCash) continue;
@@ -69,6 +449,19 @@ function guessBankFromText(text: string, banks: BankAccount[]): BankAccount | nu
     }
     if (bank.cardLast4 && norm.includes(bank.cardLast4)) {
       return bank;
+    }
+    if (bank.accountNumber && norm.includes(toEnglishDigits(bank.accountNumber))) {
+      return bank;
+    }
+  }
+  if (catalogMatch) {
+    const shortCat = catalogMatch.name.replace('بانک', '').trim().toLowerCase();
+    for (const bank of banks) {
+      if (bank.isCash) continue;
+      const bName = bank.name.toLowerCase();
+      if (bName.includes(shortCat) || catalogMatch.textKeywords.some((kw) => bName.includes(kw.toLowerCase()))) {
+        return bank;
+      }
     }
   }
   return null;
@@ -88,11 +481,42 @@ export function parseBankSms(
   rules: SmsSenderRule[],
   banks: BankAccount[]
 ): ParsedSmsResult {
+  const cleanSender = sender.trim();
   const cleanText = toEnglishDigits(rawText).trim();
-  const matchedRule = matchSenderRule(sender, rules);
+  const senderIsPersonal = isPersonalSender(cleanSender);
+  const matchedRule = senderIsPersonal ? null : matchSenderRule(cleanSender, rules);
+  const catalogDetection = senderIsPersonal
+    ? null
+    : detectBankFromSenderAndText(cleanSender, cleanText);
+
+  const isBankContent = hasBankTransactionContent(cleanText);
+  const isPersonal =
+    senderIsPersonal ||
+    (!matchedRule && !catalogDetection && !isBankContent);
+
+  const extractedAccountNumber = isPersonal ? '' : extractAccountNumberFromSms(cleanText);
+
   const guessedBank = matchedRule
     ? banks.find((b) => b.id === matchedRule.bankId) || null
-    : guessBankFromText(cleanText, banks);
+    : isPersonal
+    ? null
+    : guessBankFromText(cleanText, banks, catalogDetection?.bank || null);
+
+  // Also check if extracted account number explicitly belongs to one of user's banks subAccounts
+  const bankBySubAccount =
+    !guessedBank && extractedAccountNumber
+      ? banks.find((b) =>
+          (b.subAccounts || []).some(
+            (s) =>
+              normalizeAccountToken(s.accountNumber) ===
+              normalizeAccountToken(extractedAccountNumber)
+          )
+        ) || null
+      : null;
+
+  const resolvedBank = guessedBank || bankBySubAccount;
+  const isAccountIgnored =
+    !isPersonal && !isBankAccountMonitored(resolvedBank, matchedRule, extractedAccountNumber);
 
   // Detect type
   let type: TransactionType = 'withdrawal';
@@ -120,19 +544,23 @@ export function parseBankSms(
   }
 
   // Detect unit
-  let detectedUnit: 'rial' | 'toman' = matchedRule?.smsUnit || 'rial';
+  let detectedUnit: 'rial' | 'toman' =
+    matchedRule?.smsUnit || catalogDetection?.bank.defaultUnit || 'rial';
   if (cleanText.includes('تومان')) {
     detectedUnit = 'toman';
   } else if (cleanText.includes('ریال') || cleanText.includes('ريال')) {
     detectedUnit = 'rial';
   }
 
-  // Extract amount & balance
+  // Extract amount & balance (skip account number lines unless they also carry money)
   let rawAmount = 0;
   let rawBalance: number | undefined;
+  const normAccountDigits = extractedAccountNumber.replace(/\D/g, '');
 
   for (const line of lines) {
-    const nums = extractNumericTokens(line);
+    const nums = extractNumericTokens(line).filter(
+      (n) => !normAccountDigits || String(n) !== normAccountDigits
+    );
     if (nums.length === 0) continue;
 
     if (line.includes('مانده') || line.includes('موجودی')) {
@@ -150,7 +578,6 @@ export function parseBankSms(
       line.includes('-')
     ) {
       if (rawAmount === 0) {
-        // Take the largest plausible money number on that line (avoid 4-digit card last digits or short dates)
         const candidates = nums.filter((n) => n >= 1000);
         if (candidates.length > 0) {
           rawAmount = candidates[0];
@@ -160,8 +587,9 @@ export function parseBankSms(
   }
 
   if (rawAmount === 0) {
-    // Fallback: pick first number >= 1000 that isn't the balance
-    const allNums = extractNumericTokens(cleanText).filter((n) => n >= 1000 && n !== rawBalance);
+    const allNums = extractNumericTokens(cleanText).filter(
+      (n) => n >= 1000 && n !== rawBalance && (!normAccountDigits || String(n) !== normAccountDigits)
+    );
     if (allNums.length > 0) {
       rawAmount = allNums[0];
     }
@@ -175,14 +603,32 @@ export function parseBankSms(
         : Math.round(rawBalance)
       : undefined;
 
-  const bankId = matchedRule?.bankId || guessedBank?.id || null;
-  const confidence =
-    matchedRule && amountToman > 0 ? 'high' : bankId && amountToman > 0 ? 'medium' : 'low';
+  const bankId = matchedRule?.bankId || resolvedBank?.id || null;
+  const confidence = isPersonal
+    ? 'low'
+    : matchedRule && amountToman > 0
+    ? 'high'
+    : (bankId || catalogDetection) && amountToman > 0
+    ? 'medium'
+    : 'low';
+
+  const detectedBy: ParsedSmsResult['detectedBy'] = matchedRule
+    ? 'rule'
+    : catalogDetection?.by;
+
+  let reason: string | undefined;
+  if (isPersonal) {
+    reason = 'پیامک شماره شخصی یا غیربانکی است و پیشنهاد نمی‌شود';
+  } else if (isAccountIgnored) {
+    reason = `شماره حساب ${extractedAccountNumber} در حالت عدم پایش قرار دارد`;
+  } else if (!matchedRule && cleanSender) {
+    reason = 'فرستنده در لیست ارسال‌کننده‌های مجاز نیست';
+  }
 
   return {
     matchedRule,
     bankId,
-    sender: sender.trim() || 'نامشخص',
+    sender: cleanSender || 'نامشخص',
     type,
     amountToman,
     balanceToman,
@@ -190,7 +636,154 @@ export function parseBankSms(
     rawText: rawText.trim(),
     dateIso: getTodayIsoLocal(),
     confidence,
-    reason: !matchedRule && sender.trim() ? 'فرستنده در لیست ارسال‌کننده‌های مجاز نیست' : undefined,
+    reason,
+    isPersonal,
+    detectedBankCatalog: catalogDetection?.bank || null,
+    detectedBy,
+    extractedAccountNumber,
+    isAccountIgnored,
+  };
+}
+
+function msToIsoLocal(ms?: number): string {
+  if (!ms || !Number.isFinite(ms)) return getTodayIsoLocal();
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day}T${hh}:${mm}`;
+}
+
+/**
+ * Scans a batch of SMS inbox messages, strictly drops personal phone numbers and non-bank texts,
+ * groups by bank + sender headcode, detects all account numbers per bank, and preserves existing monitoring state.
+ */
+export function discoverBanksAndAccountsFromSmsList(
+  messages: RawInboxSmsItem[],
+  banks: BankAccount[],
+  rules: SmsSenderRule[]
+): {
+  groups: DiscoveredSenderBankGroup[];
+  bankMessagesCount: number;
+  rejectedPersonalCount: number;
+} {
+  let bankMessagesCount = 0;
+  let rejectedPersonalCount = 0;
+
+  const groupMap = new Map<
+    string,
+    {
+      senderIdentifier: string;
+      detectedBankName: string;
+      accentColor: string;
+      detectedUnit: 'rial' | 'toman';
+      matchedBy: 'sender' | 'text';
+      suggestedBankId: string;
+      accountsMap: Map<
+        string,
+        {
+          accountNumber: string;
+          monitored: boolean;
+          messageCount: number;
+          sampleBalanceToman?: number;
+        }
+      >;
+      messages: Array<{
+        sender: string;
+        body: string;
+        dateIso: string;
+        parsed: ParsedSmsResult;
+      }>;
+    }
+  >();
+
+  for (const item of messages) {
+    const sender = (item.sender || '').trim();
+    const body = (item.body || '').trim();
+    if (!body) continue;
+
+    const parsed = parseBankSms(body, sender, rules, banks);
+    if (parsed.isPersonal || (!parsed.detectedBankCatalog && !parsed.matchedRule && !parsed.bankId && parsed.amountToman <= 0)) {
+      rejectedPersonalCount += 1;
+      continue;
+    }
+
+    bankMessagesCount += 1;
+
+    const existingBank = parsed.bankId ? banks.find((b) => b.id === parsed.bankId) || null : null;
+    const detectedBankName =
+      parsed.detectedBankCatalog?.name ||
+      existingBank?.name ||
+      parsed.matchedRule?.detectedBankName ||
+      (sender ? `بانک (${sender})` : 'بانک شناسایی‌شده');
+    const accentColor =
+      parsed.detectedBankCatalog?.accentColor || existingBank?.accentColor || '#0D9488';
+    const senderIdentifier =
+      sender || parsed.detectedBankCatalog?.senderPatterns[0] || detectedBankName;
+    const groupKey = `${senderIdentifier.toLowerCase()}::${detectedBankName}`;
+
+    if (!groupMap.has(groupKey)) {
+      groupMap.set(groupKey, {
+        senderIdentifier,
+        detectedBankName,
+        accentColor,
+        detectedUnit: parsed.detectedUnit,
+        matchedBy: parsed.detectedBy === 'text' ? 'text' : 'sender',
+        suggestedBankId: existingBank?.id || '',
+        accountsMap: new Map(),
+        messages: [],
+      });
+    }
+
+    const group = groupMap.get(groupKey)!;
+    const dateIso = msToIsoLocal(item.date);
+    group.messages.push({
+      sender: senderIdentifier,
+      body,
+      dateIso,
+      parsed,
+    });
+
+    const accLabel = parsed.extractedAccountNumber || 'حساب اصلی (بدون شماره)';
+    const normKey = normalizeAccountToken(accLabel) || accLabel;
+    const prevAcc = group.accountsMap.get(normKey);
+    const currentlyMonitored = parsed.extractedAccountNumber
+      ? isBankAccountMonitored(existingBank, parsed.matchedRule, parsed.extractedAccountNumber)
+      : true;
+
+    if (prevAcc) {
+      prevAcc.messageCount += 1;
+      if (parsed.balanceToman !== undefined && prevAcc.sampleBalanceToman === undefined) {
+        prevAcc.sampleBalanceToman = parsed.balanceToman;
+      }
+    } else {
+      group.accountsMap.set(normKey, {
+        accountNumber: accLabel,
+        monitored: currentlyMonitored,
+        messageCount: 1,
+        sampleBalanceToman: parsed.balanceToman,
+      });
+    }
+  }
+
+  const groups: DiscoveredSenderBankGroup[] = Array.from(groupMap.entries()).map(([key, g]) => ({
+    key,
+    senderIdentifier: g.senderIdentifier,
+    detectedBankName: g.detectedBankName,
+    accentColor: g.accentColor,
+    detectedUnit: g.detectedUnit,
+    matchedBy: g.matchedBy,
+    suggestedBankId: g.suggestedBankId,
+    accounts: Array.from(g.accountsMap.values()),
+    messages: g.messages,
+  }));
+
+  return {
+    groups,
+    bankMessagesCount,
+    rejectedPersonalCount,
   };
 }
 
@@ -202,6 +795,12 @@ export interface SampleSmsTemplate {
 }
 
 export const SAMPLE_BANK_SMS: SampleSmsTemplate[] = [
+  {
+    id: 's-refah',
+    title: 'برداشت حساب رفاه — بانک رفاه',
+    sender: 'RefahBank',
+    text: 'بانک رفاه کارگران\nبرداشت از حساب: 0104589214002\nمبلغ: 6,500,000 ریال\nمانده: 94,200,000 ریال',
+  },
   {
     id: 's1',
     title: 'برداشت خرید کارت — بانک ملت',
@@ -225,5 +824,43 @@ export const SAMPLE_BANK_SMS: SampleSmsTemplate[] = [
     title: 'واریز سود یا تسویه — بانک سامان',
     sender: 'SamanBank',
     text: 'بانک سامان\nواریز: 2,400,000 تومان\nحساب *1190\nمانده: 28,900,000 تومان',
+  },
+];
+
+export const SAMPLE_INBOX_DISCOVERY_MESSAGES: RawInboxSmsItem[] = [
+  {
+    sender: 'RefahBank',
+    body: 'بانک رفاه کارگران\nواریز به حساب: 0104589214002\nمبلغ: 18,500,000 ریال\nمانده: 112,700,000 ریال',
+    date: Date.now() - 3600 * 1000 * 2,
+  },
+  {
+    sender: 'RefahBank',
+    body: 'بانک رفاه کارگران\nبرداشت از حساب: 0109988776655\nمبلغ: 4,200,000 ریال\nمانده: 45,800,000 ریال',
+    date: Date.now() - 3600 * 1000 * 5,
+  },
+  {
+    sender: 'RefahBank',
+    body: 'بانک رفاه کارگران\nبرداشت از حساب: 0203344556677\nمبلغ: 9,000,000 ریال\nمانده: 15,000,000 ریال',
+    date: Date.now() - 3600 * 1000 * 8,
+  },
+  {
+    sender: 'BankMellat',
+    body: 'بانک ملت\nبرداشت: 4,850,000 ریال\nحساب: *4821\nخرید از پایانه فروش\nمانده: 142,300,000 ریال',
+    date: Date.now() - 3600 * 1000 * 12,
+  },
+  {
+    sender: '9830009494',
+    body: 'بانک ملی ایران\nواریز به حساب *7712\nمبلغ: 25,000,000 ریال\nمانده: 79,100,000 ریال',
+    date: Date.now() - 3600 * 1000 * 16,
+  },
+  {
+    sender: '+989123456789',
+    body: 'سلام مهندس، مبلغ ۵ میلیون تومان رو برات کارت به کارت کردم لطفاً چک کن.',
+    date: Date.now() - 3600 * 1000 * 3,
+  },
+  {
+    sender: '09351112233',
+    body: 'شماره حساب من 0104589214002 هست، فردا صبح هماهنگ می‌کنیم.',
+    date: Date.now() - 3600 * 1000 * 6,
   },
 ];

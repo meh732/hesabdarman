@@ -50,6 +50,13 @@ export interface BankPreset {
 
 export const POPULAR_BANK_PRESETS: BankPreset[] = [
   {
+    id: 'preset-refah',
+    name: 'بانک رفاه کارگران',
+    accentColor: '#16A34A',
+    senderIdentifier: 'RefahBank',
+    smsUnit: 'rial',
+  },
+  {
     id: 'preset-mellat',
     name: 'بانک ملت',
     accentColor: '#DC2626',
@@ -71,6 +78,13 @@ export const POPULAR_BANK_PRESETS: BankPreset[] = [
     smsUnit: 'rial',
   },
   {
+    id: 'preset-sepah',
+    name: 'بانک سپه',
+    accentColor: '#0F766E',
+    senderIdentifier: 'BankSepah',
+    smsUnit: 'rial',
+  },
+  {
     id: 'preset-saderat',
     name: 'بانک صادرات',
     accentColor: '#1D4ED8',
@@ -82,6 +96,20 @@ export const POPULAR_BANK_PRESETS: BankPreset[] = [
     name: 'بانک تجارت',
     accentColor: '#4338CA',
     senderIdentifier: 'Tejarat',
+    smsUnit: 'rial',
+  },
+  {
+    id: 'preset-keshavarzi',
+    name: 'بانک کشاورزی',
+    accentColor: '#15803D',
+    senderIdentifier: 'BKI',
+    smsUnit: 'rial',
+  },
+  {
+    id: 'preset-maskan',
+    name: 'بانک مسکن',
+    accentColor: '#EA580C',
+    senderIdentifier: 'BankMaskan',
     smsUnit: 'rial',
   },
   {
@@ -97,6 +125,13 @@ export const POPULAR_BANK_PRESETS: BankPreset[] = [
     accentColor: '#0369A1',
     senderIdentifier: 'SamanBank',
     smsUnit: 'toman',
+  },
+  {
+    id: 'preset-parsian',
+    name: 'بانک پارسیان',
+    accentColor: '#9333EA',
+    senderIdentifier: 'Parsian',
+    smsUnit: 'rial',
   },
   {
     id: 'preset-cash',
@@ -130,6 +165,7 @@ export function createInitialData(): AppData {
       mode: 'standalone',
       siteUrl: '',
       adsEnabled: false,
+      githubRepo: 'meh732/hesabdarman',
     },
     assetRates: {
       usdToman: DEFAULT_PORTFOLIO_RATES.usd,

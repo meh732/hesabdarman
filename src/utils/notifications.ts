@@ -6,6 +6,7 @@ export interface AndroidBridgeInterface {
   showNotification?: (title: string, body: string) => void;
   scheduleDailyReminder?: (hour: number, minute: number, enabled: boolean) => void;
   consumePendingSms?: () => string;
+  readRecentBankSmsInbox?: (limit: number) => string;
   setConnectionConfig?: (mode: string, siteUrl: string, adsEnabled: boolean) => void;
   saveFileToDownloads?: (fileName: string, content: string, mimeType: string) => boolean;
   saveBase64FileToDownloads?: (fileName: string, base64Data: string, mimeType: string) => boolean;
@@ -17,6 +18,9 @@ export interface AndroidBridgeInterface {
   ) => boolean;
   printCurrentPage?: (jobName: string) => void;
   fetchAlanchandLive?: () => string;
+  getAppVersionInfo?: () => string;
+  fetchGithubLatestRelease?: (repoSlug: string) => string;
+  downloadAndInstallApk?: (apkUrl: string, fileName: string) => boolean;
 }
 
 declare global {
@@ -24,6 +28,7 @@ declare global {
     AndroidBridge?: AndroidBridgeInterface;
     onAndroidSmsReceived?: (sender: string, body: string) => void;
     onAndroidSmsPermissionChanged?: (granted: boolean) => void;
+    onAndroidUpdateProgress?: (status: string, pct: number, message: string) => void;
     handleAndroidBack?: () => 'handled' | 'exit' | 'unhandled';
     __hesabdariChildBackHandlers?: Array<() => boolean>;
   }

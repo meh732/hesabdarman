@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -40,9 +43,10 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build offline PWA bundle (dist)
+      - name: Type-check & Build offline PWA bundle (dist)
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
+          npx tsc --noEmit
           npm run build
 
       - name: Copy dist bundle into Android assets
@@ -50,6 +54,16 @@ jobs:
           rm -rf android/app/src/main/assets/public
           mkdir -p android/app/src/main/assets/public
           cp -r dist/* android/app/src/main/assets/public/
+
+      - name: Compute Release Version Metadata
+        run: |
+          PKG_VER="$(node -p "require('./package.json').version || '1.3.0'")"
+          VER_NAME="${PKG_VER}-build.${GITHUB_RUN_NUMBER}"
+          VER_CODE="$((GITHUB_RUN_NUMBER + 10))"
+          echo "PKG_VERSION=$PKG_VER" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION_NAME=$VER_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v${VER_NAME}" >> "$GITHUB_ENV"
 
       - name: Prepare Release Keystore
         env:
@@ -91,6 +105,10 @@ jobs:
         working-directory: android
         run: gradle assembleRelease --no-daemon
 
+      - name: Prepare Release APK File
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "hesabdari-kochak-man-${RELEASE_VERSION_NAME}.apk"
+
       - name: Upload downloadable Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -102,3 +120,18 @@ jobs:
         with:
           name: hesabdari-kochak-man-pwa-dist
           path: dist/
+
+      - name: Publish GitHub Release for In-App Auto-Update
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "حسابداری کوچک من v${{ env.RELEASE_VERSION_NAME }}"
+          body: |
+            نسخه خودکار ساخته‌شده از مخزن گیت‌هاب (${{ env.RELEASE_TAG }})
+            - تشخیص خودکار بانک‌ها، سرشماره‌ها و شماره‌حساب‌ها از پیامک (حذف پیام اشخاص)
+            - مدیریت پایش مجزا برای هر شماره حساب بانکی
+            - بررسی و دانلود خودکار بروزرسانی از گیت‌هاب
+          make_latest: true
+          files: |
+            hesabdari-kochak-man-${{ env.RELEASE_VERSION_NAME }}.apk
