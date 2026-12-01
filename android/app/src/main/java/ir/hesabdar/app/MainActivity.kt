@@ -19,6 +19,8 @@ import android.os.Environment
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.MediaStore
+import android.provider.Settings
+import android.provider.Telephony
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -35,9 +37,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -441,6 +445,49 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun readRecentBankSmsInbox(limit: Int): String {
+            if (ContextCompat.checkSelfPermission(
+                    this@MainActivity, Manifest.permission.READ_SMS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return "[]"
+            }
+            val safeLimit = limit.coerceIn(10, 400)
+            val result = JSONArray()
+            var count = 0
+            try {
+                val cursor = contentResolver.query(
+                    Telephony.Sms.Inbox.CONTENT_URI,
+                    arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                    null,
+                    null,
+                    "${Telephony.Sms.DATE} DESC"
+                )
+                cursor?.use { c ->
+                    val idxAddr = c.getColumnIndex(Telephony.Sms.ADDRESS)
+                    val idxBody = c.getColumnIndex(Telephony.Sms.BODY)
+                    val idxDate = c.getColumnIndex(Telephony.Sms.DATE)
+                    while (c.moveToNext() && count < safeLimit) {
+                        val sender = if (idxAddr >= 0) c.getString(idxAddr) ?: "" else ""
+                        val body = if (idxBody >= 0) c.getString(idxBody) ?: "" else ""
+                        val dateMs = if (idxDate >= 0) c.getLong(idxDate) else System.currentTimeMillis()
+                        if (body.isNotBlank() && SmsReceiver.isBankSms(sender, body)) {
+                            result.put(JSONObject().apply {
+                                put("sender", sender)
+                                put("body", body)
+                                put("date", dateMs)
+                            })
+                            count++
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Return what was safely collected so far
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
         fun setConnectionConfig(mode: String, siteUrl: String, adsEnabled: Boolean) {
             getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                 .putString(KEY_CONN_MODE, mode)
@@ -523,6 +570,158 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun fetchAlanchandLive(): String {
             return fetchAlanchandFromNetwork()
+        }
+
+        @JavascriptInterface
+        fun getAppVersionInfo(): String {
+            return try {
+                val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getPackageInfo(packageName, 0)
+                }
+                val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pInfo.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    pInfo.versionCode.toLong()
+                }
+                JSONObject().apply {
+                    put("versionName", pInfo.versionName ?: "1.3.0")
+                    put("versionCode", vCode)
+                    put("packageName", packageName)
+                }.toString()
+            } catch (_: Exception) {
+                """{"versionName":"1.3.0","versionCode":4,"packageName":"ir.hesabdar.app"}"""
+            }
+        }
+
+        @JavascriptInterface
+        fun fetchGithubLatestRelease(repoSlug: String): String {
+            val cleanRepo = repoSlug.trim().trim('/')
+            if (!cleanRepo.contains('/')) return ""
+            val targetUrl = "https://api.github.com/repos/$cleanRepo/releases/latest"
+            return try {
+                val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("User-Agent", "HesabdariKochakMan-Android")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } else {
+                    ""
+                }
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApk(apkUrl: String, fileName: String): Boolean {
+            if (!apkUrl.startsWith("https://")) return false
+            val safeName = fileName.ifBlank { "hesabdari-update.apk" }
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            Thread {
+                try {
+                    dispatchUpdateProgress("downloading", 5, "در حال اتصال به گیت‌هاب...")
+                    var currentUrl = apkUrl
+                    var redirects = 0
+                    var conn: HttpURLConnection
+                    while (true) {
+                        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            instanceFollowRedirects = false
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            setRequestProperty("User-Agent", "HesabdariKochakMan-Android")
+                        }
+                        val code = conn.responseCode
+                        if (code in 300..399 && redirects < 6) {
+                            val loc = conn.getHeaderField("Location") ?: break
+                            conn.disconnect()
+                            currentUrl = loc
+                            redirects++
+                        } else {
+                            break
+                        }
+                    }
+
+                    if (conn.responseCode !in 200..299) {
+                        dispatchUpdateProgress("error", 0, "خطا در دریافت فایل از گیت‌هاب (${conn.responseCode})")
+                        return@Thread
+                    }
+
+                    val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
+                    val updateDir = File(cacheDir, "apk_updates").apply { mkdirs() }
+                    val apkFile = File(updateDir, safeName)
+                    val buffer = ByteArray(16 * 1024)
+                    var downloaded = 0L
+                    var lastPct = 5
+
+                    conn.inputStream.use { input ->
+                        FileOutputStream(apkFile).use { output ->
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                val pct = ((downloaded * 90) / totalBytes).toInt().coerceIn(5, 95)
+                                if (pct >= lastPct + 8) {
+                                    lastPct = pct
+                                    dispatchUpdateProgress("downloading", pct, "در حال دانلود نسخه جدید ($pct٪)...")
+                                }
+                            }
+                        }
+                    }
+
+                    dispatchUpdateProgress("installing", 100, "فایل آماده شد؛ در حال باز کردن نصب‌کننده اندروید...")
+                    val apkUri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "$packageName.fileprovider",
+                        apkFile
+                    )
+
+                    runOnUiThread {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            !packageManager.canRequestPackageInstalls()
+                        ) {
+                            val permIntent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(permIntent)
+                        }
+
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(installIntent)
+                    }
+                } catch (_: Exception) {
+                    dispatchUpdateProgress("error", 0, "خطا در دانلود یا اجرای فایل نصب APK.")
+                }
+            }.start()
+            return true
+        }
+    }
+
+    private fun dispatchUpdateProgress(status: String, progressPct: Int, message: String) {
+        val escStatus = JSONObject.quote(status)
+        val escMsg = JSONObject.quote(message)
+        runOnUiThread {
+            if (this::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.onAndroidUpdateProgress && window.onAndroidUpdateProgress($escStatus, $progressPct, $escMsg);",
+                    null
+                )
+            }
         }
     }
 
