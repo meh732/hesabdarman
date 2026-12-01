@@ -21,6 +21,8 @@ export const DEFAULT_PORTFOLIO_RATES: PortfolioRates = {
   coin_quarter: 75500000,
   coin_gram: 38000000,
   usd: 299900,
+  eur: 325000,
+  aed: 82000,
 };
 
 export const DEFAULT_CATEGORIES: TransactionCategory[] = [

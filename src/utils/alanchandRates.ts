@@ -3,7 +3,7 @@ import { toEnglishDigits } from './jalali';
 import { isRunningInAndroidApk } from './notifications';
 
 const ALANCHAND_LIVE_QUERY =
-  'c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,x.usdt';
+  'c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,c.aed,x.usdt';
 const ALANCHAND_LIVE_URL = `https://alanchand.com/live?k=${ALANCHAND_LIVE_QUERY}`;
 const ALANCHAND_HOME_URL = 'https://alanchand.com/';
 const MESGHAL_TO_GRAM_RATIO = 4.3318;
@@ -63,6 +63,7 @@ export function parseAlanchandLiveJson(rawText: string): AlanchandRatesResult | 
     const coinQuarter = parseLocalizedNumber(items['g.rob']?.n ?? items['g.rob']?.s);
     const coinGram = parseLocalizedNumber(items['g.sek']?.n ?? items['g.sek']?.s);
     const eur = parseLocalizedNumber(items['c.eur']?.n ?? items['c.eur']?.s);
+    const aed = parseLocalizedNumber(items['c.aed']?.n ?? items['c.aed']?.s);
     const usdt = parseLocalizedNumber(items['x.usdt']?.n ?? items['x.usdt']?.s);
 
     if (usd <= 0 || gold18k <= 0) {
@@ -83,6 +84,8 @@ export function parseAlanchandLiveJson(rawText: string): AlanchandRatesResult | 
     const changes: AlanchandRatesResult['changes'] = {};
     const mapKey: Array<[string, PortfolioAssetType | 'mesghal']> = [
       ['c.usd', 'usd'],
+      ['c.eur', 'eur'],
+      ['c.aed', 'aed'],
       ['g.18ayar', 'gold18k'],
       ['g.abshodeh', 'gold_melted'],
       ['g.abshodeh', 'mesghal'],
@@ -110,6 +113,8 @@ export function parseAlanchandLiveJson(rawText: string): AlanchandRatesResult | 
         coin_quarter: coinQuarter,
         coin_gram: coinGram,
         usd,
+        eur: eur > 0 ? eur : 325000,
+        aed: aed > 0 ? aed : 82000,
       },
       mesghalToman,
       baharCoinToman: coinBahar > 0 ? coinBahar : undefined,
@@ -200,6 +205,8 @@ export function parseAlanchandHtml(htmlText: string): AlanchandRatesResult | nul
         coin_quarter: priceMap['g.rob'] || 75500000,
         coin_gram: priceMap['g.sek'] || 38000000,
         usd,
+        eur: priceMap['c.eur'] || 325000,
+        aed: priceMap['c.aed'] || 82000,
       },
       mesghalToman,
       baharCoinToman: priceMap['g.bahar'],

@@ -348,12 +348,18 @@ export function detectBankFromSenderAndText(
 export function extractAccountNumberFromSms(text: string): string {
   const norm = toEnglishDigits(text);
 
-  // 1. Explicit labeled patterns: حساب / سپرده / کارت / شبا
+  // 1. IBAN (Sheba) check
+  const shebaMatch = norm.match(/\b(IR\d{2}\s*\d{4}\s*\d{4}\s*\d{4}\s*\d{4}\s*\d{2,4})\b/i);
+  if (shebaMatch?.[1]) {
+    return shebaMatch[1].replace(/\s+/g, '');
+  }
+
+  // 2. Explicit labeled patterns: حساب / سپرده / کارت / شبا
   const labeledPatterns: RegExp[] = [
-    /(?:شماره\s*)?(?:حساب|سپرده)\s*(?:شما)?\s*[:：\-]?\s*([*\d][*\d.\-/\s]{2,22}\d)/i,
-    /(?:از|به)\s*(?:حساب|سپرده)\s*[:：\-]?\s*([*\d][*\d.\-/\s]{2,22}\d)/i,
-    /(?:حساب|سپرده)\s+(\*[0-9]{3,8}|[0-9]{2,6}[-./][0-9]{2,10}(?:[-./][0-9]{1,6})?|[0-9]{4,18})/i,
-    /(?:کارت|شماره\s*کارت)\s*[:：\-]?\s*(\*[0-9]{4}|[0-9]{4}[-*\s]{1,8}[0-9]{4})/i,
+    /(?:شماره\s*)?(?:حساب|سپرده|کارت|شبا)\s*(?:شما)?\s*[:：\-]?\s*([*\d][*\d.\-/\s]{3,26}\d)/i,
+    /(?:از|به)\s*(?:حساب|سپرده|کارت)\s*[:：\-]?\s*([*\d][*\d.\-/\s]{3,26}\d)/i,
+    /(?:حساب|سپرده)\s+(\*[0-9]{2,8}|[0-9]{2,6}[-./][0-9]{2,10}(?:[-./][0-9]{1,6})?|[0-9]{4,19})/i,
+    /(?:کارت|شماره\s*کارت)\s*[:：\-]?\s*(\*[0-9]{4}|[0-9]{4}[-*\s]{1,12}[0-9]{4})/i,
   ];
 
   for (const rx of labeledPatterns) {
@@ -361,23 +367,28 @@ export function extractAccountNumberFromSms(text: string): string {
     if (match?.[1]) {
       const candidate = match[1].replace(/\s+/g, '').replace(/\.+$/, '');
       const digitsOnly = candidate.replace(/\D/g, '');
-      if (digitsOnly.length >= 3 && digitsOnly.length <= 18) {
+      if (digitsOnly.length >= 4 && digitsOnly.length <= 19) {
         return candidate;
       }
     }
   }
 
-  // 2. Hyphenated/dotted bank account format like 101-800-45123-1 or 1234.56.7890
+  // 3. 16-digit card number format
+  const cardMatch = norm.match(/\b(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})\b/);
+  if (cardMatch?.[1]) {
+    return cardMatch[1].replace(/\s+/g, '');
+  }
+
+  // 4. Hyphenated/dotted bank account format like 101-800-45123-1
   const structuredMatch = norm.match(/\b(\d{2,5}[-./]\d{2,8}(?:[-./]\d{1,6})+)\b/);
   if (structuredMatch?.[1]) {
     const candidate = structuredMatch[1];
-    // Exclude Jalali dates like 1404/09/10 or 1404-09-10
     if (!/^(?:13|14)\d{2}[-./]\d{1,2}[-./]\d{1,2}$/.test(candidate)) {
       return candidate;
     }
   }
 
-  // 3. Masked *1234 or **1234
+  // 5. Masked *1234 or **1234
   const maskedMatch = norm.match(/(\*{1,4}\d{3,6})/);
   if (maskedMatch?.[1]) {
     return maskedMatch[1];

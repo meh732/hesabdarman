@@ -661,23 +661,26 @@ class MainActivity : AppCompatActivity() {
                     var downloaded = 0L
                     var lastPct = 5
 
+                    val outputBytes = java.io.ByteArrayOutputStream()
                     conn.inputStream.use { input ->
-                        FileOutputStream(apkFile).use { output ->
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read <= 0) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                val pct = ((downloaded * 90) / totalBytes).toInt().coerceIn(5, 95)
-                                if (pct >= lastPct + 8) {
-                                    lastPct = pct
-                                    dispatchUpdateProgress("downloading", pct, "در حال دانلود نسخه جدید ($pct٪)...")
-                                }
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            outputBytes.write(buffer, 0, read)
+                            downloaded += read
+                            val pct = ((downloaded * 90) / totalBytes).toInt().coerceIn(5, 95)
+                            if (pct >= lastPct + 8) {
+                                lastPct = pct
+                                dispatchUpdateProgress("downloading", pct, "در حال دانلود نسخه جدید ($pct٪)...")
                             }
                         }
                     }
+                    val apkBytes = outputBytes.toByteArray()
+                    apkFile.writeBytes(apkBytes)
+                    // Also save copy to public Downloads so user can find it in phone storage!
+                    writeBytesToDownloads(safeName, apkBytes, "application/vnd.android.package-archive")
 
-                    dispatchUpdateProgress("installing", 100, "فایل آماده شد؛ در حال باز کردن نصب‌کننده اندروید...")
+                    dispatchUpdateProgress("installing", 100, "فایل در پوشه دانلود گوشی ذخیره شد؛ در حال باز کردن نصب‌کننده...")
                     val apkUri = FileProvider.getUriForFile(
                         this@MainActivity,
                         "$packageName.fileprovider",
@@ -709,6 +712,53 @@ class MainActivity : AppCompatActivity() {
                 }
             }.start()
             return true
+        }
+
+        @JavascriptInterface
+        fun saveAutoBackup(jsonContent: String): Boolean {
+            return try {
+                val timestampName = "hesabdari_backup_auto.json"
+                writeBytesToDownloads(timestampName, jsonContent.toByteArray(Charsets.UTF_8), "application/json") != null
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun checkAndRestoreLatestBackup(): String {
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val projection = arrayOf(
+                        MediaStore.Downloads._ID,
+                        MediaStore.Downloads.DISPLAY_NAME,
+                        MediaStore.Downloads.DATE_ADDED
+                    )
+                    val selection = "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?"
+                    val args = arrayOf("%hesabdari_backup%")
+                    val cursor = contentResolver.query(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        projection,
+                        selection,
+                        args,
+                        "${MediaStore.Downloads.DATE_ADDED} DESC"
+                    )
+                    cursor?.use { c ->
+                        if (c.moveToFirst()) {
+                            val idCol = c.getColumnIndex(MediaStore.Downloads._ID)
+                            if (idCol >= 0) {
+                                val id = c.getLong(idCol)
+                                val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    return input.bufferedReader(Charsets.UTF_8).readText()
+                                }
+                            }
+                        }
+                    }
+                }
+                ""
+            } catch (_: Exception) {
+                ""
+            }
         }
     }
 

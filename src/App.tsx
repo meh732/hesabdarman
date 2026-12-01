@@ -104,6 +104,15 @@ function loadStoredData(): AppData {
   const defaults = createInitialData();
   try {
     let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw && typeof window !== 'undefined' && window.AndroidBridge?.checkAndRestoreLatestBackup) {
+      try {
+        const autoBackupRaw = window.AndroidBridge.checkAndRestoreLatestBackup();
+        if (autoBackupRaw) {
+          raw = autoBackupRaw;
+          localStorage.setItem(STORAGE_KEY, autoBackupRaw);
+        }
+      } catch {}
+    }
     if (!raw) {
       const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (legacyRaw) {
@@ -345,7 +354,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const serialized = JSON.stringify(data);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      if (isRunningInAndroidApk() && window.AndroidBridge?.saveAutoBackup) {
+        window.AndroidBridge.saveAutoBackup(serialized);
+      }
     } catch {
       // Ignore quota errors
     }

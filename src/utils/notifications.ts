@@ -21,6 +21,8 @@ export interface AndroidBridgeInterface {
   getAppVersionInfo?: () => string;
   fetchGithubLatestRelease?: (repoSlug: string) => string;
   downloadAndInstallApk?: (apkUrl: string, fileName: string) => boolean;
+  saveAutoBackup?: (jsonContent: string) => boolean;
+  checkAndRestoreLatestBackup?: () => string;
 }
 
 declare global {

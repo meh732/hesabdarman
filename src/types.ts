@@ -51,7 +51,9 @@ export type PortfolioAssetType =
   | 'coin_half'
   | 'coin_quarter'
   | 'coin_gram'
-  | 'usd';
+  | 'usd'
+  | 'eur'
+  | 'aed';
 
 export type PortfolioRates = Record<PortfolioAssetType, number>;
 

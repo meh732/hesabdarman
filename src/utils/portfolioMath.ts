@@ -81,6 +81,24 @@ export const PORTFOLIO_ASSETS: PortfolioAssetMeta[] = [
     color: '#059669',
     defaultRate: 299900,
   },
+  {
+    id: 'eur',
+    label: 'یورو اروپا',
+    shortLabel: 'یورو',
+    unit: 'یورو',
+    step: '1',
+    color: '#3B82F6',
+    defaultRate: 325000,
+  },
+  {
+    id: 'aed',
+    label: 'درهم امارات',
+    shortLabel: 'درهم',
+    unit: 'درهم',
+    step: '1',
+    color: '#8B5CF6',
+    defaultRate: 82000,
+  },
 ];
 
 export function getAssetMeta(assetType: PortfolioAssetType): PortfolioAssetMeta {
