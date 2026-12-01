@@ -353,15 +353,24 @@ export default function App() {
   }, [handleStepBack]);
 
   useEffect(() => {
+    let serialized = '';
     try {
-      const serialized = JSON.stringify(data);
+      serialized = JSON.stringify(data);
       localStorage.setItem(STORAGE_KEY, serialized);
-      if (isRunningInAndroidApk() && window.AndroidBridge?.saveAutoBackup) {
-        window.AndroidBridge.saveAutoBackup(serialized);
-      }
     } catch {
       // Ignore quota errors
     }
+    if (!serialized || !isRunningInAndroidApk() || !window.AndroidBridge?.saveAutoBackup) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.AndroidBridge?.saveAutoBackup?.(serialized);
+      } catch {
+        // Ignore bridge I/O errors
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
   }, [data]);
 
   useEffect(() => {

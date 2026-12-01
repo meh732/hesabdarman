@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -23,6 +24,7 @@ import android.provider.Settings
 import android.provider.Telephony
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -76,9 +78,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var pendingPermissionRequest: PermissionRequest? = null
+
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
+
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val req = pendingPermissionRequest
+        pendingPermissionRequest = null
+        if (req != null) {
+            if (granted) {
+                req.grant(req.resources)
+            } else {
+                req.deny()
+            }
+        }
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -236,6 +254,26 @@ class MainActivity : AppCompatActivity() {
                 }
                 fileChooserLauncher.launch(intent)
                 return true
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                if (wantsAudio) {
+                    if (ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        request.grant(request.resources)
+                    } else {
+                        pendingPermissionRequest?.deny()
+                        pendingPermissionRequest = request
+                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                } else {
+                    request.deny()
+                }
             }
         }
 
@@ -661,24 +699,27 @@ class MainActivity : AppCompatActivity() {
                     var downloaded = 0L
                     var lastPct = 5
 
-                    val outputBytes = java.io.ByteArrayOutputStream()
                     conn.inputStream.use { input ->
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            outputBytes.write(buffer, 0, read)
-                            downloaded += read
-                            val pct = ((downloaded * 90) / totalBytes).toInt().coerceIn(5, 95)
-                            if (pct >= lastPct + 8) {
-                                lastPct = pct
-                                dispatchUpdateProgress("downloading", pct, "در حال دانلود نسخه جدید ($pct٪)...")
+                        FileOutputStream(apkFile).use { output ->
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                val pct = ((downloaded * 90) / totalBytes).toInt().coerceIn(5, 95)
+                                if (pct >= lastPct + 8) {
+                                    lastPct = pct
+                                    dispatchUpdateProgress("downloading", pct, "در حال دانلود نسخه جدید ($pct٪)...")
+                                }
                             }
                         }
                     }
-                    val apkBytes = outputBytes.toByteArray()
-                    apkFile.writeBytes(apkBytes)
-                    // Also save copy to public Downloads so user can find it in phone storage!
-                    writeBytesToDownloads(safeName, apkBytes, "application/vnd.android.package-archive")
+                    // Also save copy to public Downloads so user can find it in phone storage
+                    try {
+                        writeBytesToDownloads(safeName, apkFile.readBytes(), "application/vnd.android.package-archive")
+                    } catch (_: Exception) {
+                        // Continue with installation from cache FileProvider even if Downloads copy fails
+                    }
 
                     dispatchUpdateProgress("installing", 100, "فایل در پوشه دانلود گوشی ذخیره شد؛ در حال باز کردن نصب‌کننده...")
                     val apkUri = FileProvider.getUriForFile(
@@ -717,8 +758,39 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveAutoBackup(jsonContent: String): Boolean {
             return try {
-                val timestampName = "hesabdari_backup_auto.json"
-                writeBytesToDownloads(timestampName, jsonContent.toByteArray(Charsets.UTF_8), "application/json") != null
+                val fileName = "hesabdari_backup_auto.json"
+                val bytes = jsonContent.toByteArray(Charsets.UTF_8)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val projection = arrayOf(MediaStore.Downloads._ID)
+                    val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ?"
+                    val args = arrayOf(fileName)
+                    var existingUri: Uri? = null
+                    contentResolver.query(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        projection,
+                        selection,
+                        args,
+                        "${MediaStore.Downloads.DATE_MODIFIED} DESC"
+                    )?.use { c ->
+                        if (c.moveToFirst()) {
+                            val idCol = c.getColumnIndex(MediaStore.Downloads._ID)
+                            if (idCol >= 0) {
+                                existingUri = ContentUris.withAppendedId(
+                                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                                    c.getLong(idCol)
+                                )
+                            }
+                        }
+                    }
+                    val targetUri = existingUri
+                    if (targetUri != null) {
+                        contentResolver.openOutputStream(targetUri, "wt")?.use { os ->
+                            os.write(bytes)
+                        }
+                        return true
+                    }
+                }
+                writeBytesToDownloads(fileName, bytes, "application/json") != null
             } catch (_: Exception) {
                 false
             }
@@ -731,7 +803,7 @@ class MainActivity : AppCompatActivity() {
                     val projection = arrayOf(
                         MediaStore.Downloads._ID,
                         MediaStore.Downloads.DISPLAY_NAME,
-                        MediaStore.Downloads.DATE_ADDED
+                        MediaStore.Downloads.DATE_MODIFIED
                     )
                     val selection = "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?"
                     val args = arrayOf("%hesabdari_backup%")
@@ -740,19 +812,28 @@ class MainActivity : AppCompatActivity() {
                         projection,
                         selection,
                         args,
-                        "${MediaStore.Downloads.DATE_ADDED} DESC"
+                        "${MediaStore.Downloads.DATE_MODIFIED} DESC"
                     )
                     cursor?.use { c ->
                         if (c.moveToFirst()) {
                             val idCol = c.getColumnIndex(MediaStore.Downloads._ID)
                             if (idCol >= 0) {
                                 val id = c.getLong(idCol)
-                                val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                                val uri = ContentUris.withAppendedId(
+                                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                                    id
+                                )
                                 contentResolver.openInputStream(uri)?.use { input ->
                                     return input.bufferedReader(Charsets.UTF_8).readText()
                                 }
                             }
                         }
+                    }
+                } else {
+                    val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+                    val autoFile = File(dir, "hesabdari_backup_auto.json")
+                    if (autoFile.exists()) {
+                        return autoFile.readText(Charsets.UTF_8)
                     }
                 }
                 ""
@@ -776,7 +857,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchAlanchandFromNetwork(): String {
-        val targetUrl = "https://alanchand.com/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,x.usdt"
+        val targetUrl = "https://alanchand.com/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,c.aed,x.usdt"
         return try {
             val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
