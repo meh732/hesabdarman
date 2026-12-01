@@ -21,6 +21,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Smartphone,
+  Trash2,
   Wallet,
 } from 'lucide-react';
 import type {
@@ -83,6 +84,7 @@ interface DashboardViewProps {
   onOpenGoldPortfolio: () => void;
   onSettleObligation: (obligationId: string, logBankTransaction: boolean) => void;
   onRequestSmsPermission: () => void;
+  onDeleteTransaction?: (txId: string) => void;
   onNavigate: (tab: NavTab, bankId?: string) => void;
 }
 
@@ -123,6 +125,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenGoldPortfolio,
   onSettleObligation,
   onRequestSmsPermission,
+  onDeleteTransaction,
   onNavigate,
 }) => {
   const [hideBalances, setHideBalances] = useState(false);
@@ -718,13 +721,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             transition={{ duration: 0.18 }}
             className="space-y-3"
           >
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                منتظر تعیین «بابت چی بوده» ({toPersianDigits(pendingTransactions.length)})
-              </h2>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                با یک لمس دسته‌بندی کنید
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  منتظر تعیین «بابت چی بوده» ({toPersianDigits(pendingTransactions.length)})
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  با یک لمس دسته‌بندی کنید یا پیامک‌های نامربوط را حذف کنید
+                </span>
+              </div>
+              {onDeleteTransaction && pendingTransactions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    pendingTransactions.forEach((tx) => onDeleteTransaction(tx.id));
+                  }}
+                  className="h-8 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 flex items-center gap-1.5 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>حذف همه ثبت‌نشده‌ها</span>
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -775,17 +792,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onOpenCategorize(tx)}
-                        className="min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-400 flex items-center justify-center shrink-0 transition-colors"
-                        title="انتخاب همه دسته‌ها، شخصی/شرکتی و یادداشت"
-                      >
-                        <SlidersHorizontal className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {onDeleteTransaction && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTransaction(tx.id)}
+                            className="min-h-[36px] min-w-[36px] rounded-xl border border-rose-200 dark:border-rose-800/80 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center shrink-0 transition-colors"
+                            title="حذف و رد این پیامک (ثبت نشود)"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenCategorize(tx)}
+                          className="min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-400 flex items-center justify-center shrink-0 transition-colors"
+                          title="انتخاب همه دسته‌ها، شخصی/شرکتی و یادداشت"
+                        >
+                          <SlidersHorizontal className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {quickCats.map((cat) => (
                         <button
                           key={cat.id}
@@ -803,6 +832,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       >
                         شخصی / شرکتی / یادداشت…
                       </button>
+                      {onDeleteTransaction && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteTransaction(tx.id)}
+                          className="h-9 px-2.5 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/50 dark:bg-rose-950/30 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100 active:scale-[0.96] transition-all whitespace-nowrap flex items-center gap-1 mr-auto"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>حذف و رد</span>
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 );

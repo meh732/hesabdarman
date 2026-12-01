@@ -50,6 +50,7 @@ interface SmsDiscoveryModalProps {
   banks: BankAccount[];
   senderRules: SmsSenderRule[];
   smsPermission: SmsPermissionStatus;
+  appInstallTimestamp?: number;
   onRequestSmsPermission: () => void;
   onApplyDiscovery: (payload: SmsDiscoveryApplyPayload) => void;
   onClose: () => void;
@@ -91,6 +92,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
   banks,
   senderRules,
   smsPermission,
+  appInstallTimestamp,
   onRequestSmsPermission,
   onApplyDiscovery,
   onClose,
@@ -143,8 +145,8 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
   }, [open]);
 
   const discovery = useMemo(
-    () => discoverBanksAndAccountsFromSmsList(rawMessages, banks, senderRules),
-    [rawMessages, banks, senderRules]
+    () => discoverBanksAndAccountsFromSmsList(rawMessages, banks, senderRules, appInstallTimestamp),
+    [rawMessages, banks, senderRules, appInstallTimestamp]
   );
 
   // Initialize selection maps whenever discovered groups change

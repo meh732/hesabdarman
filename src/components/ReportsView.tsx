@@ -31,7 +31,8 @@ interface ReportsViewProps {
   onOpenStatementModal: (
     mode: 'report' | 'accountant',
     txList: Transaction[],
-    periodLabel: string
+    periodLabel: string,
+    bankId?: string
   ) => void;
 }
 
@@ -352,7 +353,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
             <button
               type="button"
-              onClick={() => onOpenStatementModal('report', filteredTx, dateRange.label)}
+              onClick={() =>
+                onOpenStatementModal(
+                  'report',
+                  filteredTx,
+                  dateRange.label,
+                  selectedBankId !== 'all' ? selectedBankId : undefined
+                )
+              }
               className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
               <FileText className="w-3.5 h-3.5" />
@@ -361,7 +369,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
             <button
               type="button"
-              onClick={() => onOpenStatementModal('accountant', filteredTx, dateRange.label)}
+              onClick={() =>
+                onOpenStatementModal(
+                  'accountant',
+                  filteredTx,
+                  dateRange.label,
+                  selectedBankId !== 'all' ? selectedBankId : undefined
+                )
+              }
               className="h-9 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
               <Briefcase className="w-3.5 h-3.5 text-teal-400" />

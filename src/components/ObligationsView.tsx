@@ -29,6 +29,7 @@ import {
   toPersianDigits,
 } from '../utils/jalali';
 import { registerChildBackHandler } from '../utils/notifications';
+import { JalaliDateInput } from './JalaliDateInput';
 
 interface ObligationsViewProps {
   obligations: FinancialObligation[];
@@ -572,18 +573,15 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-                  {kind === 'installment' && installmentMode === 'schedule'
-                    ? `تاریخ اولین قسط (${formatJalaliDate(dueDate)})`
-                    : `تاریخ سررسید (${formatJalaliDate(dueDate)})`}
-                </label>
-                <input
-                  type="date"
-                  dir="ltr"
+                <JalaliDateInput
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs tabular-nums"
-                  required
+                  onChange={setDueDate}
+                  withTime={false}
+                  label={
+                    kind === 'installment' && installmentMode === 'schedule'
+                      ? `تاریخ اولین قسط (${formatJalaliDate(dueDate)})`
+                      : `تاریخ سررسید (${formatJalaliDate(dueDate)})`
+                  }
                 />
               </div>
 

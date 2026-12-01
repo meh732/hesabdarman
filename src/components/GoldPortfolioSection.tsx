@@ -13,6 +13,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { JalaliDateInput } from './JalaliDateInput';
 import type {
   BankAccount,
   DisplayCurrency,
@@ -229,7 +230,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             <div className="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight mt-1.5">
               {formatCurrency(summary.totalCurrentValue, displayCurrency)}
             </div>
-            <div className="text-xs text-slate-300 mt-1.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <div className="text-xs text-slate-300 mt-1.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>
                 معادل{' '}
                 <strong className="text-amber-300 font-bold">
@@ -239,17 +240,29 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               </span>
               <span className="text-slate-600">·</span>
               <span>
-                نرخ مرجع ۱۸ عیار:{' '}
-                {toPersianDigits((rates.gold18k || 0).toLocaleString('en-US'))} تومان
+                طلای ۱۸ عیار:{' '}
+                {toPersianDigits((rates.gold18k || 0).toLocaleString('en-US'))} ت
               </span>
               {mesghalLive > 0 && (
                 <>
                   <span className="text-slate-600">·</span>
                   <span>
-                    مثقال آب‌شده: {toPersianDigits(mesghalLive.toLocaleString('en-US'))} تومان
+                    مثقال آب‌شده: {toPersianDigits(mesghalLive.toLocaleString('en-US'))} ت
                   </span>
                 </>
               )}
+              <span className="text-slate-600">·</span>
+              <span className="text-emerald-300 font-bold">
+                دلار: {toPersianDigits((rates.usd || 0).toLocaleString('en-US'))} ت
+              </span>
+              <span className="text-slate-600">·</span>
+              <span className="text-blue-300 font-bold">
+                یورو: {toPersianDigits((rates.eur || 0).toLocaleString('en-US'))} ت
+              </span>
+              <span className="text-slate-600">·</span>
+              <span className="text-purple-300 font-bold">
+                درهم: {toPersianDigits((rates.aed || 0).toLocaleString('en-US'))} ت
+              </span>
             </div>
             {liveStatusLabel && (
               <div className="text-[11px] text-teal-300 font-semibold mt-1">
@@ -659,15 +672,11 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
-                تاریخ و ساعت
-              </label>
-              <input
-                type="datetime-local"
-                dir="ltr"
+              <JalaliDateInput
                 value={tradeDate}
-                onChange={(e) => setTradeDate(e.target.value)}
-                className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                onChange={setTradeDate}
+                withTime={true}
+                label="تاریخ و ساعت"
               />
             </div>
           </div>

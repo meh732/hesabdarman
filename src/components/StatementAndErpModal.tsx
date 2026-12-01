@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
+  Calendar,
   Download,
   FileDown,
   FileText,
+  Filter,
   Printer,
   Share2,
   X,
@@ -24,14 +26,16 @@ import {
   formatCurrency,
   formatJalaliDate,
   formatJalaliNumeric,
+  isoToJalali,
   toPersianDigits,
 } from '../utils/jalali';
 import { downloadTextFile, isRunningInAndroidApk } from '../utils/notifications';
-import { MobileStatementFrame } from './MobileStatementFrame';
+import { JalaliDateInput } from './JalaliDateInput';
 
 interface StatementAndErpModalProps {
   open: boolean;
   initialMode: 'report' | 'accountant';
+  initialBankId?: string;
   profile: UserProfile;
   banks: BankAccount[];
   categories: TransactionCategory[];
@@ -45,6 +49,7 @@ interface StatementAndErpModalProps {
 export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   open,
   initialMode,
+  initialBankId,
   profile,
   banks,
   categories,
@@ -55,33 +60,73 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   onClose,
 }) => {
   const [mode, setMode] = useState<'report' | 'accountant'>(initialMode);
+  const [selectedBankId, setSelectedBankId] = useState<string>(initialBankId || 'all');
+  const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'month' | '30days' | 'custom'>('all');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const [showFilters, setShowFilters] = useState(false);
+
   const [busyAction, setBusyAction] = useState<'pdf' | 'share' | null>(null);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (open) {
       setMode(initialMode);
+      setSelectedBankId(initialBankId || 'all');
       setShareFeedback(null);
       setBusyAction(null);
     }
-  }, [open, initialMode]);
+  }, [open, initialMode, initialBankId]);
 
-  const statementTx = useMemo(() => {
-    const base =
-      mode === 'accountant'
-        ? transactions.filter((t) => t.scope === 'company')
-        : transactions;
-    return [...base].sort((a, b) => a.date.localeCompare(b.date));
-  }, [transactions, mode]);
+  // Date Filtering Helpers
+  const todayIso = new Date().toISOString().slice(0, 10);
 
-  // Compute running balance & separate Debit (بدهکار / برداشت) and Credit (بستانکار / واریز) columns
+  const effectiveTransactions = useMemo(() => {
+    let list = mode === 'accountant'
+      ? transactions.filter((t) => t.scope === 'company')
+      : transactions;
+
+    // Filter by Bank
+    if (selectedBankId !== 'all') {
+      list = list.filter((t) => t.bankId === selectedBankId);
+    }
+
+    // Filter by Date
+    if (dateFilterMode === 'today') {
+      list = list.filter((t) => t.date.slice(0, 10) === todayIso);
+    } else if (dateFilterMode === 'month') {
+      const nowJ = isoToJalali(todayIso);
+      list = list.filter((t) => {
+        const j = isoToJalali(t.date);
+        return j.jy === nowJ.jy && j.jm === nowJ.jm;
+      });
+    } else if (dateFilterMode === '30days') {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const limitIso = thirtyDaysAgo.toISOString().slice(0, 10);
+      list = list.filter((t) => t.date.slice(0, 10) >= limitIso);
+    } else if (dateFilterMode === 'custom') {
+      if (startDate) {
+        list = list.filter((t) => t.date.slice(0, 10) >= startDate.slice(0, 10));
+      }
+      if (endDate) {
+        list = list.filter((t) => t.date.slice(0, 10) <= endDate.slice(0, 10));
+      }
+    }
+
+    return [...list].sort((a, b) => a.date.localeCompare(b.date));
+  }, [transactions, mode, selectedBankId, dateFilterMode, startDate, endDate, todayIso]);
+
+  // Running Balance Calculation
   const ledgerRows = useMemo(() => {
     let running = 0;
-    return statementTx.map((tx, idx) => {
+    return effectiveTransactions.map((tx, idx) => {
       const debit = tx.type === 'withdrawal' ? tx.amount : 0; // بدهکار / برداشت
       const credit = tx.type === 'deposit' ? tx.amount : 0; // بستانکار / واریز
       running += credit - debit;
-      const bankName = banks.find((b) => b.id === tx.bankId)?.name || '—';
+      const bObj = banks.find((b) => b.id === tx.bankId);
+      const bankName = bObj?.name || '—';
+      const holder = bObj?.accountHolderName;
       const catName =
         tx.categoryId === null
           ? 'تعیین‌نشده'
@@ -90,21 +135,22 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         tx,
         rowNumber: idx + 1,
         bankName,
+        holder,
         catName,
         debit,
         credit,
         running,
       };
     });
-  }, [statementTx, banks, categories]);
+  }, [effectiveTransactions, banks, categories]);
 
   const totals = useMemo(() => {
     const totalCredit = ledgerRows.reduce((s, r) => s + r.credit, 0);
     const totalDebit = ledgerRows.reduce((s, r) => s + r.debit, 0);
-    const unreimbursed = statementTx
+    const unreimbursed = effectiveTransactions
       .filter((t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed)
       .reduce((s, t) => s + t.amount, 0);
-    const unreimbursedIds = statementTx
+    const unreimbursedIds = effectiveTransactions
       .filter((t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed)
       .map((t) => t.id);
     return {
@@ -114,11 +160,28 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       unreimbursed,
       unreimbursedIds,
     };
-  }, [ledgerRows, statementTx]);
+  }, [ledgerRows, effectiveTransactions]);
 
   if (!open) return null;
 
   const todayStr = formatJalaliDate(new Date().toISOString());
+  const selectedBankObj = banks.find((b) => b.id === selectedBankId);
+  const bankTitlePart = selectedBankObj
+    ? `${selectedBankObj.name}${selectedBankObj.accountHolderName ? ` (به نام ${selectedBankObj.accountHolderName})` : ''}`
+    : 'همه حساب‌ها و بانک‌ها';
+
+  const dateRangeLabel =
+    dateFilterMode === 'today'
+      ? 'امروز'
+      : dateFilterMode === 'month'
+      ? 'ماه جاری'
+      : dateFilterMode === '30days'
+      ? '۳۰ روز اخیر'
+      : dateFilterMode === 'custom' && (startDate || endDate)
+      ? `${startDate ? `از ${formatJalaliDate(startDate)}` : ''} ${endDate ? `تا ${formatJalaliDate(endDate)}` : ''}`
+      : 'همه تاریخ‌ها';
+
+  const docFullPeriodLabel = `${bankTitlePart} · ${dateRangeLabel}`;
   const ownerTitle =
     [profile.businessName, profile.fullName || 'حسابداری کوچک من'].filter(Boolean).join(' · ');
 
@@ -126,19 +189,20 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
     const docTitle =
       mode === 'accountant'
         ? 'صورت اسناد تنخواه و هزینه‌های شرکتی'
-        : `صورت‌حساب بانکی و گردش مالی (${periodLabel})`;
+        : `صورت‌حساب بانکی (${bankTitlePart})`;
 
     return {
       title: docTitle,
       subtitle: ownerTitle,
       metaRightLines: [
-        `صاحب حساب / مجموعه: ${ownerTitle}`,
-        profile.phone ? `شماره تماس: ${toPersianDigits(profile.phone)}` : 'واحد مالی و حسابداری',
+        `حساب: ${bankTitlePart}`,
+        `صاحب حساب: ${selectedBankObj?.accountHolderName || profile.fullName || '—'}`,
+        profile.phone ? `شماره تماس: ${toPersianDigits(profile.phone)}` : 'امور مالی و حسابداری',
       ],
       metaLeftLines: [
-        `دوره گزارش: ${periodLabel}`,
+        `بازه تاریخی: ${dateRangeLabel}`,
         `تاریخ صدور: ${todayStr}`,
-        `تعداد ردیف: ${toPersianDigits(ledgerRows.length)}`,
+        `تعداد تراکنش: ${toPersianDigits(ledgerRows.length)} ردیف`,
       ],
       kpis: [
         {
@@ -152,28 +216,26 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
           tone: 'emerald',
         },
         {
-          label: mode === 'accountant' ? 'مانده تنخواه تسویه‌نشده' : 'تراز / مانده خالص',
+          label: mode === 'accountant' ? 'مانده تنخواه تسویه‌نشده' : 'تراز / مانده دوره',
           value: formatCurrency(
-            mode === 'accountant' ? totals.unreimbursed : totals.net,
+            mode === 'accountant' ? totals.unreimbursed : Math.abs(totals.net),
             displayCurrency
-          ),
-          tone: totals.net >= 0 ? 'emerald' : 'amber',
+          ) + (mode === 'accountant' ? '' : totals.net >= 0 ? ' (بستانکار)' : ' (بدهکار)'),
+          tone: totals.net >= 0 ? 'emerald' : 'rose',
         },
       ],
       columns: [
-        { header: 'تاریخ', widthWeight: 13, align: 'right' },
-        { header: 'بانک / حساب', widthWeight: 16, align: 'right' },
-        { header: 'شرح و بابت', widthWeight: 27, align: 'right' },
-        { header: 'بدهکار (برداشت)', widthWeight: 15, align: 'center' },
-        { header: 'بستانکار (واریز)', widthWeight: 15, align: 'center' },
-        { header: 'مانده', widthWeight: 14, align: 'left' },
+        { header: 'تاریخ', widthWeight: 14, align: 'right' },
+        { header: 'شرح و بابت', widthWeight: 36, align: 'right' },
+        { header: 'بدهکار (برداشت)', widthWeight: 16, align: 'center' },
+        { header: 'بستانکار (واریز)', widthWeight: 16, align: 'center' },
+        { header: 'مانده', widthWeight: 18, align: 'left' },
       ],
       rows: ledgerRows.map((r) => [
         { text: formatJalaliNumeric(r.tx.date) },
-        { text: r.bankName },
         {
           text: r.catName,
-          subText: r.tx.note || undefined,
+          subText: [r.bankName, r.tx.note].filter(Boolean).join(' — ') || undefined,
           tone: 'bold',
         },
         {
@@ -200,7 +262,6 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       footerSummaryRow: [
         { text: 'جمع کل دوره', tone: 'bold' },
         { text: `${toPersianDigits(ledgerRows.length)} سند` },
-        { text: '' },
         {
           text: formatCurrency(totals.totalDebit, displayCurrency),
           tone: 'rose',
@@ -220,7 +281,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         },
       ],
       rightSignatureLabel: `تنظیم‌کننده: ${profile.fullName || '...........................'}`,
-      leftSignatureLabel: 'تایید و امضای واحد مالی: ...........................',
+      leftSignatureLabel: 'تایید و امضای امور مالی: ...........................',
     };
   };
 
@@ -235,7 +296,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       const ok = await exportAndDownloadPdf(spec, fileName);
       setShareFeedback(
         ok
-          ? 'فایل PDF با موفقیت ساخته و در پوشه دانلودها (Downloads) ذخیره شد.'
+          ? 'فایل PDF در پوشه دانلودهای گوشی ذخیره شد.'
           : 'خطا در ذخیره فایل PDF.'
       );
     } finally {
@@ -254,18 +315,18 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       const title =
         mode === 'accountant'
           ? `صورت تنخواه شرکتی — ${ownerTitle}`
-          : `صورت‌حساب مالی — ${periodLabel}`;
-      const caption = `${title}\nجمع بدهکار: ${formatCurrency(
+          : `صورت‌حساب بانکی — ${bankTitlePart}`;
+      const caption = `${title}\nبازه: ${dateRangeLabel}\nبدهکار: ${formatCurrency(
         totals.totalDebit,
         displayCurrency
-      )} | جمع بستانکار: ${formatCurrency(totals.totalCredit, displayCurrency)}`;
+      )} | بستانکار: ${formatCurrency(totals.totalCredit, displayCurrency)}`;
 
       const res = await exportAndSharePdfFile(spec, fileName, title, caption);
       if (res.ok) {
         setShareFeedback(
           res.method === 'download_fallback'
-            ? 'فایل PDF ساخته و دانلود شد و آماده ارسال است.'
-            : 'پنجره اشتراک‌گذاری فایل PDF باز شد؛ برنامه مورد نظر خود را انتخاب کنید.'
+            ? 'فایل PDF ساخته و دانلود شد.'
+            : 'پنجره اشتراک‌گذاری فایل PDF باز شد.'
         );
       }
     } finally {
@@ -286,324 +347,320 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       'ردیف',
       'تاریخ شمسی',
       'بانک / حساب',
-      'حوزه',
+      'صاحب حساب',
       'بابت',
       'بدهکار - برداشت (تومان)',
       'بستانکار - واریز (تومان)',
       'مانده (تومان)',
-      'وضعیت تسویه تنخواه',
       'شرح سند',
     ].join(',');
     const rows = ledgerRows.map((r) => {
       const t = r.tx;
-      const scopeLabel = t.scope === 'company' ? 'تنخواه شرکتی' : 'جیب شخصی';
-      const reimbLabel =
-        t.scope === 'company' && t.type === 'withdrawal'
-          ? t.reimbursed
-            ? 'تسویه‌شده'
-            : 'در انتظار تسویه'
-          : '—';
       return [
         r.rowNumber,
         formatJalaliNumeric(t.date),
         `"${r.bankName}"`,
-        scopeLabel,
+        `"${r.holder || ''}"`,
         `"${r.catName}"`,
         r.debit,
         r.credit,
         r.running,
-        reimbLabel,
         `"${(t.note || '').replace(/"/g, '""')}"`,
       ].join(',');
     });
     const csv = '\uFEFF' + [header, ...rows].join('\n');
     downloadTextFile(
-      `${mode === 'accountant' ? 'tankhah-sherkat' : 'soorat-hesab'}-${new Date()
-        .toISOString()
-        .slice(0, 10)}.csv`,
+      `soorat-hesab-${new Date().toISOString().slice(0, 10)}.csv`,
       csv,
       'text/csv;charset=utf-8;'
     );
-    setShareFeedback('فایل اکسل دو ستونی (بدهکار / بستانکار) دانلود شد.');
+    setShareFeedback('فایل اکسل دو ستونی (بدهکار / بستانکار / مانده) دانلود شد.');
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div
-        className="print-only-sheet w-full sm:max-w-3xl max-h-[95vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Action Controls (Hidden in Print) */}
-        <div className="no-print space-y-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                صورت‌حساب دو ستونی (بدهکار / بستانکار) · خروجی PDF و اشتراک فایل
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                نمایش در قاب مخصوص موبایل با قابلیت زوم دو انگشتی، خروجی پی‌دی‌اف و ارسال مستقیم فایل
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0"
-              aria-label="بستن"
-            >
-              <X className="w-5 h-5" />
-            </button>
+    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-white overflow-hidden">
+      {/* 1. Ultra-Compact Top Header Bar */}
+      <header className="no-print bg-slate-900 text-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 transition-colors"
+            aria-label="بستن"
+          >
+            <X className="w-5 h-5 text-white" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-xs sm:text-sm font-extrabold truncate">
+              {mode === 'accountant' ? 'صورت اسناد تنخواه' : 'صورت‌حساب بانکی'}
+            </h1>
+            <p className="text-[10px] text-slate-400 truncate">
+              {docFullPeriodLabel}
+            </p>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setMode('report')}
-                className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
-                  mode === 'report'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>صورت‌حساب بانک / مالی</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('accountant')}
-                className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
-                  mode === 'accountant'
-                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                    : 'text-slate-500'
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>تنخواه حسابدار شرکت</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleSharePdfFile()}
-                className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-extrabold hover:bg-teal-700 disabled:opacity-60 shadow-sm flex items-center gap-1.5"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>
-                  {busyAction === 'share'
-                    ? 'در حال آماده‌سازی فایل...'
-                    : 'خروجی پی‌دی‌اف و ارسال'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleDownloadPdf()}
-                className="h-10 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-60 flex items-center gap-1.5"
-              >
-                <FileDown className="w-4 h-4 text-amber-400" />
-                <span>{busyAction === 'pdf' ? 'در حال ساخت PDF...' : 'دانلود خروجی پی‌دی‌اف'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportAccountantCsv}
-                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
-              >
-                <Download className="w-3.5 h-3.5 text-teal-600" />
-                <span>اکسل</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePrintPage}
-                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
-                title="چاپ مستقیم"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">چاپ</span>
-              </button>
-            </div>
-          </div>
-
-          {shareFeedback && (
-            <div className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 px-3.5 py-2 text-xs text-teal-800 dark:text-teal-200 font-medium">
-              {shareFeedback}
-            </div>
-          )}
-
-          {mode === 'accountant' && totals.unreimbursedIds.length > 0 && (
-            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-amber-900 font-medium">
-                {toPersianDigits(totals.unreimbursedIds.length)} سند تنخواه شرکتی هنوز تسویه نشده است.
-              </span>
-              <button
-                type="button"
-                onClick={() => onMarkCompanyReimbursed(totals.unreimbursedIds)}
-                className="h-8 px-3 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 whitespace-nowrap"
-              >
-                ثبت تسویه تنخواه
-              </button>
-            </div>
-          )}
         </div>
 
-        {/* Chic Mobile Frame with Two-Finger Pinch-to-Zoom */}
-        <MobileStatementFrame badgeText="قاب موبایل · با دو انگشت روی صورت‌حساب زوم کنید">
-          <div className="p-4 sm:p-5 space-y-4">
-            {/* Official Header inside Mobile Sheet */}
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
-              <div>
-                <div className="text-sm sm:text-base font-extrabold text-slate-900">
-                  {mode === 'accountant'
-                    ? 'صورت اسناد تنخواه شرکتی'
-                    : 'صورت‌حساب بانکی و گردش مالی'}
-                </div>
-                <div className="text-[11px] text-slate-600 mt-1 font-medium">{ownerTitle}</div>
-              </div>
-              <div className="text-left text-[11px] text-slate-600 space-y-0.5 shrink-0">
-                <div className="font-bold text-slate-800">{periodLabel}</div>
-                <div>صدور: {todayStr}</div>
-                <div>تعداد: {toPersianDigits(ledgerRows.length)} ردیف</div>
-              </div>
-            </div>
+        {/* Action Buttons: Compact & Direct */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleSharePdfFile()}
+            className="h-9 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline">{busyAction === 'share' ? 'آماده‌سازی…' : 'ارسال PDF'}</span>
+          </button>
 
-            {/* 3 KPI Boxes: Debit | Credit | Net Balance */}
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5">
-                <div className="text-[10px] text-rose-700 font-semibold">جمع بدهکار (برداشت)</div>
-                <div className="text-xs font-extrabold text-rose-700 tabular-nums mt-1">
-                  {formatCurrency(totals.totalDebit, displayCurrency)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
-                <div className="text-[10px] text-emerald-700 font-semibold">جمع بستانکار (واریز)</div>
-                <div className="text-xs font-extrabold text-emerald-700 tabular-nums mt-1">
-                  {formatCurrency(totals.totalCredit, displayCurrency)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                <div className="text-[10px] text-slate-500 font-semibold">
-                  {mode === 'accountant'
-                    ? 'تنخواه تسویه‌نشده'
-                    : totals.net >= 0
-                    ? 'تراز خالص (مثبت)'
-                    : 'تراز خالص (منفی)'}
-                </div>
-                <div
-                  className={`text-xs font-extrabold tabular-nums mt-1 ${
-                    mode === 'accountant'
-                      ? 'text-amber-700'
-                      : totals.net >= 0
-                      ? 'text-emerald-700'
-                      : 'text-rose-700'
-                  }`}
-                >
-                  {formatCurrency(
-                    mode === 'accountant' ? totals.unreimbursed : Math.abs(totals.net),
-                    displayCurrency
-                  )}
-                </div>
-              </div>
-            </div>
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleDownloadPdf()}
+            className="h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+            title="دانلود فایل PDF"
+          >
+            <FileDown className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden sm:inline">دانلود</span>
+          </button>
 
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
-              <strong className="text-slate-800">راهنمای سریع: </strong>
-              ستون <strong className="text-rose-700">بدهکار</strong> نشان‌دهنده برداشت/خروج وجه از حساب و ستون{' '}
-              <strong className="text-emerald-700">بستانکار</strong> نشان‌دهنده واریز/ورود وجه به حساب است.
-            </div>
+          <button
+            type="button"
+            onClick={handleExportAccountantCsv}
+            className="h-9 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1 transition-colors"
+            title="دانلود فایل اکسل (CSV)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">اکسل</span>
+          </button>
 
-            {/* Side-by-Side Two-Column Debit (بدهکار) & Credit (بستانکار) Ledger Table */}
-            <div className="rounded-xl border border-slate-200 overflow-hidden">
-              <table className="w-full text-right text-[11px] border-collapse">
-                <thead>
-                  <tr className="bg-slate-900 text-white">
-                    <th className="py-2 px-2 font-bold border-l border-slate-700">تاریخ</th>
-                    <th className="py-2 px-2 font-bold border-l border-slate-700">شرح / حساب</th>
-                    <th className="py-2 px-2 font-bold text-center bg-rose-950/60 border-l border-slate-700">
-                      بدهکار (برداشت)
-                    </th>
-                    <th className="py-2 px-2 font-bold text-center bg-emerald-950/60 border-l border-slate-700">
-                      بستانکار (واریز)
-                    </th>
-                    <th className="py-2 px-2 font-bold text-left">مانده</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {ledgerRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-6 text-center text-slate-400">
-                        هیچ تراکنشی در این بازه ثبت نشده است.
-                      </td>
-                    </tr>
-                  ) : (
-                    ledgerRows.map((r, idx) => (
-                      <tr
-                        key={r.tx.id}
-                        className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}
-                      >
-                        <td className="py-2 px-2 tabular-nums whitespace-nowrap border-l border-slate-200 text-slate-700">
-                          {formatJalaliNumeric(r.tx.date)}
-                        </td>
-                        <td className="py-2 px-2 border-l border-slate-200">
-                          <div className="font-bold text-slate-900">{r.catName}</div>
-                          <div className="text-[10px] text-slate-500">
-                            {r.bankName}
-                            {r.tx.note ? ` · ${r.tx.note}` : ''}
-                          </div>
-                        </td>
-                        <td className="py-2 px-2 text-center font-extrabold tabular-nums whitespace-nowrap border-l border-slate-200 text-rose-700 bg-rose-50/30">
-                          {r.debit > 0 ? formatCurrency(r.debit, displayCurrency) : '—'}
-                        </td>
-                        <td className="py-2 px-2 text-center font-extrabold tabular-nums whitespace-nowrap border-l border-slate-200 text-emerald-700 bg-emerald-50/30">
-                          {r.credit > 0 ? formatCurrency(r.credit, displayCurrency) : '—'}
-                        </td>
-                        <td className="py-2 px-2 text-left font-bold tabular-nums whitespace-nowrap text-slate-800">
-                          {r.running === 0
-                            ? '۰'
-                            : `${formatCurrency(Math.abs(r.running), displayCurrency)} ${
-                                r.running >= 0 ? 'بس' : 'بد'
-                              }`}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-                {ledgerRows.length > 0 && (
-                  <tfoot>
-                    <tr className="bg-slate-100 border-t-2 border-slate-300 font-extrabold text-[11px]">
-                      <td colSpan={2} className="py-2.5 px-2 border-l border-slate-300 text-slate-900">
-                        جمع کل ({toPersianDigits(ledgerRows.length)} ردیف)
-                      </td>
-                      <td className="py-2.5 px-2 text-center tabular-nums border-l border-slate-300 text-rose-700 bg-rose-100/50">
-                        {formatCurrency(totals.totalDebit, displayCurrency)}
-                      </td>
-                      <td className="py-2.5 px-2 text-center tabular-nums border-l border-slate-300 text-emerald-700 bg-emerald-100/50">
-                        {formatCurrency(totals.totalCredit, displayCurrency)}
-                      </td>
-                      <td className="py-2.5 px-2 text-left tabular-nums text-slate-900">
-                        {formatCurrency(Math.abs(totals.net), displayCurrency)}{' '}
-                        {totals.net >= 0 ? 'بس' : 'بد'}
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
+          <button
+            type="button"
+            onClick={handlePrintPage}
+            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            title="چاپ صورت‌حساب"
+          >
+            <Printer className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </header>
 
-            {/* Official Signature Footer */}
-            <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 text-[11px] text-slate-500">
-              <div>تنظیم‌کننده: {profile.fullName || '...........................'}</div>
-              <div className="text-left">تایید واحد مالی: ...........................</div>
-            </div>
+      {/* 2. Fast Filter Bar: Which Bank? What Date Range? */}
+      <div className="no-print bg-slate-100 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 px-3 sm:px-6 py-2 shrink-0 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Bank Selector */}
+          <div className="flex items-center gap-1.5 flex-1 min-w-[170px] max-w-sm">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">بانک:</span>
+            <select
+              value={selectedBankId}
+              onChange={(e) => setSelectedBankId(e.target.value)}
+              className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-900 dark:text-white"
+            >
+              <option value="all">همه حساب‌ها و بانک‌ها</option>
+              {banks.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} {b.accountHolderName ? `(${b.accountHolderName})` : ''} {b.cardLast4 ? `• ${b.cardLast4}` : ''}
+                </option>
+              ))}
+            </select>
           </div>
-        </MobileStatementFrame>
+
+          {/* Quick Date Presets */}
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: 'all', label: 'همه' },
+                { id: 'month', label: 'ماه جاری' },
+                { id: '30days', label: '۳۰ روز اخیر' },
+                { id: 'today', label: 'امروز' },
+                { id: 'custom', label: 'تقویم دلخواه' },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setDateFilterMode(preset.id);
+                  if (preset.id === 'custom') setShowFilters(true);
+                }}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                  dateFilterMode === preset.id
+                    ? 'bg-slate-900 dark:bg-teal-600 text-white shadow-xs'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className={`h-7 px-2 rounded-lg text-xs flex items-center gap-1 ${
+                showFilters ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              }`}
+              title="تنظیم دقیق تاریخ با تقویم شمسی"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Expandable Custom Jalali Date Picker Strip */}
+        {showFilters && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
+            <JalaliDateInput
+              value={startDate || todayIso}
+              onChange={setStartDate}
+              label="از تاریخ (شمسی):"
+              className="text-xs"
+            />
+            <JalaliDateInput
+              value={endDate || todayIso}
+              onChange={setEndDate}
+              label="تا تاریخ (شمسی):"
+              className="text-xs"
+            />
+          </div>
+        )}
+
+        {shareFeedback && (
+          <div className="text-xs text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 p-2 rounded-lg">
+            {shareFeedback}
+          </div>
+        )}
       </div>
+
+      {/* 3. Three-Column Summary Bar: بدهکار | بستانکار | مانده نهایی */}
+      <div className="bg-slate-100/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-2 shrink-0 grid grid-cols-3 gap-2 text-center">
+        <div className="p-1.5 sm:p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60">
+          <div className="text-[10px] text-rose-700 dark:text-rose-400 font-bold">بدهکار (برداشت)</div>
+          <div className="text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-0.5">
+            {formatCurrency(totals.totalDebit, displayCurrency)}
+          </div>
+        </div>
+
+        <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60">
+          <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">بستانکار (واریز)</div>
+          <div className="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+            {formatCurrency(totals.totalCredit, displayCurrency)}
+          </div>
+        </div>
+
+        <div className="p-1.5 sm:p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">
+            {totals.net >= 0 ? 'مانده تراز (بستانکار)' : 'مانده تراز (بدهکار)'}
+          </div>
+          <div
+            className={`text-xs sm:text-sm font-extrabold tabular-nums mt-0.5 ${
+              totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+            }`}
+          >
+            {formatCurrency(Math.abs(totals.net), displayCurrency)}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Full-Screen Responsive Ledger Table: 100% Width, Zero Horizontal Scroll */}
+      <main className="flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
+        <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <table className="w-full table-fixed text-right border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-900 text-white text-[11px] select-none">
+                <th className="w-[18%] py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800 text-center">
+                  تاریخ
+                </th>
+                <th className="w-[36%] py-2.5 px-2 font-bold border-l border-slate-800">
+                  شرح و بابت
+                </th>
+                <th className="w-[15%] py-2.5 px-1 text-center font-bold bg-rose-950/70 border-l border-slate-800">
+                  بدهکار
+                </th>
+                <th className="w-[15%] py-2.5 px-1 text-center font-bold bg-emerald-950/70 border-l border-slate-800">
+                  بستانکار
+                </th>
+                <th className="w-[16%] py-2.5 px-1 text-left font-bold">
+                  مانده
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {ledgerRows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
+                    هیچ تراکنشی مطابق فیلترهای انتخابی یافت نشد.
+                  </td>
+                </tr>
+              ) : (
+                ledgerRows.map((r, idx) => (
+                  <tr
+                    key={r.tx.id}
+                    className={`transition-colors ${
+                      idx % 2 === 0
+                        ? 'bg-white dark:bg-slate-900'
+                        : 'bg-slate-50/70 dark:bg-slate-950/40'
+                    }`}
+                  >
+                    {/* Date */}
+                    <td className="w-[18%] py-2 px-1 text-center font-semibold tabular-nums text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 text-[10px] sm:text-xs">
+                      {formatJalaliNumeric(r.tx.date).slice(5)}
+                      <span className="block text-[9px] text-slate-400">{r.tx.date.slice(11, 16)}</span>
+                    </td>
+
+                    {/* Description / Bank */}
+                    <td className="w-[36%] py-2 px-1.5 sm:px-2 border-l border-slate-100 dark:border-slate-800 min-w-0">
+                      <div className="font-extrabold text-slate-900 dark:text-white truncate text-[11px] sm:text-xs">
+                        {r.catName}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        {r.bankName}
+                        {r.tx.note ? ` · ${r.tx.note}` : ''}
+                      </div>
+                    </td>
+
+                    {/* Debit (Withdrawal) */}
+                    <td className="w-[15%] py-2 px-1 text-center font-extrabold tabular-nums border-l border-slate-100 dark:border-slate-800 text-rose-700 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 text-[11px] sm:text-xs">
+                      {r.debit > 0 ? formatCurrency(r.debit, displayCurrency) : '—'}
+                    </td>
+
+                    {/* Credit (Deposit) */}
+                    <td className="w-[15%] py-2 px-1 text-center font-extrabold tabular-nums border-l border-slate-100 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 text-[11px] sm:text-xs">
+                      {r.credit > 0 ? formatCurrency(r.credit, displayCurrency) : '—'}
+                    </td>
+
+                    {/* Running Balance */}
+                    <td className="w-[16%] py-2 px-1 text-left font-black tabular-nums text-[10px] sm:text-xs text-slate-900 dark:text-slate-100">
+                      {r.running === 0
+                        ? '۰'
+                        : `${formatCurrency(Math.abs(r.running), displayCurrency)} ${
+                            r.running >= 0 ? 'بس' : 'بد'
+                          }`}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            {ledgerRows.length > 0 && (
+              <tfoot>
+                <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-black text-xs">
+                  <td colSpan={2} className="py-2.5 px-2 text-slate-900 dark:text-white border-l border-slate-300 dark:border-slate-700">
+                    جمع کل ({toPersianDigits(ledgerRows.length)} تراکنش)
+                  </td>
+                  <td className="py-2.5 px-1 text-center tabular-nums text-rose-700 dark:text-rose-400 bg-rose-100/50 dark:bg-rose-950/40 border-l border-slate-300 dark:border-slate-700">
+                    {formatCurrency(totals.totalDebit, displayCurrency)}
+                  </td>
+                  <td className="py-2.5 px-1 text-center tabular-nums text-emerald-700 dark:text-emerald-400 bg-emerald-100/50 dark:bg-emerald-950/40 border-l border-slate-300 dark:border-slate-700">
+                    {formatCurrency(totals.totalCredit, displayCurrency)}
+                  </td>
+                  <td className="py-2.5 px-1 text-left tabular-nums text-slate-900 dark:text-white">
+                    {formatCurrency(Math.abs(totals.net), displayCurrency)}{' '}
+                    {totals.net >= 0 ? 'بس' : 'بد'}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </main>
     </div>
   );
 };

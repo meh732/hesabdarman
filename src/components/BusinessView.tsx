@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { JalaliDateInput } from './JalaliDateInput';
 import type {
   BankAccount,
   DisplayCurrency,
@@ -907,15 +908,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
-                  تاریخ و ساعت
-                </label>
-                <input
-                  type="datetime-local"
-                  dir="ltr"
+                <JalaliDateInput
                   value={tradeDate}
-                  onChange={(e) => setTradeDate(e.target.value)}
-                  className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                  onChange={setTradeDate}
+                  withTime={true}
+                  label="تاریخ و ساعت"
                 />
               </div>
             </div>
@@ -1461,13 +1458,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                               </option>
                             ))}
                           </select>
-                          <input
-                            type="datetime-local"
-                            dir="ltr"
-                            value={settleDate}
-                            onChange={(e) => setSettleDate(e.target.value)}
-                            className="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
-                          />
+                          <div className="w-full">
+                            <JalaliDateInput
+                              value={settleDate}
+                              onChange={setSettleDate}
+                              withTime={true}
+                              label="تاریخ و ساعت تسویه"
+                            />
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">

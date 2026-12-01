@@ -8,6 +8,7 @@ import type {
   TransactionType,
 } from '../types';
 import { getTodayIsoLocal, toEnglishDigits } from '../utils/jalali';
+import { JalaliDateInput } from './JalaliDateInput';
 
 interface ManualTransactionModalProps {
   open: boolean;
@@ -200,15 +201,11 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              تاریخ و ساعت
-            </label>
-            <input
-              type="datetime-local"
-              dir="ltr"
+            <JalaliDateInput
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums text-slate-900 dark:text-slate-100"
+              onChange={setDate}
+              withTime={true}
+              label="تاریخ و ساعت"
             />
           </div>
 

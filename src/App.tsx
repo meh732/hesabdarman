@@ -194,6 +194,7 @@ export default function App() {
   const [statementModal, setStatementModal] = useState<{
     open: boolean;
     mode: 'report' | 'accountant';
+    bankId?: string;
     txList?: Transaction[];
     periodLabel?: string;
   }>({ open: false, mode: 'report' });
@@ -1941,6 +1942,7 @@ export default function App() {
                   }}
                   onSettleObligation={handleSettleObligation}
                   onRequestSmsPermission={() => setShowPermissionModal(true)}
+                  onDeleteTransaction={handleDeleteTransaction}
                   onNavigate={handleNavigate}
                 />
               )}
@@ -1973,7 +1975,8 @@ export default function App() {
                     setStatementModal({
                       open: true,
                       mode: 'report',
-                      txList,
+                      bankId: bank.id,
+                      txList: data.transactions,
                       periodLabel: `صورت‌حساب ${bank.name}`,
                     })
                   }
@@ -1999,8 +2002,8 @@ export default function App() {
                   categories={data.categories}
                   trades={data.trades}
                   displayCurrency={data.displayCurrency}
-                  onOpenStatementModal={(mode, txList, periodLabel) =>
-                    setStatementModal({ open: true, mode, txList, periodLabel })
+                  onOpenStatementModal={(mode, txList, periodLabel, bankId) =>
+                    setStatementModal({ open: true, mode, txList, periodLabel, bankId })
                   }
                 />
               )}
@@ -2213,6 +2216,7 @@ export default function App() {
       <StatementAndErpModal
         open={statementModal.open}
         initialMode={statementModal.mode}
+        initialBankId={statementModal.bankId}
         profile={data.profile}
         banks={data.banks}
         categories={data.categories}
@@ -2277,6 +2281,7 @@ export default function App() {
         banks={data.banks}
         senderRules={data.senderRules}
         smsPermission={data.smsPermission}
+        appInstallTimestamp={data.app_install_timestamp}
         onRequestSmsPermission={() => setShowPermissionModal(true)}
         onApplyDiscovery={handleApplySmsDiscovery}
         onClose={() => setShowSmsDiscoveryModal(false)}

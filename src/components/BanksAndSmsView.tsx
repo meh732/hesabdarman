@@ -102,6 +102,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   }, [showAddBank, banks.length, subTab]);
 
   const [newBankName, setNewBankName] = useState('');
+  const [newAccountHolderName, setNewAccountHolderName] = useState('');
   const [newCardLast4, setNewCardLast4] = useState('');
   const [newInitialBalance, setNewInitialBalance] = useState('');
   const [newBankColor, setNewBankColor] = useState(BANK_COLORS[0]);
@@ -163,6 +164,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
       {
         name: newBankName.trim(),
         cardLast4: newCardLast4.trim(),
+        accountHolderName: newAccountHolderName.trim() || undefined,
         initialBalance: initialToman,
         accentColor: newBankColor,
         isCash: matchedPreset?.isCash,
@@ -170,6 +172,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
       matchedPreset?.senderIdentifier ? [matchedPreset.senderIdentifier] : undefined
     );
     setNewBankName('');
+    setNewAccountHolderName('');
     setNewCardLast4('');
     setNewInitialBalance('');
     setShowAddBank(false);
@@ -276,6 +279,11 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   <div className="text-xs font-bold text-slate-900 dark:text-white truncate mt-3">
                     {bank.name}
                   </div>
+                  {bank.accountHolderName && (
+                    <div className="text-[10px] text-teal-700 dark:text-teal-400 font-semibold truncate mt-0.5">
+                      به نام: {bank.accountHolderName}
+                    </div>
+                  )}
                   <div className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-1">
                     {formatCurrency(getBankBalance(bank.id), displayCurrency)}
                   </div>
@@ -330,7 +338,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <input
                   type="text"
                   value={newBankName}
@@ -338,6 +346,13 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   placeholder="نام بانک (مثلاً بانک صادرات)"
                   className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                   required
+                />
+                <input
+                  type="text"
+                  value={newAccountHolderName}
+                  onChange={(e) => setNewAccountHolderName(e.target.value)}
+                  placeholder="نام صاحب حساب (مثلاً علی رضایی)"
+                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                 />
                 <input
                   type="text"
@@ -409,9 +424,16 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     )}
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      {activeBank.name}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                        {activeBank.name}
+                      </h3>
+                      {activeBank.accountHolderName && (
+                        <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-lg">
+                          صاحب حساب: {activeBank.accountHolderName}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       موجودی فعلی:{' '}
                       <strong className="text-slate-900 dark:text-white tabular-nums">

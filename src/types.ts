@@ -117,6 +117,7 @@ export interface BankAccount {
   name: string;
   cardLast4: string;
   accountNumber?: string;
+  accountHolderName?: string;
   monitored?: boolean;
   subAccounts?: BankSubAccount[];
   initialBalance: number; // stored in Toman
@@ -241,6 +242,7 @@ export interface AppData {
   smsPermission: SmsPermissionStatus;
   displayCurrency: DisplayCurrency;
   theme: ThemeMode;
+  app_install_timestamp?: number;
 }
 
 export type NavTab = 'dashboard' | 'banks' | 'obligations' | 'reports' | 'business' | 'settings';

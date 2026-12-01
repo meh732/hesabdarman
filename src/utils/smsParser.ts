@@ -674,7 +674,8 @@ function msToIsoLocal(ms?: number): string {
 export function discoverBanksAndAccountsFromSmsList(
   messages: RawInboxSmsItem[],
   banks: BankAccount[],
-  rules: SmsSenderRule[]
+  rules: SmsSenderRule[],
+  appInstallTimestamp?: number
 ): {
   groups: DiscoveredSenderBankGroup[];
   bankMessagesCount: number;
@@ -714,6 +715,9 @@ export function discoverBanksAndAccountsFromSmsList(
     const sender = (item.sender || '').trim();
     const body = (item.body || '').trim();
     if (!body) continue;
+    if (appInstallTimestamp && item.date && item.date < appInstallTimestamp) {
+      continue;
+    }
 
     const parsed = parseBankSms(body, sender, rules, banks);
     if (parsed.isPersonal || (!parsed.detectedBankCatalog && !parsed.matchedRule && !parsed.bankId && parsed.amountToman <= 0)) {

@@ -190,6 +190,7 @@ export function createInitialData(): AppData {
     smsPermission: 'prompt',
     displayCurrency: 'toman',
     theme: 'light',
+    app_install_timestamp: Date.now(),
   };
 }
 
