@@ -232,6 +232,7 @@ export default function App() {
         } catch {
           // Ignore history pushState restriction in sandboxed environments
         }
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
       return nextTab;
     });
@@ -1843,7 +1844,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
+    <div className="min-h-screen w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
       {/* Desktop Sidebar (RTL Right Side) */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 h-screen p-5 justify-between">
         <div className="space-y-6">
@@ -2016,10 +2017,10 @@ export default function App() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14 }}
             >
               {activeTab === 'dashboard' && (
                 <DashboardView

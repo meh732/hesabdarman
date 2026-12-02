@@ -6,15 +6,16 @@
     font-family: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     direction: rtl;
     -webkit-tap-highlight-color: transparent;
-    overflow-x: hidden;
-    max-width: 100%;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
   }
 
   body {
+    margin: 0;
+    min-height: 100%;
     font-feature-settings: "ss01", "tnum";
-    overscroll-behavior-y: none;
-    overflow-x: hidden;
-    max-width: 100%;
+    overflow-x: clip;
+    touch-action: manipulation;
   }
 }
 

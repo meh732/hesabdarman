@@ -592,7 +592,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       </div>
 
       {/* 4. Full-Screen Responsive Ledger Table: 100% Width, Zero Horizontal Scroll */}
-      <main className="flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
+      <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-2 sm:p-4">
         <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
           <table className="w-full table-fixed text-right border-collapse text-xs">
             <colgroup>

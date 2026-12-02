@@ -477,7 +477,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
       onClick={onClose}
     >
       <div
-        className="w-full h-full max-w-4xl mx-auto bg-white dark:bg-slate-900 flex flex-col overflow-hidden sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800"
+        className="w-full h-full min-h-0 max-w-4xl mx-auto bg-white dark:bg-slate-900 flex flex-col overflow-hidden sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Compact Header Bar: Zero Wasted Top Space */}
@@ -646,7 +646,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
         )}
 
         {/* 4. Scrollable Document Area: Fills Full Screen, STRICTLY ZERO Horizontal Scroll */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3 sm:p-6 space-y-4">
           {mode === 'party_statement' && ledger && (
             <>
               {/* Document Meta Header */}
