@@ -37,10 +37,10 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                اجازه دسترسی به پیامک‌ها
+                فعال‌سازی دریافت خودکار پیامک بانکی
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                مجوز اندروید: android.permission.READ_SMS
+                مجوز استاندارد اندروید: دسترسی به اعلان‌های بانکی (Notification Access)
               </p>
             </div>
           </div>
@@ -56,19 +56,19 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
 
         <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
           <p>
-            اپلیکیشن <strong>«حسابداری کوچک من»</strong> برای ثبت خودکار واریز و برداشت‌های بانکی نیاز به بررسی پیامک‌های دریافتی از فرستنده‌های مجاز شما دارد.
+            اپلیکیشن <strong>«حسابداری کوچک من»</strong> برای رعایت کامل حریم خصوصی و استانداردهای گوگل، به‌جای دسترسی حساس به کل صندوق پیامک، فقط <strong>اعلان (Notification) پیامک‌های بانکی جدید از زمان نصب به بعد</strong> را بررسی می‌کند.
           </p>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2 text-xs">
             <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
               <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-              <span>حریم خصوصی شما محفوظ است</span>
+              <span>حریم خصوصی و تایید گوگل‌پلی محافظت می‌شود</span>
             </div>
             <p className="text-slate-600 dark:text-slate-300">
-              فقط پیامک‌های ارسالی از شماره‌ها یا نام‌های مشخص‌شده توسط شما (مانند BankMellat یا BLUBANK) بررسی می‌شوند و تمام داده‌ها به‌صورت آفلاین روی گوشی خودتان نگهداری می‌شود.
+              پیامک‌های شخصی، کدهای رمز پویا (OTP) و پیامک‌های پیش از نصب اپ هرگز خوانده یا ذخیره نمی‌شوند. همچنین در هر لحظه می‌توانید هر پیامک بانکی را مستقیماً با گزینه «اشتراک‌گذاری / Share» به برنامه بفرستید.
             </p>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            نکته فنی: در مرورگر وب، پس از تایید این مجوز می‌توانید پیامک‌های بانکی را با چسباندن (Paste) فوری، شبیه‌ساز زنده، یا اتصال پل اندرویدی (Tasker / APK) دریافت کنید.
+            با لمس دکمه زیر، صفحه تنظیمات دسترسی اعلان اندروید باز می‌شود؛ گزینه «حسابداری کوچک من» را روشن کنید و به برنامه برگردید.
           </p>
         </div>
 

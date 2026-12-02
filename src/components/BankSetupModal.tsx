@@ -229,15 +229,15 @@ export const BankSetupModal: React.FC<BankSetupModalProps> = ({
       );
       setDetectedInboxGroups(res.groups);
       if (res.groups.length === 0) {
-        setInboxStatus('پیامک بانکی در صندوق پیامک یافت نشد؛ می‌توانید پیامک نمونه را دستی وارد کنید.');
+        setInboxStatus('اعلان بانکی جدیدی از زمان نصب ثبت نشده؛ یک پیامک نمونه را دستی بچسبانید یا با Share بفرستید.');
         setShowPatternExtractor(true);
       } else {
         setInboxStatus(
-          `${toPersianDigits(res.groups.length)} بانک از پیامک‌ها تشخیص داده شد — روی هر بانک بزنید تا فرم پر شود و اصلاح کنید.`
+          `${toPersianDigits(res.groups.length)} بانک از اعلان‌های بانکی تشخیص داده شد — روی هر بانک بزنید تا فرم پر شود و اصلاح کنید.`
         );
       }
     } catch {
-      setInboxStatus('خطا در خواندن صندوق پیامک.');
+      setInboxStatus('خطا در بررسی اعلان‌های بانکی.');
     }
   };
 

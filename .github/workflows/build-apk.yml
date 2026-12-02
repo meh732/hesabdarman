@@ -54,6 +54,7 @@ jobs:
           rm -rf android/app/src/main/assets/public
           mkdir -p android/app/src/main/assets/public
           cp -r dist/* android/app/src/main/assets/public/
+          rm -rf android/app/src/main/assets/public/assets/aistudio
 
       - name: Compute Release Version Metadata
         run: |
@@ -72,17 +73,18 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          KEYSTORE_PATH="android/app/release-keystore.jks"
-          rm -f "$KEYSTORE_PATH"
+          KEYSTORE_PATH="android/app/release-keystore.p12"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
             echo "RELEASE_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_ALIAS=${ANDROID_KEY_ALIAS:-hesabdar}" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+          elif [ -f "$KEYSTORE_PATH" ]; then
+            echo "Using persistent repository release keystore ($KEYSTORE_PATH)"
           else
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_PATH" \
-              -storetype JKS \
+              -storetype PKCS12 \
               -alias hesabdar \
               -keyalg RSA \
               -keysize 2048 \
@@ -106,8 +108,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare Release APK File
+      - name: Verify APK Signature & Prepare Release File
         run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$SDK_DIR/build-tools/35.0.0/apksigner"
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk
+          fi
           cp android/app/build/outputs/apk/release/app-release.apk "hesabdari-kochak-man-${RELEASE_VERSION_NAME}.apk"
 
       - name: Upload downloadable Android APK

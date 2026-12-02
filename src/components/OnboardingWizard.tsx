@@ -223,7 +223,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
     if (!window.AndroidBridge.hasSmsPermission?.()) {
       window.AndroidBridge.requestSmsPermission?.();
-      setStep2Status('پس از تایید مجوز پیامک، دوباره این دکمه را بزنید تا بانک‌ها خودکار اضافه شوند.');
+      setStep2Status('پس از روشن کردن دسترسی اعلان‌های بانکی در تنظیمات گوشی، دوباره این دکمه را بزنید.');
       return;
     }
     try {
@@ -232,7 +232,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       const res = discoverBanksAndAccountsFromSmsList(Array.isArray(msgs) ? msgs : [], [], []);
       if (res.groups.length === 0) {
         setShowSampleSmsExtractor(true);
-        setStep2Status('پیامک بانکی در صندوق یافت نشد؛ می‌توانید پیامک نمونه را بچسبانید یا بانک را انتخاب کنید.');
+        setStep2Status('هنوز اعلان بانکی جدیدی از زمان نصب ثبت نشده؛ یک پیامک نمونه از بانک را بچسبانید یا بانک را انتخاب کنید.');
         return;
       }
       setDraftBanks((prev) => {
@@ -266,10 +266,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         return next;
       });
       setStep2Status(
-        `${toPersianDigits(res.groups.length)} بانک و سرشماره حدودی از پیامک‌های گوشی شناسایی و به لیست زیر اضافه شد؛ می‌توانید اصلاح کنید.`
+        `${toPersianDigits(res.groups.length)} بانک و سرشماره حدودی از اعلان‌های بانکی شناسایی و به لیست زیر اضافه شد؛ می‌توانید اصلاح کنید.`
       );
     } catch {
-      setStep2Status('خطا در خواندن صندوق پیامک گوشی.');
+      setStep2Status('خطا در خواندن اعلان‌های بانکی گوشی.');
     }
   };
 

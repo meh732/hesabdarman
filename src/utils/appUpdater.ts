@@ -221,7 +221,7 @@ export function startApkUpdateInstall(update: GithubUpdateCheckResult): {
     if (ok) {
       return {
         started: true,
-        message: 'دانلود نسخه جدید شروع شد؛ پس از اتمام، صفحه نصب اندروید باز می‌شود.',
+        message: 'دانلود نسخه جدید در مدیریت دانلود گوشی آغاز شد؛ پس از پایان روی فایل در نوار اعلان بزنید.',
       };
     }
   }

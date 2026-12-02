@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">حسابداری کوچک من</string>
+    <string name="notification_listener_label">تشخیص اعلان تراکنش‌های بانکی</string>
 </resources>

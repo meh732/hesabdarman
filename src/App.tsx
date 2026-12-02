@@ -575,15 +575,27 @@ export default function App() {
       setData((prev) => ({ ...prev, smsPermission: granted ? 'granted' : 'denied' }));
     };
 
-    if (isRunningInAndroidApk() && window.AndroidBridge?.consumePendingSms) {
-      try {
-        const rawQueue = window.AndroidBridge.consumePendingSms();
-        if (rawQueue) {
-          const items = JSON.parse(rawQueue) as Array<{ sender: string; body: string }>;
-          items.forEach((item) => processIncomingNativeSms(item.sender, item.body, 'sms'));
+    if (isRunningInAndroidApk()) {
+      if (typeof data.app_install_timestamp === 'number' && data.app_install_timestamp > 0) {
+        window.AndroidBridge?.setAppInstallTimestamp?.(data.app_install_timestamp);
+      }
+      if (window.AndroidBridge?.hasSmsPermission) {
+        const granted = window.AndroidBridge.hasSmsPermission();
+        setData((prev) => {
+          const nextStatus = granted ? 'granted' : prev.smsPermission === 'granted' ? 'prompt' : prev.smsPermission;
+          return nextStatus === prev.smsPermission ? prev : { ...prev, smsPermission: nextStatus };
+        });
+      }
+      if (window.AndroidBridge?.consumePendingSms) {
+        try {
+          const rawQueue = window.AndroidBridge.consumePendingSms();
+          if (rawQueue) {
+            const items = JSON.parse(rawQueue) as Array<{ sender: string; body: string }>;
+            items.forEach((item) => processIncomingNativeSms(item.sender, item.body, 'sms'));
+          }
+        } catch {
+          // Ignore parse issues
         }
-      } catch {
-        // Ignore parse issues
       }
     }
 
@@ -591,7 +603,7 @@ export default function App() {
       delete window.onAndroidSmsReceived;
       delete window.onAndroidSmsPermissionChanged;
     };
-  }, [processIncomingNativeSms]);
+  }, [processIncomingNativeSms, data.app_install_timestamp]);
 
   useEffect(() => {
     if (!data.reminders.enabled) return;

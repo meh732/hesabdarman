@@ -4,10 +4,12 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -22,7 +24,6 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.Settings
-import android.provider.Telephony
 import android.speech.RecognizerIntent
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -45,7 +46,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -58,7 +58,9 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
     private var pendingFileChooserParams: WebChromeClient.FileChooserParams? = null
-    private var pendingInstallApkUri: Uri? = null
+    private var pendingPermissionRequest: PermissionRequest? = null
+    private var pendingSharedSmsText: String? = null
+    private var webPageLoaded = false
 
     companion object {
         const val PREFS_NAME = "hesabdari_native_prefs"
@@ -69,21 +71,6 @@ class MainActivity : AppCompatActivity() {
         const val CHANNEL_ID = "hesabdari_reminders"
         var activeInstance: MainActivity? = null
     }
-
-    private val smsPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { perms ->
-        val granted = perms[Manifest.permission.RECEIVE_SMS] == true ||
-            perms[Manifest.permission.READ_SMS] == true
-        runOnUiThread {
-            webView.evaluateJavascript(
-                "window.onAndroidSmsPermissionChanged && window.onAndroidSmsPermissionChanged($granted);",
-                null
-            )
-        }
-    }
-
-    private var pendingPermissionRequest: PermissionRequest? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -159,24 +146,6 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             dispatchVoiceError("تشخیص صوت لغو شد یا صدایی دریافت نشد.")
-        }
-    }
-
-    private val unknownSourcesLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { _ ->
-        val uri = pendingInstallApkUri
-        pendingInstallApkUri = null
-        if (uri != null) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
-                launchApkInstaller(uri)
-            } else {
-                dispatchUpdateProgress(
-                    "error",
-                    0,
-                    "مجوز نصب از منابع ناشناس داده نشد؛ فایل در پوشه دانلود گوشی ذخیره شد."
-                )
-            }
         }
     }
 
@@ -263,6 +232,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         activeInstance = this
         createNotificationChannel()
+        BankNotificationListenerService.ensureInstallTimestamp(this)
+        extractSharedSmsFromIntent(intent)
 
         webView = WebView(this)
         webView.setBackgroundColor(Color.parseColor("#023A31"))
@@ -312,6 +283,16 @@ class MainActivity : AppCompatActivity() {
                     return assetLoader.shouldInterceptRequest(url)
                 }
                 return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                webPageLoaded = true
+                val pending = pendingSharedSmsText
+                if (!pending.isNullOrBlank()) {
+                    pendingSharedSmsText = null
+                    dispatchSmsToWebView("پیامک اشتراکی", pending)
+                }
             }
         }
 
@@ -376,7 +357,6 @@ class MainActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
 
-        // Intercept hardware Back button so modals, sub-views, and tabs navigate back inside the SPA
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 handleSpaBackNavigation()
@@ -391,6 +371,35 @@ class MainActivity : AppCompatActivity() {
             webView.loadUrl(siteUrl)
         } else {
             webView.loadUrl("https://appassets.androidplatform.net/index.html")
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractSharedSmsFromIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (webPageLoaded && this::webView.isInitialized) {
+            val enabled = BankNotificationListenerService.isServiceEnabled(this)
+            webView.evaluateJavascript(
+                "window.onAndroidSmsPermissionChanged && window.onAndroidSmsPermissionChanged($enabled);",
+                null
+            )
+        }
+    }
+
+    private fun extractSharedSmsFromIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        if (intent.type?.startsWith("text/") != true) return
+        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        if (sharedText.isEmpty()) return
+        if (webPageLoaded && this::webView.isInitialized) {
+            dispatchSmsToWebView("پیامک اشتراکی", sharedText)
+        } else {
+            pendingSharedSmsText = sharedText
         }
     }
 
@@ -494,19 +503,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun launchApkInstaller(apkUri: Uri) {
-        try {
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(installIntent)
-        } catch (_: Exception) {
-            dispatchUpdateProgress("error", 0, "امکان باز کردن نصب‌کننده اندروید وجود نداشت.")
-        }
-    }
-
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
@@ -605,16 +601,44 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun hasSmsPermission(): Boolean {
-            return ContextCompat.checkSelfPermission(
-                this@MainActivity, Manifest.permission.READ_SMS
-            ) == PackageManager.PERMISSION_GRANTED
+            return BankNotificationListenerService.isServiceEnabled(this@MainActivity)
         }
 
         @JavascriptInterface
         fun requestSmsPermission() {
-            smsPermissionLauncher.launch(
-                arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
-            )
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val component = ComponentName(
+                            this@MainActivity,
+                            BankNotificationListenerService::class.java
+                        ).flattenToString()
+                        val detailIntent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component)
+                        }
+                        startActivity(detailIntent)
+                    } else {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    } catch (_: Exception) {
+                        // Notification listener settings unavailable on this device
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setAppInstallTimestamp(tsMs: Double) {
+            val value = tsMs.toLong()
+            if (value <= 0L) return
+            val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val existing = prefs.getLong(BankNotificationListenerService.KEY_INSTALL_TIME_MS, 0L)
+            if (existing <= 0L || value < existing) {
+                prefs.edit().putLong(BankNotificationListenerService.KEY_INSTALL_TIME_MS, value).apply()
+            }
         }
 
         @JavascriptInterface
@@ -696,45 +720,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun readRecentBankSmsInbox(limit: Int): String {
-            if (ContextCompat.checkSelfPermission(
-                    this@MainActivity, Manifest.permission.READ_SMS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                return "[]"
-            }
-            val safeLimit = limit.coerceIn(10, 400)
-            val result = JSONArray()
-            var count = 0
-            try {
-                val cursor = contentResolver.query(
-                    Telephony.Sms.Inbox.CONTENT_URI,
-                    arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-                    null,
-                    null,
-                    "${Telephony.Sms.DATE} DESC"
-                )
-                cursor?.use { c ->
-                    val idxAddr = c.getColumnIndex(Telephony.Sms.ADDRESS)
-                    val idxBody = c.getColumnIndex(Telephony.Sms.BODY)
-                    val idxDate = c.getColumnIndex(Telephony.Sms.DATE)
-                    while (c.moveToNext() && count < safeLimit) {
-                        val sender = if (idxAddr >= 0) c.getString(idxAddr) ?: "" else ""
-                        val body = if (idxBody >= 0) c.getString(idxBody) ?: "" else ""
-                        val dateMs = if (idxDate >= 0) c.getLong(idxDate) else System.currentTimeMillis()
-                        if (body.isNotBlank() && SmsReceiver.isBankSms(sender, body)) {
-                            result.put(JSONObject().apply {
-                                put("sender", sender)
-                                put("body", body)
-                                put("date", dateMs)
-                            })
-                            count++
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-                // Return what was safely collected so far
-            }
-            return result.toString()
+            return BankNotificationListenerService.getStoredBankNotifications(this@MainActivity, limit)
         }
 
         @JavascriptInterface
@@ -765,7 +751,6 @@ class MainActivity : AppCompatActivity() {
         fun shareBase64File(fileName: String, base64Data: String, mimeType: String, caption: String): Boolean {
             return try {
                 val bytes = decodeBase64Payload(base64Data)
-                // Save copy in Downloads AND create a FileProvider URI in cache/shared_docs for universal app sharing
                 writeBytesToDownloads(fileName, bytes, mimeType)
                 val sharedDir = File(cacheDir, "shared_docs").apply { mkdirs() }
                 val safeFile = File(sharedDir, fileName)
@@ -894,95 +879,48 @@ class MainActivity : AppCompatActivity() {
             if (!apkUrl.startsWith("https://")) return false
             val safeName = fileName.ifBlank { "hesabdari-update.apk" }
                 .replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            Thread {
-                try {
-                    dispatchUpdateProgress("downloading", 5, "در حال اتصال به گیت‌هاب...")
-                    var currentUrl = apkUrl
-                    var redirects = 0
-                    var conn: HttpURLConnection
-                    while (true) {
-                        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                            instanceFollowRedirects = false
-                            connectTimeout = 15000
-                            readTimeout = 30000
-                            setRequestProperty("User-Agent", "HesabdariKochakMan-Android")
-                        }
-                        val code = conn.responseCode
-                        if (code in 300..399 && redirects < 6) {
-                            val loc = conn.getHeaderField("Location") ?: break
-                            conn.disconnect()
-                            currentUrl = loc
-                            redirects++
-                        } else {
-                            break
-                        }
+            return try {
+                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                if (dm != null) {
+                    val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                        setTitle("بروزرسانی حسابداری کوچک من")
+                        setDescription(safeName)
+                        setMimeType("application/vnd.android.package-archive")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
+                        addRequestHeader("User-Agent", "HesabdariKochakMan-Android")
                     }
-
-                    if (conn.responseCode !in 200..299) {
-                        dispatchUpdateProgress("error", 0, "خطا در دریافت فایل از گیت‌هاب (${conn.responseCode})")
-                        return@Thread
-                    }
-
-                    val totalBytes = (conn.getHeaderField("Content-Length")?.toLongOrNull() ?: 1L).coerceAtLeast(1L)
-                    val updateDir = File(cacheDir, "apk_updates").apply { mkdirs() }
-                    val apkFile = File(updateDir, safeName)
-                    val buffer = ByteArray(16 * 1024)
-                    var downloaded = 0L
-                    var lastPct = 5
-
-                    conn.inputStream.use { input ->
-                        FileOutputStream(apkFile).use { output ->
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read <= 0) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                val pct = ((downloaded * 90) / totalBytes).toInt().coerceIn(5, 95)
-                                if (pct >= lastPct + 8) {
-                                    lastPct = pct
-                                    dispatchUpdateProgress("downloading", pct, "در حال دانلود نسخه جدید ($pct٪)...")
-                                }
-                            }
-                        }
-                    }
-                    // Also save copy to public Downloads so user can find it in phone storage
-                    try {
-                        writeBytesToDownloads(safeName, apkFile.readBytes(), "application/vnd.android.package-archive")
-                    } catch (_: Exception) {
-                        // Continue with installation from cache FileProvider even if Downloads copy fails
-                    }
-
-                    dispatchUpdateProgress("installing", 100, "فایل در پوشه دانلود گوشی ذخیره شد؛ در حال باز کردن نصب‌کننده...")
-                    val apkUri = FileProvider.getUriForFile(
-                        this@MainActivity,
-                        "$packageName.fileprovider",
-                        apkFile
+                    dm.enqueue(req)
+                    dispatchUpdateProgress(
+                        "installing",
+                        100,
+                        "دانلود نسخه جدید در نوار اعلان گوشی آغاز شد؛ پس از اتمام روی فایل دانلودشده لمس کنید."
                     )
-
                     runOnUiThread {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                            !packageManager.canRequestPackageInstalls()
-                        ) {
-                            pendingInstallApkUri = apkUri
-                            dispatchUpdateProgress(
-                                "installing",
-                                100,
-                                "لطفاً مجوز «نصب از منابع ناشناس» را فعال کنید تا نصب آغاز شود..."
-                            )
-                            val permIntent = Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:$packageName")
-                            )
-                            unknownSourcesLauncher.launch(permIntent)
-                        } else {
-                            launchApkInstaller(apkUri)
+                        try {
+                            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+                        } catch (_: Exception) {
+                            // Download notification still lets user tap to install
                         }
                     }
-                } catch (_: Exception) {
-                    dispatchUpdateProgress("error", 0, "خطا در دانلود یا اجرای فایل نصب APK.")
+                    true
+                } else {
+                    runOnUiThread {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                    }
+                    true
                 }
-            }.start()
-            return true
+            } catch (_: Exception) {
+                try {
+                    runOnUiThread {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                    }
+                    true
+                } catch (_: Exception) {
+                    dispatchUpdateProgress("error", 0, "خطا در آغاز دانلود فایل بروزرسانی.")
+                    false
+                }
+            }
         }
 
         @JavascriptInterface

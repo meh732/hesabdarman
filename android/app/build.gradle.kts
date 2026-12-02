@@ -24,7 +24,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("release-keystore.jks")
+            storeFile = file("release-keystore.p12")
             storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: "hesabdar_release_2026"
             keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "hesabdar"
             keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: "hesabdar_release_2026"

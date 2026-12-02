@@ -134,11 +134,11 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
       setRawMessages(Array.isArray(parsed) ? parsed : []);
       setScanSourceLabel(
         parsed.length > 0
-          ? `${toPersianDigits(parsed.length)} پیامک بانکی از صندوق گوشی اسکن شد (پیام‌های شخصی خودکار حذف شدند).`
-          : 'پیامک بانکی در صندوق پیامک گوشی یافت نشد.'
+          ? `${toPersianDigits(parsed.length)} اعلان بانکی پس از نصب اسکن شد (پیام‌های شخصی و کدهای پویا حذف شدند).`
+          : 'اعلان بانکی جدیدی پس از نصب ثبت نشده؛ پیامک نمونه را بچسبانید یا با Share ارسال کنید.'
       );
     } catch {
-      setScanSourceLabel('خطا در خواندن صندوق پیامک گوشی.');
+      setScanSourceLabel('خطا در خواندن اعلان‌های بانکی گوشی.');
     }
   };
 

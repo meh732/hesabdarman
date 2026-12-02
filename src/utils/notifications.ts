@@ -2,6 +2,7 @@ export interface AndroidBridgeInterface {
   isNativeAndroid?: () => boolean;
   hasSmsPermission?: () => boolean;
   requestSmsPermission?: () => void;
+  setAppInstallTimestamp?: (tsMs: number) => void;
   requestNotificationPermission?: () => void;
   showNotification?: (title: string, body: string) => void;
   scheduleDailyReminder?: (hour: number, minute: number, enabled: boolean) => void;

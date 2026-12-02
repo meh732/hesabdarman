@@ -343,7 +343,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div>
               <div className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                <span>دسترسی خواندن پیامک (READ_SMS)</span>
+                <span>دسترسی اعلان‌های بانکی (Notification Access)</span>
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
                 وضعیت:{' '}

@@ -97,9 +97,9 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
         نسخه‌های جدید APK و وب به صورت خودکار از مخزن گیت‌هاب بررسی، دانلود و برای نصب به شما اعلام می‌شوند.
       </p>
 
-      <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
-        <strong>نکته مهم نصب بروزرسانی (نسخه‌های آزمایشی / Unreleased):</strong> به دلیل تفاوت کلید امضای دیجیتال بین نسخه‌های آزمایشی گیت‌هاب، اگر سیستم‌عامل اجازه نصب مستقیم نداد، ابتدا{' '}
-        <strong>نسخه قبلی را حذف (Uninstall)</strong> کرده و سپس نسخه جدید را نصب کنید. (حتماً پیش از حذف، از بخش تنظیمات <strong>پشتیبان (JSON)</strong> بگیرید تا اطلاعات شما حفظ شود).
+      <div className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 p-3 text-[11px] text-teal-900 dark:text-teal-200 leading-relaxed">
+        <strong>امضای یکپارچه و بروزرسانی امن:</strong> تمام نسخه‌های جدید از این پس با گواهی امضای ثابت ساخته می‌شوند تا بروزرسانی مستقیم روی نسخه قبلی نصب شود. اگر قبلاً یکی از نسخه‌های آزمایشی قدیمی روی گوشی نصب داشتید، فقط برای این یک‌بار بعد از گرفتن{' '}
+        <strong>پشتیبان (JSON)</strong> نسخه قدیمی را حذف و نسخه جدید را نصب کنید. فایل بروزرسانی از طریق مدیریت دانلود سیستم دریافت می‌شود و پس از پایان دانلود با لمس آن در نوار اعلان نصب می‌گردد.
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
