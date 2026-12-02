@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Briefcase, User, X } from 'lucide-react';
+import { Briefcase, Check, Plus, User, UserPlus, X } from 'lucide-react';
 import type {
   BankAccount,
   DisplayCurrency,
+  PartyAccount,
   TransactionCategory,
   TransactionScope,
   TransactionType,
@@ -14,8 +15,11 @@ interface ManualTransactionModalProps {
   open: boolean;
   banks: BankAccount[];
   categories: TransactionCategory[];
+  parties: PartyAccount[];
   displayCurrency: DisplayCurrency;
   defaultBankId?: string;
+  onAddCategory: (cat: Omit<TransactionCategory, 'id'>) => TransactionCategory;
+  onAddParty: (party: Omit<PartyAccount, 'id'>) => PartyAccount;
   onAdd: (payload: {
     bankId: string;
     type: TransactionType;
@@ -24,6 +28,8 @@ interface ManualTransactionModalProps {
     scope: TransactionScope;
     note: string;
     date: string;
+    partyId?: string;
+    partyName?: string;
   }) => void;
   onClose: () => void;
 }
@@ -32,8 +38,11 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   open,
   banks,
   categories,
+  parties,
   displayCurrency,
   defaultBankId,
+  onAddCategory,
+  onAddParty,
   onAdd,
   onClose,
 }) => {
@@ -42,12 +51,28 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const [bankId, setBankId] = useState(defaultBankId || banks[0]?.id || '');
   const [amountInput, setAmountInput] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [partyId, setPartyId] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(getTodayIsoLocal());
+
+  // Inline new category form state
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+
+  // Inline new party form state
+  const [showNewParty, setShowNewParty] = useState(false);
+  const [newPartyName, setNewPartyName] = useState('');
+  const [newPartyPhone, setNewPartyPhone] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setDate(getTodayIsoLocal());
+    setPartyId('');
+    setShowNewCat(false);
+    setNewCatName('');
+    setShowNewParty(false);
+    setNewPartyName('');
+    setNewPartyPhone('');
     setBankId((prev) => {
       if (defaultBankId && banks.some((b) => b.id === defaultBankId)) {
         return defaultBankId;
@@ -68,11 +93,39 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const numericAmount = Number(toEnglishDigits(amountInput).replace(/[^0-9]/g, '')) || 0;
   const amountToman = displayCurrency === 'rial' ? Math.round(numericAmount / 10) : numericAmount;
 
+  const handleCreateInlineCategory = () => {
+    const clean = newCatName.trim();
+    if (!clean) return;
+    const created = onAddCategory({
+      name: clean,
+      type: type === 'deposit' ? 'income' : 'expense',
+    });
+    setCategoryId(created.id);
+    setNewCatName('');
+    setShowNewCat(false);
+  };
+
+  const handleCreateInlineParty = () => {
+    const clean = newPartyName.trim();
+    if (!clean) return;
+    const created = onAddParty({
+      name: clean,
+      phone: toEnglishDigits(newPartyPhone.trim()),
+      openingBalance: 0,
+      note: '',
+    });
+    setPartyId(created.id);
+    setNewPartyName('');
+    setNewPartyPhone('');
+    setShowNewParty(false);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bankId || amountToman <= 0) return;
     const validCategoryId =
       filteredCats.find((c) => c.id === categoryId)?.id || filteredCats[0]?.id || categories[0]?.id;
+    const selectedParty = partyId ? parties.find((p) => p.id === partyId) : undefined;
     onAdd({
       bankId,
       type,
@@ -81,9 +134,12 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       scope,
       note: note.trim(),
       date,
+      partyId: selectedParty?.id,
+      partyName: selectedParty?.name,
     });
     setAmountInput('');
     setNote('');
+    setPartyId('');
     onClose();
   };
 
@@ -93,7 +149,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xl"
+        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
@@ -121,7 +177,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              برداشت / هزینه
+              برداشت / پرداخت هزینه
             </button>
             <button
               type="button"
@@ -132,7 +188,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              واریز / درآمد
+              واریز / دریافت وجه
             </button>
           </div>
 
@@ -197,9 +253,19 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                بابت (دسته‌بندی)
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  سرفصل / بابت
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowNewCat((v) => !v)}
+                  className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>سرفصل جدید</span>
+                </button>
+              </div>
               <select
                 value={filteredCats.some((c) => c.id === categoryId) ? categoryId : filteredCats[0]?.id}
                 onChange={(e) => setCategoryId(e.target.value)}
@@ -213,6 +279,125 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               </select>
             </div>
           </div>
+
+          {showNewCat && (
+            <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
+              <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                افزودن سرفصل {type === 'deposit' ? 'درآمد' : 'هزینه'} جدید
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateInlineCategory();
+                    }
+                  }}
+                  placeholder="مثلاً کرایه بار، شارژ ساختمان..."
+                  className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateInlineCategory}
+                  disabled={!newCatName.trim()}
+                  className="h-9 px-3 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>ثبت</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Specific Person / Party Assignment */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {type === 'withdrawal'
+                  ? 'پرداخت به شخص / طرف‌حساب (اختیاری)'
+                  : 'دریافت از شخص / طرف‌حساب (اختیاری)'}
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowNewParty((v) => !v)}
+                className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+              >
+                <UserPlus className="w-3 h-3" />
+                <span>افزودن شخص جدید</span>
+              </button>
+            </div>
+            <select
+              value={partyId}
+              onChange={(e) => setPartyId(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+            >
+              <option value="">بدون شخص خاص (عمومی)</option>
+              {parties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.phone ? ` (${p.phone})` : ''}
+                </option>
+              ))}
+            </select>
+            {partyId && (
+              <p className="text-[11px] text-teal-700 dark:text-teal-400 mt-1">
+                این {type === 'withdrawal' ? 'پرداخت' : 'دریافت'} همزمان در حساب بانک و دفتر حساب شخص ثبت می‌شود.
+              </p>
+            )}
+          </div>
+
+          {showNewParty && (
+            <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
+              <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                تعریف فوری شخص / طرف‌حساب
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newPartyName}
+                  onChange={(e) => setNewPartyName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateInlineParty();
+                    }
+                  }}
+                  placeholder="نام شخص یا شرکت..."
+                  className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  inputMode="tel"
+                  value={newPartyPhone}
+                  onChange={(e) => setNewPartyPhone(e.target.value)}
+                  placeholder="شماره تماس (اختیاری)"
+                  className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewParty(false)}
+                  className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateInlineParty}
+                  disabled={!newPartyName.trim()}
+                  className="h-8 px-3.5 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>ذخیره شخص</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <div>
             <JalaliDateInput

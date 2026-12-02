@@ -658,6 +658,11 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                               {isPending ? 'در انتظار تعیین بابت' : catName}
                             </span>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {tx.partyName && !(tx.note || '').includes(tx.partyName) && (
+                                <span className="font-bold text-teal-700 dark:text-teal-400 ml-1">
+                                  {tx.partyName} ·
+                                </span>
+                              )}
                               {tx.note || (tx.source === 'sms' ? 'پیامک بانکی' : 'ثبت دستی')}
                               {tx.smsSender ? ` · ${tx.smsSender}` : ''}
                               {tx.accountNumber ? ` · حساب ${toPersianDigits(tx.accountNumber)}` : ''} ·{' '}

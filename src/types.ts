@@ -163,6 +163,8 @@ export interface Transaction {
   accountNumber?: string;
   smsBalanceAfter?: number;
   linkedTradeId?: string;
+  partyId?: string;
+  partyName?: string;
   createdAt: string;
 }
 

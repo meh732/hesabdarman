@@ -932,26 +932,72 @@ export default function App() {
     showToast(`تراکنش در دسته «${catName}» ثبت شد.`);
   };
 
+  const syncPartySettlementForTx = (
+    prevSettlements: PartySettlement[],
+    partiesList: PartyAccount[],
+    categoriesList: TransactionCategory[],
+    tx: Transaction
+  ): PartySettlement[] => {
+    const cleaned = prevSettlements.filter((s) => s.linkedTransactionId !== tx.id);
+    if (!tx.partyId) {
+      return cleaned;
+    }
+    const partyExists = partiesList.some((p) => p.id === tx.partyId);
+    if (!partyExists) {
+      return cleaned;
+    }
+    const existing = prevSettlements.find((s) => s.linkedTransactionId === tx.id);
+    const catName = categoriesList.find((c) => c.id === tx.categoryId)?.name;
+    const settlementNote =
+      tx.note.trim() ||
+      (catName ? `بابت ${catName}` : tx.type === 'deposit' ? 'دریافت وجه' : 'پرداخت وجه');
+
+    const syncedSettlement: PartySettlement = {
+      id: existing?.id || `st-tx-${tx.id}`,
+      partyId: tx.partyId,
+      direction: tx.type === 'deposit' ? 'receive' : 'pay',
+      amount: tx.amount,
+      date: tx.date,
+      bankId: tx.bankId,
+      note: settlementNote,
+      linkedTransactionId: tx.id,
+    };
+    return [syncedSettlement, ...cleaned];
+  };
+
   const handleSaveCategorize = (
     txId: string,
     categoryId: string,
     note: string,
-    scope: TransactionScope
+    scope: TransactionScope,
+    partyId?: string
   ) => {
-    setData((prev) => ({
-      ...prev,
-      transactions: prev.transactions.map((t) =>
-        t.id === txId
-          ? {
-              ...t,
-              categoryId,
-              note,
-              scope,
-              reimbursed: scope === 'company' ? t.reimbursed ?? false : undefined,
-            }
-          : t
-      ),
-    }));
+    setData((prev) => {
+      const resolvedParty = partyId ? prev.parties.find((p) => p.id === partyId) : undefined;
+      let updatedTx: Transaction | null = null;
+      const updatedTransactions = prev.transactions.map((t) => {
+        if (t.id !== txId) return t;
+        updatedTx = {
+          ...t,
+          categoryId,
+          note,
+          scope,
+          partyId: resolvedParty?.id || undefined,
+          partyName: resolvedParty?.name || undefined,
+          reimbursed: scope === 'company' ? t.reimbursed ?? false : undefined,
+        };
+        return updatedTx;
+      });
+      const updatedSettlements = updatedTx
+        ? syncPartySettlementForTx(prev.partySettlements, prev.parties, prev.categories, updatedTx)
+        : prev.partySettlements;
+
+      return {
+        ...prev,
+        transactions: updatedTransactions,
+        partySettlements: updatedSettlements,
+      };
+    });
     setCategorizingTx(null);
     showToast('بابت تراکنش با موفقیت ذخیره شد.');
   };
@@ -964,12 +1010,17 @@ export default function App() {
     scope: TransactionScope;
     note: string;
     date: string;
+    partyId?: string;
+    partyName?: string;
   }) => {
     setData((prev) => {
       const { banks: updatedBanks, bankId: resolvedBankId } = ensureBankExists(
         prev.banks,
         payload.bankId
       );
+      const resolvedParty = payload.partyId
+        ? prev.parties.find((p) => p.id === payload.partyId)
+        : undefined;
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
         bankId: resolvedBankId,
@@ -980,6 +1031,8 @@ export default function App() {
         note: payload.note,
         source: 'manual',
         scope: payload.scope,
+        partyId: resolvedParty?.id || payload.partyId || undefined,
+        partyName: resolvedParty?.name || payload.partyName || undefined,
         reimbursed: payload.scope === 'company' && payload.type === 'withdrawal' ? false : undefined,
         createdAt: getTodayIsoLocal(),
       };
@@ -987,9 +1040,19 @@ export default function App() {
         ...prev,
         banks: updatedBanks,
         transactions: [newTx, ...prev.transactions],
+        partySettlements: syncPartySettlementForTx(
+          prev.partySettlements,
+          prev.parties,
+          prev.categories,
+          newTx
+        ),
       };
     });
-    showToast('تراکنش دستی با موفقیت ثبت شد.');
+    showToast(
+      payload.partyName
+        ? `تراکنش برای «${payload.partyName}» در بانک و حساب شخص ثبت شد.`
+        : 'تراکنش دستی با موفقیت ثبت شد.'
+    );
   };
 
   const handleSaveVoiceOrReceiptTx = (payload: {
@@ -1001,12 +1064,17 @@ export default function App() {
     note: string;
     date: string;
     source: TransactionSource;
+    partyId?: string;
+    partyName?: string;
   }) => {
     setData((prev) => {
       const { banks: updatedBanks, bankId: resolvedBankId } = ensureBankExists(
         prev.banks,
         payload.bankId
       );
+      const resolvedParty = payload.partyId
+        ? prev.parties.find((p) => p.id === payload.partyId)
+        : undefined;
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
         bankId: resolvedBankId,
@@ -1017,6 +1085,8 @@ export default function App() {
         note: payload.note,
         source: payload.source,
         scope: payload.scope,
+        partyId: resolvedParty?.id || payload.partyId || undefined,
+        partyName: resolvedParty?.name || payload.partyName || undefined,
         reimbursed: payload.scope === 'company' && payload.type === 'withdrawal' ? false : undefined,
         createdAt: getTodayIsoLocal(),
       };
@@ -1024,6 +1094,12 @@ export default function App() {
         ...prev,
         banks: updatedBanks,
         transactions: [newTx, ...prev.transactions],
+        partySettlements: syncPartySettlementForTx(
+          prev.partySettlements,
+          prev.parties,
+          prev.categories,
+          newTx
+        ),
       };
     });
     showToast(
@@ -1037,6 +1113,7 @@ export default function App() {
     setData((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== txId),
+      partySettlements: prev.partySettlements.filter((s) => s.linkedTransactionId !== txId),
     }));
   };
 
@@ -1600,13 +1677,14 @@ export default function App() {
     });
   };
 
-  const handleAddParty = (party: Omit<PartyAccount, 'id'>) => {
+  const handleAddParty = (party: Omit<PartyAccount, 'id'>): PartyAccount => {
     const created: PartyAccount = { id: `party-${Date.now()}`, ...party };
     setData((prev) => ({
       ...prev,
       parties: [created, ...prev.parties],
     }));
     showToast(`طرف‌حساب «${created.name}» اضافه شد.`);
+    return created;
   };
 
   const handleDeleteParty = (partyId: string) => {
@@ -1614,6 +1692,9 @@ export default function App() {
       ...prev,
       parties: prev.parties.filter((p) => p.id !== partyId),
       partySettlements: prev.partySettlements.filter((s) => s.partyId !== partyId),
+      transactions: prev.transactions.map((t) =>
+        t.partyId === partyId ? { ...t, partyId: undefined, partyName: undefined } : t
+      ),
     }));
   };
 
@@ -1638,6 +1719,8 @@ export default function App() {
       }`,
       source: 'settlement',
       scope: 'company',
+      partyId: settlement.partyId,
+      partyName,
       createdAt: getTodayIsoLocal(),
     };
 
@@ -1780,11 +1863,14 @@ export default function App() {
     );
   };
 
-  const handleAddCategory = (cat: Omit<TransactionCategory, 'id'>) => {
+  const handleAddCategory = (cat: Omit<TransactionCategory, 'id'>): TransactionCategory => {
+    const created: TransactionCategory = { id: `cat-${Date.now()}`, ...cat };
     setData((prev) => ({
       ...prev,
-      categories: [...prev.categories, { id: `cat-${Date.now()}`, ...cat }],
+      categories: [...prev.categories, created],
     }));
+    showToast(`سرفصل «${created.name}» اضافه شد.`);
+    return created;
   };
 
   const handleDeleteCategory = (catId: string) => {
@@ -2334,9 +2420,12 @@ export default function App() {
         initialTab={voiceReceiptModal.tab}
         banks={data.banks}
         categories={data.categories}
+        parties={data.parties}
         displayCurrency={data.displayCurrency}
         defaultBankId={selectedBankId}
         connectedSiteUrl={data.connection.mode === 'connected' ? data.connection.siteUrl : ''}
+        onAddCategory={handleAddCategory}
+        onAddParty={handleAddParty}
         onSaveTransaction={handleSaveVoiceOrReceiptTx}
         onClose={() => setVoiceReceiptModal((s) => ({ ...s, open: false }))}
       />
@@ -2425,8 +2514,11 @@ export default function App() {
         transaction={categorizingTx}
         bank={data.banks.find((b) => b.id === categorizingTx?.bankId)}
         categories={data.categories}
+        parties={data.parties}
         displayCurrency={data.displayCurrency}
         remainingCount={pendingCount}
+        onAddCategory={handleAddCategory}
+        onAddParty={handleAddParty}
         onSave={handleSaveCategorize}
         onClose={() => setCategorizingTx(null)}
       />
@@ -2435,8 +2527,11 @@ export default function App() {
         open={showManualTxModal}
         banks={data.banks}
         categories={data.categories}
+        parties={data.parties}
         displayCurrency={data.displayCurrency}
         defaultBankId={selectedBankId}
+        onAddCategory={handleAddCategory}
+        onAddParty={handleAddParty}
         onAdd={handleAddManualTx}
         onClose={() => setShowManualTxModal(false)}
       />

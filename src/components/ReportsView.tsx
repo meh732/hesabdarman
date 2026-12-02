@@ -836,7 +836,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {catName}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
-                        {tx.note || '—'}
+                        {tx.partyName && !(tx.note || '').includes(tx.partyName) ? (
+                          <span>
+                            <strong className="text-teal-700 dark:text-teal-400 font-semibold">
+                              {tx.partyName}
+                            </strong>
+                            {tx.note ? ` · ${tx.note}` : ''}
+                          </span>
+                        ) : (
+                          tx.note || '—'
+                        )}
                       </td>
                       <td
                         className={`py-3.5 px-4 text-left font-extrabold tabular-nums whitespace-nowrap ${

@@ -1084,6 +1084,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                               {bank?.name || 'بانک'}
+                              {tx.partyName && !(tx.note || '').includes(tx.partyName)
+                                ? ` · طرف‌حساب: ${tx.partyName}`
+                                : ''}
                               {tx.note ? ` · ${tx.note}` : ''} ·{' '}
                               {toPersianDigits(tx.date.slice(11, 16) || '')}
                             </div>

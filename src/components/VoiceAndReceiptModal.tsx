@@ -9,14 +9,17 @@ import {
   Loader2,
   Mic,
   MicOff,
+  Plus,
   Sparkles,
   User,
+  UserPlus,
   Wand2,
   X,
 } from 'lucide-react';
 import type {
   BankAccount,
   DisplayCurrency,
+  PartyAccount,
   TransactionCategory,
   TransactionScope,
   TransactionSource,
@@ -32,9 +35,12 @@ interface VoiceAndReceiptModalProps {
   initialTab: 'voice' | 'receipt';
   banks: BankAccount[];
   categories: TransactionCategory[];
+  parties: PartyAccount[];
   displayCurrency: DisplayCurrency;
   defaultBankId?: string;
   connectedSiteUrl?: string;
+  onAddCategory: (cat: Omit<TransactionCategory, 'id'>) => TransactionCategory;
+  onAddParty: (party: Omit<PartyAccount, 'id'>) => PartyAccount;
   onSaveTransaction: (payload: {
     bankId: string;
     type: TransactionType;
@@ -44,6 +50,8 @@ interface VoiceAndReceiptModalProps {
     note: string;
     date: string;
     source: TransactionSource;
+    partyId?: string;
+    partyName?: string;
   }) => void;
   onClose: () => void;
 }
@@ -139,9 +147,12 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
   initialTab,
   banks,
   categories,
+  parties,
   displayCurrency,
   defaultBankId,
   connectedSiteUrl,
+  onAddCategory,
+  onAddParty,
   onSaveTransaction,
   onClose,
 }) => {
@@ -161,8 +172,16 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
   const [type, setType] = useState<TransactionType>('withdrawal');
   const [bankId, setBankId] = useState(defaultBankId || banks[0]?.id || '');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [partyId, setPartyId] = useState('');
   const [scope, setScope] = useState<TransactionScope>('personal');
   const [note, setNote] = useState('');
+
+  // Inline micro-forms
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [showNewParty, setShowNewParty] = useState(false);
+  const [newPartyName, setNewPartyName] = useState('');
+  const [newPartyPhone, setNewPartyPhone] = useState('');
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -202,6 +221,12 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       setStatusMsg(null);
       setBankId(defaultBankId || banks[0]?.id || '');
       setCategoryId(categories[0]?.id || '');
+      setPartyId('');
+      setShowNewCat(false);
+      setNewCatName('');
+      setShowNewParty(false);
+      setNewPartyName('');
+      setNewPartyPhone('');
     } else if (!open && wasOpenRef.current) {
       stopAllAudioCapture();
     }
@@ -581,12 +606,40 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
     (c) => c.type === 'both' || c.type === (type === 'deposit' ? 'income' : 'expense')
   );
 
+  const handleCreateInlineCategory = () => {
+    const clean = newCatName.trim();
+    if (!clean) return;
+    const created = onAddCategory({
+      name: clean,
+      type: type === 'deposit' ? 'income' : 'expense',
+    });
+    setCategoryId(created.id);
+    setNewCatName('');
+    setShowNewCat(false);
+  };
+
+  const handleCreateInlineParty = () => {
+    const clean = newPartyName.trim();
+    if (!clean) return;
+    const created = onAddParty({
+      name: clean,
+      phone: toEnglishDigits(newPartyPhone.trim()),
+      openingBalance: 0,
+      note: '',
+    });
+    setPartyId(created.id);
+    setNewPartyName('');
+    setNewPartyPhone('');
+    setShowNewParty(false);
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (amountToman <= 0) return;
     const validBankId = bankId || banks[0]?.id || '';
     const validCatId =
       filteredCats.find((c) => c.id === categoryId)?.id || filteredCats[0]?.id || categories[0]?.id;
+    const selectedParty = partyId ? parties.find((p) => p.id === partyId) : undefined;
     onSaveTransaction({
       bankId: validBankId,
       type,
@@ -596,11 +649,14 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       note: note.trim(),
       date: getTodayIsoLocal(),
       source: activeTab === 'voice' ? 'voice' : 'receipt',
+      partyId: selectedParty?.id,
+      partyName: selectedParty?.name,
     });
     setTranscript('');
     setReceiptTextFallback('');
     setAmountInput('');
     setNote('');
+    setPartyId('');
     setReceiptPreview(null);
     onClose();
   };
@@ -960,9 +1016,19 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                    بابت (دسته‌بندی)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      سرفصل / بابت
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewCat((v) => !v)}
+                      className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>سرفصل جدید</span>
+                    </button>
+                  </div>
                   <select
                     value={
                       filteredCats.some((c) => c.id === categoryId)
@@ -980,6 +1046,114 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   </select>
                 </div>
               </div>
+
+              {showNewCat && (
+                <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-2.5 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleCreateInlineCategory();
+                      }
+                    }}
+                    placeholder={`نام سرفصل ${type === 'deposit' ? 'درآمد' : 'هزینه'} جدید...`}
+                    className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateInlineCategory}
+                    disabled={!newCatName.trim()}
+                    className="h-9 px-3 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>ثبت</span>
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    {type === 'withdrawal'
+                      ? 'پرداخت به شخص / طرف‌حساب (اختیاری)'
+                      : 'دریافت از شخص / طرف‌حساب (اختیاری)'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewParty((v) => !v)}
+                    className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                  >
+                    <UserPlus className="w-3 h-3" />
+                    <span>شخص جدید</span>
+                  </button>
+                </div>
+                <select
+                  value={partyId}
+                  onChange={(e) => setPartyId(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
+                >
+                  <option value="">بدون شخص خاص (عمومی)</option>
+                  {parties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.phone ? ` (${p.phone})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {showNewParty && (
+                <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                    تعریف فوری شخص / طرف‌حساب
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={newPartyName}
+                      onChange={(e) => setNewPartyName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreateInlineParty();
+                        }
+                      }}
+                      placeholder="نام شخص یا شرکت..."
+                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      inputMode="tel"
+                      value={newPartyPhone}
+                      onChange={(e) => setNewPartyPhone(e.target.value)}
+                      placeholder="شماره تماس (اختیاری)"
+                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewParty(false)}
+                      className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300"
+                    >
+                      انصراف
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCreateInlineParty}
+                      disabled={!newPartyName.trim()}
+                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>ذخیره شخص</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">

@@ -36,6 +36,7 @@ import {
   formatCurrency,
   formatJalaliDateTime,
   formatJalaliNumeric,
+  formatNumber,
   getTodayIsoLocal,
   toEnglishDigits,
   toPersianDigits,
@@ -1488,67 +1489,98 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     )}
 
                     {/* Expandable Chronological Ledger */}
-                    {isExpanded && (
-                      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-x-auto">
-                        <div className="px-3 py-2 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-                          بدهکار (بد) = فروش یا افزایش بدهی مشتری · بستانکار (بس) = پرداخت یا واریز مشتری
-                        </div>
-                        <table className="w-full text-right text-xs border-collapse">
-                          <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500">
-                            <tr>
-                              <th className="py-2 px-3 font-bold">تاریخ</th>
-                              <th className="py-2 px-3 font-bold">شرح</th>
-                              <th className="py-2 px-3 font-bold">بدهکار</th>
-                              <th className="py-2 px-3 font-bold">بستانکار</th>
-                              <th className="py-2 px-3 font-bold text-left">مانده</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {ledger.entries.length === 0 ? (
+                    {isExpanded && (() => {
+                      const unitLabel = displayCurrency === 'rial' ? 'ریال' : 'تومان';
+                      const fmtAmt = (valToman: number) =>
+                        formatNumber(displayCurrency === 'rial' ? valToman * 10 : valToman);
+                      const amtCls = (valToman: number) => {
+                        const len = fmtAmt(Math.abs(valToman)).length;
+                        if (len >= 12) return 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs';
+                        if (len >= 9) return 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs';
+                        return 'text-[10.5px] min-[400px]:text-[11.5px] sm:text-xs';
+                      };
+                      return (
+                        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                          <div className="px-3 py-2 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-200/70 dark:border-slate-800 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                            <span>
+                              بدهکار (بد) = فروش/طلب · بستانکار (بس) = پرداختی مشتری
+                            </span>
+                            <span className="font-bold shrink-0">واحد: {unitLabel}</span>
+                          </div>
+                          <table className="w-full table-fixed text-right text-xs border-collapse">
+                            <colgroup>
+                              <col className="w-[13%]" />
+                              <col className="w-[23%]" />
+                              <col className="w-[21%]" />
+                              <col className="w-[21%]" />
+                              <col className="w-[22%]" />
+                            </colgroup>
+                            <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-[10px] sm:text-[11px]">
                               <tr>
-                                <td colSpan={5} className="py-5 text-center text-slate-400">
-                                  هنوز گردشی ثبت نشده است.
-                                </td>
+                                <th className="py-2 px-1 font-bold text-center border-l border-slate-200/60 dark:border-slate-800">تاریخ</th>
+                                <th className="py-2 px-1.5 font-bold border-l border-slate-200/60 dark:border-slate-800">شرح</th>
+                                <th className="py-2 px-1 font-bold text-center border-l border-slate-200/60 dark:border-slate-800">بدهکار</th>
+                                <th className="py-2 px-1 font-bold text-center border-l border-slate-200/60 dark:border-slate-800">بستانکار</th>
+                                <th className="py-2 px-1 font-bold text-center">مانده</th>
                               </tr>
-                            ) : (
-                              ledger.entries.map((entry) => (
-                                <tr key={entry.id}>
-                                  <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-slate-500">
-                                    {entry.date ? formatJalaliNumeric(entry.date) : 'اول دوره'}
-                                  </td>
-                                  <td className="py-2.5 px-3">
-                                    <div className="font-semibold text-slate-900 dark:text-white">
-                                      {entry.title}
-                                    </div>
-                                    {entry.note && (
-                                      <div className="text-[11px] text-slate-400">{entry.note}</div>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-rose-700 dark:text-rose-400">
-                                    {entry.debit > 0
-                                      ? formatCurrency(entry.debit, displayCurrency)
-                                      : '—'}
-                                  </td>
-                                  <td className="py-2.5 px-3 tabular-nums whitespace-nowrap text-emerald-700 dark:text-emerald-400">
-                                    {entry.credit > 0
-                                      ? formatCurrency(entry.credit, displayCurrency)
-                                      : '—'}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-left font-bold tabular-nums whitespace-nowrap">
-                                    {entry.runningBalance === 0
-                                      ? 'تسویه'
-                                      : `${formatCurrency(
-                                          Math.abs(entry.runningBalance),
-                                          displayCurrency
-                                        )} ${entry.runningBalance > 0 ? 'بد' : 'بس'}`}
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                              {ledger.entries.length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="py-5 text-center text-slate-400">
+                                    هنوز گردشی ثبت نشده است.
                                   </td>
                                 </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
+                              ) : (
+                                ledger.entries.map((entry) => (
+                                  <tr key={entry.id}>
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center tabular-nums text-[9.5px] sm:text-[11px] text-slate-500 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                                      {entry.date ? formatJalaliNumeric(entry.date).slice(5) : 'اول دوره'}
+                                    </td>
+                                    <td className="py-2 px-1 sm:px-2 border-l border-slate-100 dark:border-slate-800 overflow-hidden break-words">
+                                      <div className="font-semibold text-[10px] sm:text-xs text-slate-900 dark:text-white leading-snug line-clamp-2">
+                                        {entry.title}
+                                      </div>
+                                      {entry.note && (
+                                        <div className="text-[9px] sm:text-[10px] text-slate-400 truncate mt-0.5">{entry.note}</div>
+                                      )}
+                                    </td>
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center text-rose-700 dark:text-rose-400 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                                      {entry.debit > 0 ? (
+                                        <span dir="ltr" className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amtCls(entry.debit)}`}>
+                                          {fmtAmt(entry.debit)}
+                                        </span>
+                                      ) : '—'}
+                                    </td>
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center text-emerald-700 dark:text-emerald-400 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                                      {entry.credit > 0 ? (
+                                        <span dir="ltr" className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amtCls(entry.credit)}`}>
+                                          {fmtAmt(entry.credit)}
+                                        </span>
+                                      ) : '—'}
+                                    </td>
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center overflow-hidden">
+                                      {entry.runningBalance === 0 ? (
+                                        <span className="text-[10px] font-bold text-slate-400">تسویه</span>
+                                      ) : (
+                                        <div className="flex flex-col items-center justify-center min-w-0">
+                                          <span dir="ltr" className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amtCls(entry.runningBalance)}`}>
+                                            {fmtAmt(Math.abs(entry.runningBalance))}
+                                          </span>
+                                          <span className={`text-[8.5px] font-black px-1 rounded mt-0.5 ${entry.runningBalance > 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'}`}>
+                                            {entry.runningBalance > 0 ? 'بد' : 'بس'}
+                                          </span>
+                                        </div>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}

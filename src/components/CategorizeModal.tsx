@@ -1,21 +1,40 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Briefcase, Check, User, X } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Briefcase,
+  Check,
+  Plus,
+  User,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type {
   BankAccount,
   DisplayCurrency,
+  PartyAccount,
   Transaction,
   TransactionCategory,
   TransactionScope,
 } from '../types';
-import { formatCurrency, formatJalaliDateTime } from '../utils/jalali';
+import { formatCurrency, formatJalaliDateTime, toEnglishDigits } from '../utils/jalali';
 
 interface CategorizeModalProps {
   transaction: Transaction | null;
   bank: BankAccount | undefined;
   categories: TransactionCategory[];
+  parties: PartyAccount[];
   displayCurrency: DisplayCurrency;
   remainingCount: number;
-  onSave: (txId: string, categoryId: string, note: string, scope: TransactionScope) => void;
+  onAddCategory: (cat: Omit<TransactionCategory, 'id'>) => TransactionCategory;
+  onAddParty: (party: Omit<PartyAccount, 'id'>) => PartyAccount;
+  onSave: (
+    txId: string,
+    categoryId: string,
+    note: string,
+    scope: TransactionScope,
+    partyId?: string
+  ) => void;
   onClose: () => void;
 }
 
@@ -23,22 +42,39 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   transaction,
   bank,
   categories,
+  parties,
   displayCurrency,
   remainingCount,
+  onAddCategory,
+  onAddParty,
   onSave,
   onClose,
 }) => {
   const [selectedCatId, setSelectedCatId] = useState<string>('');
   const [note, setNote] = useState('');
   const [scope, setScope] = useState<TransactionScope>('personal');
+  const [partyId, setPartyId] = useState<string>('');
   const [showAllCats, setShowAllCats] = useState(false);
+
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+
+  const [showNewParty, setShowNewParty] = useState(false);
+  const [newPartyName, setNewPartyName] = useState('');
+  const [newPartyPhone, setNewPartyPhone] = useState('');
 
   useEffect(() => {
     if (transaction) {
       setSelectedCatId(transaction.categoryId || '');
       setNote(transaction.note || '');
       setScope(transaction.scope || 'personal');
+      setPartyId(transaction.partyId || '');
       setShowAllCats(false);
+      setShowNewCat(false);
+      setNewCatName('');
+      setShowNewParty(false);
+      setNewPartyName('');
+      setNewPartyPhone('');
     }
   }, [transaction]);
 
@@ -52,7 +88,7 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCatId) return;
-    onSave(transaction.id, selectedCatId, note.trim(), scope);
+    onSave(transaction.id, selectedCatId, note.trim(), scope, partyId || undefined);
   };
 
   const handleQuickTap = (catId: string) => {
@@ -62,13 +98,40 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
     }
   };
 
+  const handleCreateInlineCategory = () => {
+    const clean = newCatName.trim();
+    if (!clean) return;
+    const created = onAddCategory({
+      name: clean,
+      type: isDeposit ? 'income' : 'expense',
+    });
+    setSelectedCatId(created.id);
+    setNewCatName('');
+    setShowNewCat(false);
+  };
+
+  const handleCreateInlineParty = () => {
+    const clean = newPartyName.trim();
+    if (!clean) return;
+    const created = onAddParty({
+      name: clean,
+      phone: toEnglishDigits(newPartyPhone.trim()),
+      openingBalance: 0,
+      note: '',
+    });
+    setPartyId(created.id);
+    setNewPartyName('');
+    setNewPartyPhone('');
+    setShowNewParty(false);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xl"
+        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
@@ -165,18 +228,55 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                انتخاب موضوع (بابت چی بوده)
+                انتخاب سرفصل (بابت چی بوده)
               </label>
-              <button
-                type="button"
-                onClick={() => setShowAllCats(!showAllCats)}
-                className="text-xs text-teal-600 dark:text-teal-400 hover:underline"
-              >
-                {showAllCats ? 'نمایش دسته‌های مرتبط' : 'نمایش همه دسته‌ها'}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowNewCat((v) => !v)}
+                  className="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>سرفصل جدید</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAllCats(!showAllCats)}
+                  className="text-xs text-slate-500 dark:text-slate-400 hover:underline"
+                >
+                  {showAllCats ? 'دسته‌های مرتبط' : 'همه دسته‌ها'}
+                </button>
+              </div>
             </div>
+
+            {showNewCat && (
+              <div className="mb-2.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-2.5 flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateInlineCategory();
+                    }
+                  }}
+                  placeholder={`نام سرفصل ${isDeposit ? 'درآمد' : 'هزینه'} جدید...`}
+                  className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateInlineCategory}
+                  disabled={!newCatName.trim()}
+                  className="h-9 px-3 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>افزودن</span>
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               {filteredCats.map((cat) => {
@@ -200,6 +300,93 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
             </div>
           </div>
 
+          {/* Person / Party Assignment */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {isDeposit
+                  ? 'دریافت از شخص / طرف‌حساب (اختیاری)'
+                  : 'پرداخت به شخص / طرف‌حساب (اختیاری)'}
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowNewParty((v) => !v)}
+                className="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>شخص جدید</span>
+              </button>
+            </div>
+            <select
+              value={partyId}
+              onChange={(e) => setPartyId(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+            >
+              <option value="">بدون شخص خاص (عمومی)</option>
+              {parties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.phone ? ` (${p.phone})` : ''}
+                </option>
+              ))}
+            </select>
+            {partyId && (
+              <p className="text-[11px] text-teal-700 dark:text-teal-400 mt-1">
+                این {isDeposit ? 'واریز' : 'پرداخت'} در دفتر حساب این شخص نیز لحاظ می‌شود.
+              </p>
+            )}
+          </div>
+
+          {showNewParty && (
+            <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
+              <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                افزودن فوری شخص / طرف‌حساب
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newPartyName}
+                  onChange={(e) => setNewPartyName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateInlineParty();
+                    }
+                  }}
+                  placeholder="نام شخص یا شرکت..."
+                  className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  inputMode="tel"
+                  value={newPartyPhone}
+                  onChange={(e) => setNewPartyPhone(e.target.value)}
+                  placeholder="شماره تماس (اختیاری)"
+                  className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewParty(false)}
+                  className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateInlineParty}
+                  disabled={!newPartyName.trim()}
+                  className="h-8 px-3.5 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>ذخیره شخص</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               توضیح کوتاه (اختیاری)
@@ -208,7 +395,7 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="مثلاً خرید نان و لبنیات یا ناهار جلسه شرکت..."
+              placeholder="مثلاً خرید نان و لبنیات یا تسویه حساب با..."
               className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
           </div>

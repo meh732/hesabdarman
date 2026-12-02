@@ -26,6 +26,7 @@ import {
   formatJalaliDate,
   formatJalaliDateTime,
   formatJalaliNumeric,
+  formatNumber,
   getCurrentJalali,
   getLocalDateYmd,
   jalaliToGregorian,
@@ -60,6 +61,15 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'pdf' | 'share' | null>(null);
+  const unitLabel = displayCurrency === 'rial' ? 'ریال' : 'تومان';
+  const fmtAmt = (valToman: number) =>
+    formatNumber(displayCurrency === 'rial' ? valToman * 10 : valToman);
+  const amountTextClass = (valToman: number) => {
+    const len = fmtAmt(Math.abs(valToman)).length;
+    if (len >= 12) return 'text-[8.5px] min-[400px]:text-[9.5px] sm:text-xs';
+    if (len >= 9) return 'text-[9.5px] min-[400px]:text-[10.5px] sm:text-xs';
+    return 'text-[10.5px] min-[400px]:text-[11.5px] sm:text-sm';
+  };
 
   // Date filter for party statement
   const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'month' | '30days' | 'custom'>('all');
@@ -667,58 +677,87 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               </div>
 
               {/* 3 KPI Summary Cards */}
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-2.5 text-center">
-                  <div className="text-[10px] text-rose-700 dark:text-rose-300 font-bold">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-1.5 py-2 text-center flex flex-col items-center justify-center">
+                  <div className="text-[9.5px] sm:text-[11px] text-rose-700 dark:text-rose-300 font-bold truncate max-w-full">
                     جمع بدهکار (طلب)
                   </div>
-                  <div className="text-xs sm:text-sm font-black text-rose-700 dark:text-rose-300 tabular-nums mt-0.5 truncate">
-                    {formatCurrency(totalDebit, displayCurrency)}
+                  <div
+                    dir="ltr"
+                    className={`mt-0.5 font-black text-rose-700 dark:text-rose-300 tabular-nums leading-tight max-w-full ${amountTextClass(
+                      totalDebit
+                    )}`}
+                  >
+                    {fmtAmt(totalDebit)}
+                  </div>
+                  <div className="text-[9px] text-rose-600/80 dark:text-rose-400/80 mt-0.5">
+                    {unitLabel}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-2.5 text-center">
-                  <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-1.5 py-2 text-center flex flex-col items-center justify-center">
+                  <div className="text-[9.5px] sm:text-[11px] text-emerald-700 dark:text-emerald-300 font-bold truncate max-w-full">
                     جمع بستانکار (پرداختی)
                   </div>
-                  <div className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5 truncate">
-                    {formatCurrency(totalCredit, displayCurrency)}
+                  <div
+                    dir="ltr"
+                    className={`mt-0.5 font-black text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight max-w-full ${amountTextClass(
+                      totalCredit
+                    )}`}
+                  >
+                    {fmtAmt(totalCredit)}
+                  </div>
+                  <div className="text-[9px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">
+                    {unitLabel}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 text-center">
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">
-                    {lastEntryBalance > 0
-                      ? 'مانده نهایی (طلب ما)'
-                      : lastEntryBalance < 0
-                      ? 'مانده نهایی (بدهی ما)'
-                      : 'وضعیت حساب'}
+                <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-1.5 py-2 text-center flex flex-col items-center justify-center">
+                  <div className="flex items-center justify-center gap-1 max-w-full">
+                    <span className="text-[9.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold truncate">
+                      {lastEntryBalance > 0
+                        ? 'مانده (طلب ما)'
+                        : lastEntryBalance < 0
+                        ? 'مانده (بدهی ما)'
+                        : 'وضعیت حساب'}
+                    </span>
+                    {lastEntryBalance !== 0 && (
+                      <span
+                        className={`text-[8.5px] font-black px-1 py-0.2 rounded shrink-0 ${
+                          lastEntryBalance > 0
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        }`}
+                      >
+                        {lastEntryBalance > 0 ? 'بد' : 'بس'}
+                      </span>
+                    )}
                   </div>
                   <div
-                    className={`text-xs sm:text-sm font-black tabular-nums mt-0.5 truncate ${
+                    dir="ltr"
+                    className={`mt-0.5 font-black tabular-nums leading-tight max-w-full ${
                       lastEntryBalance > 0
                         ? 'text-rose-600 dark:text-rose-400'
                         : lastEntryBalance < 0
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-slate-700 dark:text-slate-300'
-                    }`}
+                    } ${amountTextClass(lastEntryBalance)}`}
                   >
-                    {lastEntryBalance === 0
-                      ? 'تسویه کامل'
-                      : `${formatCurrency(Math.abs(lastEntryBalance), displayCurrency)} ${
-                          lastEntryBalance > 0 ? 'بد' : 'بس'
-                        }`}
+                    {lastEntryBalance === 0 ? 'تسویه' : fmtAmt(Math.abs(lastEntryBalance))}
+                  </div>
+                  <div className="text-[9px] text-slate-500 mt-0.5">
+                    {lastEntryBalance === 0 ? 'کامل' : unitLabel}
                   </div>
                 </div>
               </div>
 
               {/* Quick Guide Strip */}
-              <div className="rounded-xl bg-slate-100 dark:bg-slate-800/60 px-3 py-1.5 text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-slate-100 dark:bg-slate-800/60 px-3 py-1.5 text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1.5">
                 <span>
-                  ستون <strong className="text-rose-600 dark:text-rose-400">بدهکار</strong>: فاکتورهای فروش و طلب‌های ما · ستون <strong className="text-emerald-600 dark:text-emerald-400">بستانکار</strong>: دریافت وجه و تسویه‌های مشتری
+                  ستون <strong className="text-rose-600 dark:text-rose-400">بدهکار</strong>: فاکتور و طلب ما · ستون <strong className="text-emerald-600 dark:text-emerald-400">بستانکار</strong>: دریافتی و تسویه
                 </span>
                 <span className="font-bold text-slate-500 shrink-0">
-                  {toPersianDigits(filteredEntries.length)} ردیف
+                  واحد: {unitLabel} · {toPersianDigits(filteredEntries.length)} ردیف
                 </span>
               </div>
 
@@ -726,28 +765,31 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
                 <table className="table-fixed w-full border-collapse text-right text-xs">
                   <colgroup>
-                    <col className="w-[18%]" />
-                    <col className="w-[34%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[16%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[24%]" />
+                    <col className="w-[21%]" />
+                    <col className="w-[21%]" />
+                    <col className="w-[22%]" />
                   </colgroup>
                   <thead>
-                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
-                      <th className="py-2.5 px-2 font-bold border-l border-slate-800 text-center">
+                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] sm:text-[11px]">
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center">
                         تاریخ
                       </th>
-                      <th className="py-2.5 px-2 font-bold border-l border-slate-800">
-                        شرح سند و گردش
+                      <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800">
+                        شرح گردش
                       </th>
-                      <th className="py-2.5 px-1.5 font-bold border-l border-slate-800 text-center bg-rose-950/70 text-rose-300">
-                        بدهکار (طلب)
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center bg-rose-950/70 text-rose-300">
+                        <div>بدهکار</div>
+                        <div className="text-[8.5px] font-normal text-rose-300/80">طلب ({unitLabel})</div>
                       </th>
-                      <th className="py-2.5 px-1.5 font-bold border-l border-slate-800 text-center bg-emerald-950/70 text-emerald-300">
-                        بستانکار (دریافتی)
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center bg-emerald-950/70 text-emerald-300">
+                        <div>بستانکار</div>
+                        <div className="text-[8.5px] font-normal text-emerald-300/80">دریافتی ({unitLabel})</div>
                       </th>
-                      <th className="py-2.5 px-2 font-bold text-left">
-                        مانده
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold text-center">
+                        <div>مانده</div>
+                        <div className="text-[8.5px] font-normal text-slate-400">{unitLabel} / نوع</div>
                       </th>
                     </tr>
                   </thead>
@@ -765,49 +807,80 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                           className={idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/40'}
                         >
                           {/* Date */}
-                          <td className="py-2 px-1.5 text-center tabular-nums text-[11px] text-slate-600 dark:text-slate-400 border-l border-slate-100 dark:border-slate-800 truncate">
-                            {e.date ? formatJalaliNumeric(e.date) : 'اول دوره'}
+                          <td className="py-2 px-0.5 sm:px-1 text-center tabular-nums text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-400 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                            {e.date ? formatJalaliNumeric(e.date).slice(5) : 'اول دوره'}
                           </td>
 
                           {/* Description */}
-                          <td className="py-2 px-2 border-l border-slate-100 dark:border-slate-800 break-words">
-                            <div className="font-bold text-slate-900 dark:text-slate-100 text-[11px] line-clamp-2">
+                          <td className="py-2 px-1 sm:px-2 border-l border-slate-100 dark:border-slate-800 break-words overflow-hidden">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 text-[10px] sm:text-xs leading-snug line-clamp-2">
                               {e.title}
                             </div>
                             {e.note && (
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-[9px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                                 {e.note}
                               </div>
                             )}
                           </td>
 
                           {/* Debit */}
-                          <td className="py-2 px-1.5 text-center font-bold tabular-nums text-[11px] border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 truncate">
-                            {e.debit > 0 ? formatCurrency(e.debit, displayCurrency) : '—'}
+                          <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 overflow-hidden">
+                            {e.debit > 0 ? (
+                              <span
+                                dir="ltr"
+                                className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
+                                  e.debit
+                                )}`}
+                              >
+                                {fmtAmt(e.debit)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300 dark:text-slate-600 font-bold text-xs">—</span>
+                            )}
                           </td>
 
                           {/* Credit */}
-                          <td className="py-2 px-1.5 text-center font-bold tabular-nums text-[11px] border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 truncate">
-                            {e.credit > 0 ? formatCurrency(e.credit, displayCurrency) : '—'}
+                          <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 overflow-hidden">
+                            {e.credit > 0 ? (
+                              <span
+                                dir="ltr"
+                                className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
+                                  e.credit
+                                )}`}
+                              >
+                                {fmtAmt(e.credit)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300 dark:text-slate-600 font-bold text-xs">—</span>
+                            )}
                           </td>
 
                           {/* Running Balance */}
-                          <td className="py-2 px-2 text-left font-bold tabular-nums text-[11px] truncate">
+                          <td className="py-2 px-0.5 sm:px-1.5 text-center overflow-hidden">
                             {e.runningBalance === 0 ? (
-                              <span className="text-slate-400 dark:text-slate-500">تسویه</span>
+                              <span className="text-slate-400 dark:text-slate-500 font-bold text-[10px]">تسویه</span>
                             ) : (
-                              <span
-                                className={
-                                  e.runningBalance > 0
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : 'text-emerald-600 dark:text-emerald-400'
-                                }
-                              >
-                                {formatCurrency(Math.abs(e.runningBalance), displayCurrency)}{' '}
-                                <span className="text-[9px] font-black">
+                              <div className="flex flex-col items-center justify-center min-w-0">
+                                <span
+                                  dir="ltr"
+                                  className={`inline-block max-w-full font-black tabular-nums leading-tight ${
+                                    e.runningBalance > 0
+                                      ? 'text-rose-600 dark:text-rose-400'
+                                      : 'text-emerald-600 dark:text-emerald-400'
+                                  } ${amountTextClass(e.runningBalance)}`}
+                                >
+                                  {fmtAmt(Math.abs(e.runningBalance))}
+                                </span>
+                                <span
+                                  className={`text-[8.5px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
+                                    e.runningBalance > 0
+                                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                                  }`}
+                                >
                                   {e.runningBalance > 0 ? 'بد' : 'بس'}
                                 </span>
-                              </span>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -816,22 +889,54 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   </tbody>
                   {filteredEntries.length > 0 && (
                     <tfoot>
-                      <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-extrabold text-[11px]">
-                        <td colSpan={2} className="py-2.5 px-2 border-l border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                          جمع کل ({toPersianDigits(filteredEntries.length)} ردیف)
+                      <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-extrabold">
+                        <td colSpan={2} className="py-2.5 px-1.5 sm:px-2 border-l border-slate-200 dark:border-slate-700 text-[10px] sm:text-xs text-slate-900 dark:text-white overflow-hidden">
+                          جمع کل ({toPersianDigits(filteredEntries.length)})
                         </td>
-                        <td className="py-2.5 px-1.5 text-center tabular-nums border-l border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-300 bg-rose-100/50 dark:bg-rose-950/40 truncate">
-                          {formatCurrency(totalDebit, displayCurrency)}
+                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center border-l border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-300 bg-rose-100/50 dark:bg-rose-950/40 overflow-hidden">
+                          <span
+                            dir="ltr"
+                            className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
+                              totalDebit
+                            )}`}
+                          >
+                            {fmtAmt(totalDebit)}
+                          </span>
                         </td>
-                        <td className="py-2.5 px-1.5 text-center tabular-nums border-l border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 bg-emerald-100/50 dark:bg-emerald-950/40 truncate">
-                          {formatCurrency(totalCredit, displayCurrency)}
+                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center border-l border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 bg-emerald-100/50 dark:bg-emerald-950/40 overflow-hidden">
+                          <span
+                            dir="ltr"
+                            className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
+                              totalCredit
+                            )}`}
+                          >
+                            {fmtAmt(totalCredit)}
+                          </span>
                         </td>
-                        <td className="py-2.5 px-2 text-left tabular-nums text-slate-900 dark:text-white truncate">
-                          {lastEntryBalance === 0
-                            ? 'تسویه'
-                            : `${formatCurrency(Math.abs(lastEntryBalance), displayCurrency)} ${
-                                lastEntryBalance > 0 ? 'بد' : 'بس'
-                              }`}
+                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center text-slate-900 dark:text-white overflow-hidden">
+                          {lastEntryBalance === 0 ? (
+                            <span className="text-slate-500 font-bold text-[10px]">تسویه</span>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center min-w-0">
+                              <span
+                                dir="ltr"
+                                className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
+                                  lastEntryBalance
+                                )}`}
+                              >
+                                {fmtAmt(Math.abs(lastEntryBalance))}
+                              </span>
+                              <span
+                                className={`text-[8.5px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
+                                  lastEntryBalance > 0
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                                }`}
+                              >
+                                {lastEntryBalance > 0 ? 'بد' : 'بس'}
+                              </span>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     </tfoot>
@@ -893,19 +998,25 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
                   <table className="table-fixed w-full border-collapse text-right text-xs">
                     <colgroup>
-                      <col className="w-[8%]" />
-                      <col className="w-[44%]" />
+                      <col className="w-[7%]" />
+                      <col className="w-[33%]" />
                       <col className="w-[16%]" />
-                      <col className="w-[16%]" />
-                      <col className="w-[16%]" />
+                      <col className="w-[22%]" />
+                      <col className="w-[22%]" />
                     </colgroup>
                     <thead>
-                      <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[11px]">
-                        <th className="py-2.5 px-1.5 font-bold border-l border-slate-800 text-center">#</th>
-                        <th className="py-2.5 px-2 font-bold border-l border-slate-800">شرح کالا</th>
-                        <th className="py-2.5 px-1.5 font-bold border-l border-slate-800 text-center">تعداد</th>
-                        <th className="py-2.5 px-1.5 font-bold border-l border-slate-800 text-center">فی واحد</th>
-                        <th className="py-2.5 px-2 font-bold text-left">مبلغ کل</th>
+                      <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] sm:text-[11px]">
+                        <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">#</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800">شرح کالا</th>
+                        <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">تعداد</th>
+                        <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">
+                          <div>فی واحد</div>
+                          <div className="text-[8.5px] font-normal text-slate-400">{unitLabel}</div>
+                        </th>
+                        <th className="py-2.5 px-1 font-bold text-center">
+                          <div>مبلغ کل</div>
+                          <div className="text-[8.5px] font-normal text-slate-400">{unitLabel}</div>
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -914,20 +1025,34 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                           key={`${it.productId}-${idx}`}
                           className={idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/40'}
                         >
-                          <td className="py-2 px-1 text-center tabular-nums text-[11px] text-slate-500 border-l border-slate-100 dark:border-slate-800">
+                          <td className="py-2 px-0.5 text-center tabular-nums text-[10px] sm:text-[11px] text-slate-500 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
                             {toPersianDigits(idx + 1)}
                           </td>
-                          <td className="py-2 px-2 border-l border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-slate-100 text-[11px] break-words">
+                          <td className="py-2 px-1.5 sm:px-2 border-l border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-slate-100 text-[10px] sm:text-[11px] break-words overflow-hidden">
                             {it.productName}
                           </td>
-                          <td className="py-2 px-1 text-center tabular-nums text-[11px] text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 truncate">
+                          <td className="py-2 px-0.5 sm:px-1 text-center tabular-nums text-[10px] sm:text-[11px] text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
                             {toPersianDigits(it.quantity)} {it.unit}
                           </td>
-                          <td className="py-2 px-1 text-center tabular-nums text-[11px] text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 truncate">
-                            {formatCurrency(it.unitPrice, displayCurrency)}
+                          <td className="py-2 px-0.5 sm:px-1 text-center text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                            <span
+                              dir="ltr"
+                              className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amountTextClass(
+                                it.unitPrice
+                              )}`}
+                            >
+                              {fmtAmt(it.unitPrice)}
+                            </span>
                           </td>
-                          <td className="py-2 px-2 text-left font-black tabular-nums text-[11px] text-slate-900 dark:text-slate-100 truncate">
-                            {formatCurrency(it.lineTotal, displayCurrency)}
+                          <td className="py-2 px-0.5 sm:px-1.5 text-center text-slate-900 dark:text-slate-100 overflow-hidden">
+                            <span
+                              dir="ltr"
+                              className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
+                                it.lineTotal
+                              )}`}
+                            >
+                              {fmtAmt(it.lineTotal)}
+                            </span>
                           </td>
                         </tr>
                       ))}
@@ -939,48 +1064,85 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
                   <table className="table-fixed w-full border-collapse text-right text-xs">
                     <colgroup>
-                      <col className="w-[36%]" />
+                      <col className="w-[34%]" />
                       <col className="w-[22%]" />
                       <col className="w-[22%]" />
-                      <col className="w-[20%]" />
+                      <col className="w-[22%]" />
                     </colgroup>
                     <thead>
-                      <tr className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 text-[11px]">
-                        <th className="py-2 px-2 font-bold border-l border-slate-200 dark:border-slate-700">شرح تسویه فاکتور</th>
-                        <th className="py-2 px-1.5 font-bold text-center border-l border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-300 bg-rose-50/50 dark:bg-rose-950/30">بدهکار</th>
-                        <th className="py-2 px-1.5 font-bold text-center border-l border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30">بستانکار</th>
-                        <th className="py-2 px-2 font-bold text-left">مانده</th>
+                      <tr className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 text-[10px] sm:text-[11px]">
+                        <th className="py-2 px-1.5 sm:px-2 font-bold border-l border-slate-200 dark:border-slate-700">شرح تسویه فاکتور</th>
+                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center border-l border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-300 bg-rose-50/50 dark:bg-rose-950/30">
+                          <div>بدهکار</div>
+                          <div className="text-[8.5px] font-normal opacity-80">{unitLabel}</div>
+                        </th>
+                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center border-l border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30">
+                          <div>بستانکار</div>
+                          <div className="text-[8.5px] font-normal opacity-80">{unitLabel}</div>
+                        </th>
+                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center">
+                          <div>مانده</div>
+                          <div className="text-[8.5px] font-normal text-slate-500">{unitLabel}</div>
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       <tr>
-                        <td className="py-2 px-2 font-bold text-[11px] border-l border-slate-100 dark:border-slate-800 truncate">
+                        <td className="py-2 px-1.5 sm:px-2 font-bold text-[10px] sm:text-[11px] border-l border-slate-100 dark:border-slate-800 break-words overflow-hidden">
                           مبلغ فاکتور {trade.discount > 0 ? `(تخفیف: ${formatCurrency(trade.discount, displayCurrency)})` : ''}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-black tabular-nums text-[11px] border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/10 truncate">
-                          {isSale ? formatCurrency(trade.totalAmount, displayCurrency) : '—'}
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/10 overflow-hidden">
+                          {isSale ? (
+                            <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(trade.totalAmount)}`}>
+                              {fmtAmt(trade.totalAmount)}
+                            </span>
+                          ) : '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-black tabular-nums text-[11px] border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10 truncate">
-                          {!isSale ? formatCurrency(trade.totalAmount, displayCurrency) : '—'}
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10 overflow-hidden">
+                          {!isSale ? (
+                            <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(trade.totalAmount)}`}>
+                              {fmtAmt(trade.totalAmount)}
+                            </span>
+                          ) : '—'}
                         </td>
-                        <td className="py-2 px-2 text-left font-black tabular-nums text-[11px] truncate">
-                          {formatCurrency(trade.totalAmount, displayCurrency)} {isSale ? 'بد' : 'بس'}
+                        <td className="py-2 px-0.5 sm:px-1 text-center overflow-hidden">
+                          <div className="flex flex-col items-center justify-center">
+                            <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(trade.totalAmount)}`}>
+                              {fmtAmt(trade.totalAmount)}
+                            </span>
+                            <span className="text-[8.5px] font-black text-slate-500">{isSale ? 'بد' : 'بس'}</span>
+                          </div>
                         </td>
                       </tr>
                       <tr>
-                        <td className="py-2 px-2 font-bold text-[11px] border-l border-slate-100 dark:border-slate-800 truncate">
+                        <td className="py-2 px-1.5 sm:px-2 font-bold text-[10px] sm:text-[11px] border-l border-slate-100 dark:border-slate-800 break-words overflow-hidden">
                           {isSale ? 'دریافتی از مشتری' : 'پرداختی به فروشنده'}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-black tabular-nums text-[11px] border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/10 truncate">
-                          {!isSale ? (paid > 0 ? formatCurrency(paid, displayCurrency) : '۰') : '—'}
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/10 overflow-hidden">
+                          {!isSale ? (
+                            <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(paid)}`}>
+                              {fmtAmt(paid)}
+                            </span>
+                          ) : '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-black tabular-nums text-[11px] border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10 truncate">
-                          {isSale ? (paid > 0 ? formatCurrency(paid, displayCurrency) : '۰') : '—'}
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10 overflow-hidden">
+                          {isSale ? (
+                            <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(paid)}`}>
+                              {fmtAmt(paid)}
+                            </span>
+                          ) : '—'}
                         </td>
-                        <td className="py-2 px-2 text-left font-black tabular-nums text-[11px] truncate">
-                          {remaining === 0
-                            ? 'تسویه کامل'
-                            : `${formatCurrency(remaining, displayCurrency)} ${isSale ? 'بد' : 'بس'}`}
+                        <td className="py-2 px-0.5 sm:px-1 text-center overflow-hidden">
+                          {remaining === 0 ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-black text-[10px]">تسویه</span>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center">
+                              <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(remaining)}`}>
+                                {fmtAmt(remaining)}
+                              </span>
+                              <span className="text-[8.5px] font-black text-slate-500">{isSale ? 'بد' : 'بس'}</span>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     </tbody>
