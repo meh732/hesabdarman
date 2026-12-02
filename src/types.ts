@@ -123,6 +123,8 @@ export interface BankAccount {
   initialBalance: number; // stored in Toman
   accentColor: string;
   isCash?: boolean;
+  smsUnit?: 'rial' | 'toman';
+  smsPatternHint?: string;
 }
 
 export interface SmsSenderRule {
@@ -135,6 +137,8 @@ export interface SmsSenderRule {
   enabled: boolean;
   detectedBankName?: string;
   ignoredAccounts?: string[];
+  depositKeywords?: string[];
+  withdrawalKeywords?: string[];
 }
 
 export interface TransactionCategory {

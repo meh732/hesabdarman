@@ -892,7 +892,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-3">
               <div>
                 <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
                   تخفیف ({displayCurrency === 'rial' ? 'ریال' : 'تومان'})
@@ -907,7 +907,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
                 />
               </div>
-              <div>
+              <div className="w-full">
                 <JalaliDateInput
                   value={tradeDate}
                   onChange={setTradeDate}
@@ -1436,7 +1436,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <input
                             type="text"
                             inputMode="numeric"
@@ -1458,14 +1458,15 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                               </option>
                             ))}
                           </select>
-                          <div className="w-full">
-                            <JalaliDateInput
-                              value={settleDate}
-                              onChange={setSettleDate}
-                              withTime={true}
-                              label="تاریخ و ساعت تسویه"
-                            />
-                          </div>
+                        </div>
+
+                        <div className="w-full">
+                          <JalaliDateInput
+                            value={settleDate}
+                            onChange={setSettleDate}
+                            withTime={true}
+                            label="تاریخ و ساعت تسویه"
+                          />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">

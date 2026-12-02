@@ -263,6 +263,49 @@ const WITHDRAWAL_KEYWORDS = [
   '-',
 ];
 
+const NON_TRANSACTION_SMS_KEYWORDS = [
+  'رمز پویا',
+  'رمزپویا',
+  'رمز دوم',
+  'رمزدوم',
+  'یکبار مصرف',
+  'یکبارمصرف',
+  'کد تایید',
+  'کد تائید',
+  'کد ورود',
+  'کد فعالسازی',
+  'کد فعال سازی',
+  'کد امنیتی',
+  'کد احراز',
+  'کد اعتبارسنجی',
+  'cvv2',
+  'ناموفق',
+  'عدم موفقیت',
+  'موفق نبود',
+  'موجودی کافی نیست',
+  'تراکنش لغو',
+  'لغو شد',
+  'تغییر رمز',
+  'ورود موفق',
+  'ورود به سامانه',
+  'جشنواره',
+  'قرعه کشی',
+  'قرعه‌کشی',
+  'بدون ضامن',
+];
+
+export function normalizeArabicLetters(text: string): string {
+  return toEnglishDigits(text)
+    .replace(/[\u064A\u0649]/g, 'ی')
+    .replace(/\u0643/g, 'ک');
+}
+
+export function isNonTransactionalBankSms(text: string): boolean {
+  const norm = normalizeArabicLetters(text).toLowerCase();
+  if (/\botp\b/i.test(norm)) return true;
+  return NON_TRANSACTION_SMS_KEYWORDS.some((kw) => norm.includes(normalizeArabicLetters(kw)));
+}
+
 const BANK_TRANSACTION_KEYWORDS = [
   'واریز',
   'برداشت',
@@ -273,7 +316,6 @@ const BANK_TRANSACTION_KEYWORDS = [
   'خرید',
   'انتقال',
   'ریال',
-  'ريال',
   'تومان',
   'تراکنش',
   'مبلغ',
@@ -311,7 +353,7 @@ export function isPersonalSender(sender: string): boolean {
 }
 
 export function hasBankTransactionContent(text: string): boolean {
-  const norm = toEnglishDigits(text).toLowerCase();
+  const norm = normalizeArabicLetters(text).toLowerCase();
   const keywordHits = BANK_TRANSACTION_KEYWORDS.filter((kw) => norm.includes(kw)).length;
   const hasMoneyNumber = /\d[\d,٬.]{2,}/.test(norm);
   return keywordHits >= 2 && hasMoneyNumber;
@@ -335,9 +377,9 @@ export function detectBankFromSenderAndText(
     }
   }
 
-  const normText = toEnglishDigits(text).toLowerCase();
+  const normText = normalizeArabicLetters(text).toLowerCase();
   for (const bank of IRANIAN_BANKS_CATALOG) {
-    if (bank.textKeywords.some((kw) => normText.includes(kw.toLowerCase()))) {
+    if (bank.textKeywords.some((kw) => normText.includes(normalizeArabicLetters(kw).toLowerCase()))) {
       return { bank, by: 'text' };
     }
   }
@@ -346,7 +388,7 @@ export function detectBankFromSenderAndText(
 }
 
 export function extractAccountNumberFromSms(text: string): string {
-  const norm = toEnglishDigits(text);
+  const norm = normalizeArabicLetters(text);
 
   // 1. IBAN (Sheba) check
   const shebaMatch = norm.match(/\b(IR\d{2}\s*\d{4}\s*\d{4}\s*\d{4}\s*\d{4}\s*\d{2,4})\b/i);
@@ -433,13 +475,17 @@ export function matchSenderRule(sender: string, rules: SmsSenderRule[]): SmsSend
 
   for (const rule of rules) {
     if (!rule.enabled) continue;
-    const ruleId = toEnglishDigits(rule.senderIdentifier).trim().toLowerCase();
-    if (!ruleId) continue;
-    if (rule.matchMode === 'exact') {
-      if (normalizedSender === ruleId) return rule;
-    } else {
-      if (normalizedSender.includes(ruleId) || ruleId.includes(normalizedSender)) {
-        return rule;
+    const rawIdentifiers = toEnglishDigits(rule.senderIdentifier)
+      .split(/[,،;\n|]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    for (const ruleId of rawIdentifiers) {
+      if (rule.matchMode === 'exact') {
+        if (normalizedSender === ruleId) return rule;
+      } else {
+        if (normalizedSender.includes(ruleId) || ruleId.includes(normalizedSender)) {
+          return rule;
+        }
       }
     }
   }
@@ -478,8 +524,17 @@ function guessBankFromText(
   return null;
 }
 
+function stripNonAmountTokens(line: string): string {
+  return toEnglishDigits(line)
+    .replace(/\b(?:13|14)\d{2}[/-]\d{1,2}[/-]\d{1,2}\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
+    .replace(/\bIR\d{22,26}\b/gi, ' ')
+    .replace(/\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g, ' ')
+    .replace(/(?:شماره\s*)?(?:پیگیری|ارجاع|مرجع|شناسه|رمز(?:\s*پویا|\s*دوم)?|کد\s*(?:تایید|امنیتی|پیگیری)?)\s*[:：\-]?\s*\d+/gi, ' ');
+}
+
 function extractNumericTokens(line: string): number[] {
-  const normalized = toEnglishDigits(line);
+  const normalized = stripNonAmountTokens(line);
   const matches = normalized.match(/\d[\d,٬.]{2,}/g) || [];
   return matches
     .map((m) => Number(m.replace(/[,٬.]/g, '')))
@@ -492,9 +547,10 @@ export function parseBankSms(
   rules: SmsSenderRule[],
   banks: BankAccount[]
 ): ParsedSmsResult {
-  const cleanSender = sender.trim();
-  const cleanText = toEnglishDigits(rawText).trim();
+  const cleanSender = normalizeArabicLetters(sender).trim();
+  const cleanText = normalizeArabicLetters(rawText).trim();
   const senderIsPersonal = isPersonalSender(cleanSender);
+  const nonTransactional = isNonTransactionalBankSms(cleanText);
   const matchedRule = senderIsPersonal ? null : matchSenderRule(cleanSender, rules);
   const catalogDetection = senderIsPersonal
     ? null
@@ -503,6 +559,7 @@ export function parseBankSms(
   const isBankContent = hasBankTransactionContent(cleanText);
   const isPersonal =
     senderIsPersonal ||
+    nonTransactional ||
     (!matchedRule && !catalogDetection && !isBankContent);
 
   const extractedAccountNumber = isPersonal ? '' : extractAccountNumberFromSms(cleanText);
@@ -529,19 +586,23 @@ export function parseBankSms(
   const isAccountIgnored =
     !isPersonal && !isBankAccountMonitored(resolvedBank, matchedRule, extractedAccountNumber);
 
-  // Detect type
+  // Detect type (prefer custom user rule keywords first, then standard bank keywords)
   let type: TransactionType = 'withdrawal';
   const lines = cleanText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  const customDeposits = (matchedRule?.depositKeywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
+  const customWithdrawals = (matchedRule?.withdrawalKeywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
 
   let foundDeposit = false;
   let foundWithdrawal = false;
 
   for (const line of lines) {
     if (line.includes('مانده') || line.includes('موجودی')) continue;
-    if (DEPOSIT_KEYWORDS.some((kw) => line.toLowerCase().includes(kw))) {
+    const lower = line.toLowerCase();
+    if (customDeposits.some((kw) => lower.includes(kw)) || DEPOSIT_KEYWORDS.some((kw) => lower.includes(kw))) {
       foundDeposit = true;
     }
-    if (WITHDRAWAL_KEYWORDS.some((kw) => line.toLowerCase().includes(kw))) {
+    if (customWithdrawals.some((kw) => lower.includes(kw)) || WITHDRAWAL_KEYWORDS.some((kw) => lower.includes(kw))) {
       foundWithdrawal = true;
     }
   }
@@ -556,53 +617,57 @@ export function parseBankSms(
 
   // Detect unit
   let detectedUnit: 'rial' | 'toman' =
-    matchedRule?.smsUnit || catalogDetection?.bank.defaultUnit || 'rial';
+    matchedRule?.smsUnit || resolvedBank?.smsUnit || catalogDetection?.bank.defaultUnit || 'rial';
   if (cleanText.includes('تومان')) {
     detectedUnit = 'toman';
   } else if (cleanText.includes('ریال') || cleanText.includes('ريال')) {
     detectedUnit = 'rial';
   }
 
-  // Extract amount & balance (skip account number lines unless they also carry money)
+  // Extract amount & balance (skip non-transactional messages, OTPs, and account/tracking numbers)
   let rawAmount = 0;
   let rawBalance: number | undefined;
   const normAccountDigits = extractedAccountNumber.replace(/\D/g, '');
 
-  for (const line of lines) {
-    const nums = extractNumericTokens(line).filter(
-      (n) => !normAccountDigits || String(n) !== normAccountDigits
-    );
-    if (nums.length === 0) continue;
+  if (!isPersonal && !nonTransactional) {
+    for (const line of lines) {
+      const nums = extractNumericTokens(line).filter(
+        (n) => !normAccountDigits || String(n) !== normAccountDigits
+      );
+      if (nums.length === 0) continue;
 
-    if (line.includes('مانده') || line.includes('موجودی')) {
-      rawBalance = nums[nums.length - 1];
-      continue;
-    }
+      if (line.includes('مانده') || line.includes('موجودی')) {
+        rawBalance = nums[nums.length - 1];
+        continue;
+      }
 
-    if (
-      line.includes('مبلغ') ||
-      line.includes('واریز') ||
-      line.includes('برداشت') ||
-      line.includes('خرید') ||
-      line.includes('انتقال') ||
-      line.includes('+') ||
-      line.includes('-')
-    ) {
-      if (rawAmount === 0) {
-        const candidates = nums.filter((n) => n >= 1000);
-        if (candidates.length > 0) {
-          rawAmount = candidates[0];
+      if (
+        line.includes('مبلغ') ||
+        line.includes('واریز') ||
+        line.includes('برداشت') ||
+        line.includes('خرید') ||
+        line.includes('انتقال') ||
+        line.includes('+') ||
+        line.includes('-') ||
+        customDeposits.some((kw) => line.toLowerCase().includes(kw)) ||
+        customWithdrawals.some((kw) => line.toLowerCase().includes(kw))
+      ) {
+        if (rawAmount === 0) {
+          const candidates = nums.filter((n) => n >= 1000);
+          if (candidates.length > 0) {
+            rawAmount = candidates[0];
+          }
         }
       }
     }
-  }
 
-  if (rawAmount === 0) {
-    const allNums = extractNumericTokens(cleanText).filter(
-      (n) => n >= 1000 && n !== rawBalance && (!normAccountDigits || String(n) !== normAccountDigits)
-    );
-    if (allNums.length > 0) {
-      rawAmount = allNums[0];
+    if (rawAmount === 0 && (foundDeposit || foundWithdrawal || cleanText.includes('مبلغ'))) {
+      const allNums = extractNumericTokens(cleanText).filter(
+        (n) => n >= 1000 && n !== rawBalance && (!normAccountDigits || String(n) !== normAccountDigits)
+      );
+      if (allNums.length > 0) {
+        rawAmount = allNums[0];
+      }
     }
   }
 
@@ -720,7 +785,7 @@ export function discoverBanksAndAccountsFromSmsList(
     }
 
     const parsed = parseBankSms(body, sender, rules, banks);
-    if (parsed.isPersonal || (!parsed.detectedBankCatalog && !parsed.matchedRule && !parsed.bankId && parsed.amountToman <= 0)) {
+    if (parsed.isPersonal || parsed.amountToman <= 0) {
       rejectedPersonalCount += 1;
       continue;
     }
@@ -799,6 +864,66 @@ export function discoverBanksAndAccountsFromSmsList(
     groups,
     bankMessagesCount,
     rejectedPersonalCount,
+  };
+}
+
+export interface SmsPatternSuggestion {
+  bankName: string;
+  senderIdentifier: string;
+  accountNumber: string;
+  cardLast4: string;
+  smsUnit: 'rial' | 'toman';
+  accentColor: string;
+  detectedType: TransactionType;
+  amountToman: number;
+  balanceToman?: number;
+  depositKeywordsText: string;
+  withdrawalKeywordsText: string;
+}
+
+/**
+ * Parses a single sample SMS (and optional sender) to give an editable rough guess
+ * for bank name, sender headcode, account number, unit, and deposit/withdrawal keywords.
+ */
+export function extractSmsPatternSuggestion(
+  sampleSms: string,
+  sampleSender = ''
+): SmsPatternSuggestion {
+  const parsed = parseBankSms(sampleSms, sampleSender, [], []);
+  const normText = normalizeArabicLetters(sampleSms);
+  const firstLine = normText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length >= 2 && l.length <= 45) || '';
+
+  const bankName =
+    parsed.detectedBankCatalog?.name ||
+    (firstLine.includes('بانک') ? firstLine : '') ||
+    (sampleSender ? `بانک (${sampleSender.trim()})` : '');
+
+  const senderIdentifier =
+    sampleSender.trim() ||
+    parsed.detectedBankCatalog?.senderPatterns[0] ||
+    '';
+
+  const digits = parsed.extractedAccountNumber.replace(/\D/g, '');
+  const cardLast4 = digits.length >= 4 ? digits.slice(-4) : '';
+
+  const matchedDep = DEPOSIT_KEYWORDS.filter((k) => k !== '+' && normText.includes(k));
+  const matchedWith = WITHDRAWAL_KEYWORDS.filter((k) => k !== '-' && normText.includes(k));
+
+  return {
+    bankName,
+    senderIdentifier,
+    accountNumber: parsed.extractedAccountNumber || '',
+    cardLast4,
+    smsUnit: parsed.detectedUnit,
+    accentColor: parsed.detectedBankCatalog?.accentColor || '#0D9488',
+    detectedType: parsed.type,
+    amountToman: parsed.amountToman,
+    balanceToman: parsed.balanceToman,
+    depositKeywordsText: (matchedDep.length > 0 ? matchedDep : ['واریز', 'بستانکار', 'افزایش']).join('، '),
+    withdrawalKeywordsText: (matchedWith.length > 0 ? matchedWith : ['برداشت', 'خرید', 'انتقال از']).join('، '),
   };
 }
 

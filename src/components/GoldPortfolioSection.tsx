@@ -655,31 +655,27 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
-                اجرت / کارمزد (تومان)
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                value={feeInput}
-                onChange={(e) => setFeeInput(e.target.value)}
-                placeholder="0"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <JalaliDateInput
-                value={tradeDate}
-                onChange={setTradeDate}
-                withTime={true}
-                label="تاریخ و ساعت"
-              />
-            </div>
+          <div>
+            <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+              اجرت / کارمزد (تومان)
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              value={feeInput}
+              onChange={(e) => setFeeInput(e.target.value)}
+              placeholder="0"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+            />
           </div>
+
+          <JalaliDateInput
+            value={tradeDate}
+            onChange={setTradeDate}
+            withTime={true}
+            label="تاریخ و ساعت"
+          />
 
           <div className="space-y-2.5 pt-1">
             <label className="flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">

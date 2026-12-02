@@ -177,6 +177,17 @@ export function formatJalaliDateTime(isoString: string): string {
   return toPersianDigits(`${jd} ${JALALI_MONTHS[jm - 1]} ${jy} · ${hh}:${mm}`);
 }
 
+export function getLocalDateYmd(offsetDays = 0): string {
+  const d = new Date();
+  if (offsetDays !== 0) {
+    d.setDate(d.getDate() + offsetDays);
+  }
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function getTodayIsoLocal(): string {
   const now = new Date();
   const y = now.getFullYear();

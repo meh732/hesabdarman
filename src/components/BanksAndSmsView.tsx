@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Building2,
   CreditCard,
+  Edit3,
   Eye,
   EyeOff,
   FileText,
@@ -52,6 +53,8 @@ interface BanksAndSmsViewProps {
   onOpenManualTx: () => void;
   onRequestSmsPermission: () => void;
   onOpenBankStatement: (bank: BankAccount, txList: Transaction[]) => void;
+  onOpenAddBank?: () => void;
+  onEditBank?: (bank: BankAccount) => void;
 }
 
 const BANK_COLORS = ['#0D9488', '#0284C7', '#DC2626', '#D97706', '#4F46E5', '#0F172A'];
@@ -80,6 +83,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   onOpenManualTx,
   onRequestSmsPermission,
   onOpenBankStatement,
+  onOpenAddBank,
+  onEditBank,
 }) => {
   const [subTab, setSubTab] = useState<'ledger' | 'senders'>('ledger');
   const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdrawal' | 'pending'>('all');
@@ -246,7 +251,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
       {subTab === 'ledger' ? (
         <div className="space-y-5">
           {/* Swipeable Fintech Bank Selector Carousel */}
-          <div className="flex items-stretch gap-3 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar -mx-2 px-2 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0">
             {banks.map((bank) => {
               const active = bank.id === activeBank?.id;
               return (
@@ -293,7 +298,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowAddBank(!showAddBank)}
+              onClick={() => (onOpenAddBank ? onOpenAddBank() : setShowAddBank(!showAddBank))}
               className="snap-start min-w-[140px] p-4 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 flex flex-col items-center justify-center gap-2 text-xs font-bold shrink-0 transition-colors"
             >
               <Plus className="w-5 h-5" />
@@ -466,6 +471,17 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     <FileText className="w-3.5 h-3.5" />
                     <span>خروجی پی‌دی‌اف و ارسال</span>
                   </button>
+
+                  {onEditBank && (
+                    <button
+                      type="button"
+                      onClick={() => onEditBank(activeBank)}
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500 flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-teal-600" />
+                      <span>ویرایش / سرشماره</span>
+                    </button>
+                  )}
 
                   {banks.length > 1 && (
                     <button

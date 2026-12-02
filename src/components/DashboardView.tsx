@@ -46,6 +46,7 @@ import {
   formatJalaliDate,
   formatJalaliDateTime,
   getCurrentJalali,
+  getLocalDateYmd,
   isoToJalali,
   JALALI_MONTHS,
   toEnglishDigits,
@@ -76,6 +77,9 @@ interface DashboardViewProps {
   onQuickCategorize: (txId: string, categoryId: string) => void;
   onOpenCategorize: (tx: Transaction) => void;
   onOpenSmsImport: () => void;
+  onOpenSmsDiscovery?: () => void;
+  onOpenAddBank?: () => void;
+  onEditBank?: (bank: BankAccount) => void;
   onOpenManualTx: () => void;
   onOpenVoiceModal: () => void;
   onOpenReceiptModal: () => void;
@@ -117,6 +121,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onQuickCategorize,
   onOpenCategorize,
   onOpenSmsImport,
+  onOpenSmsDiscovery,
+  onOpenAddBank,
+  onEditBank,
   onOpenManualTx,
   onOpenVoiceModal,
   onOpenReceiptModal,
@@ -142,10 +149,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     `${currentJ.jd} ${JALALI_MONTHS[currentJ.jm - 1]} ${currentJ.jy}`
   );
 
-  const todayIsoDate = new Date().toISOString().slice(0, 10);
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterdayIsoDate = yesterdayDate.toISOString().slice(0, 10);
+  const todayIsoDate = getLocalDateYmd();
+  const yesterdayIsoDate = getLocalDateYmd(-1);
 
   const scopedTransactions = useMemo(() => {
     if (scopeFilter === 'all') return transactions;
@@ -282,16 +287,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
             سلام، {profile.fullName || 'کاربر عزیز'}
           </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
-              <span>{todayFormatted}</span>
-              {profile.businessName && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">{profile.businessName}</span>
-                </>
-              )}
-            </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
+            <span>{todayFormatted}</span>
+            {profile.businessName && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{profile.businessName}</span>
+              </>
+            )}
           </div>
+        </div>
 
           <div className="flex items-center gap-2 shrink-0">
             {/* Personal vs Company Scope Switcher */}
@@ -853,18 +858,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Swipeable Modern Bank Cards Carousel */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between gap-2 px-1">
           <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
             کارت‌ها و حساب‌های من
           </h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('banks')}
-            className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-0.5"
-          >
-            <span>مدیریت همه</span>
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2.5">
+            {onOpenAddBank && (
+              <button
+                type="button"
+                onClick={onOpenAddBank}
+                className="h-7 px-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-100 flex items-center gap-1"
+              >
+                <Plus className="w-3 h-3" />
+                <span>بانک و سرشماره</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('banks')}
+              className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-0.5"
+            >
+              <span>مدیریت همه</span>
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         {banks.length === 0 ? (
@@ -874,33 +891,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 هنوز حساب بانکی یا صندوق نقدی ثبت نشده است
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                برای رصد موجودی و دریافت خودکار پیامک‌های بانکی، اولین کارت یا حساب بانکی خود را اضافه کنید.
+                همین‌جا بانک، نام صاحب حساب و سرشماره پیامک را تعریف کنید یا از پیامک‌ها خودکار تشخیص دهید.
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('banks')}
-              className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>افزودن اولین حساب بانکی</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenSmsDiscovery && (
+                <button
+                  type="button"
+                  onClick={onOpenSmsDiscovery}
+                  className="h-10 px-3.5 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <span>تشخیص خودکار از پیامک</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (onOpenAddBank ? onOpenAddBank() : onNavigate('banks'))}
+                className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>تعریف بانک و سرشماره</span>
+              </button>
+            </div>
           </div>
         ) : (
-          <div className="flex items-stretch gap-3 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-2 snap-x snap-mandatory no-scrollbar -mx-2 px-2 sm:-mx-4 sm:px-4 lg:mx-0 lg:px-0">
             {banks.map((bank) => {
               const balance = getBankBalance(bank.id);
               const bankPending = transactions.filter(
                 (t) => t.bankId === bank.id && t.categoryId === null
               ).length;
               return (
-                <button
+                <div
                   key={bank.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onNavigate('banks', bank.id)}
-                  className="snap-start min-w-[224px] sm:min-w-[240px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] p-4 text-right flex flex-col justify-between gap-4 hover:border-teal-500/60 active:scale-[0.98] transition-all shrink-0"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onNavigate('banks', bank.id);
+                    }
+                  }}
+                  className="snap-start min-w-[224px] sm:min-w-[240px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] p-4 text-right flex flex-col justify-between gap-3.5 hover:border-teal-500/60 active:scale-[0.98] transition-all shrink-0 cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className="w-9 h-9 rounded-2xl flex items-center justify-center text-white shrink-0"
@@ -916,6 +951,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                           {bank.name}
                         </div>
+                        {bank.accountHolderName && (
+                          <div className="text-[10px] font-semibold text-teal-700 dark:text-teal-400 truncate">
+                            {bank.accountHolderName}
+                          </div>
+                        )}
                         <div className="text-[11px] text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
                           {!bank.isCash && <CreditCard className="w-3 h-3" />}
                           <span dir="ltr">
@@ -928,6 +968,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </div>
                       </div>
                     </div>
+
+                    {onEditBank && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditBank(bank);
+                        }}
+                        className="h-7 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-700 shrink-0"
+                        title="ویرایش بانک، سرشماره و الگوی پیامک"
+                      >
+                        سرشماره
+                      </button>
+                    )}
                   </div>
 
                   <div>
@@ -943,7 +997,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

@@ -13,6 +13,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { BanksAndSmsView } from './components/BanksAndSmsView';
+import { BankSetupModal, type BankSetupSavePayload } from './components/BankSetupModal';
 import { BusinessView } from './components/BusinessView';
 import { CategorizeModal } from './components/CategorizeModal';
 import { DashboardView } from './components/DashboardView';
@@ -68,7 +69,7 @@ import {
   DEFAULT_GITHUB_REPO,
   type GithubUpdateCheckResult,
 } from './utils/appUpdater';
-import { formatCurrency, getTodayIsoLocal, toPersianDigits } from './utils/jalali';
+import { formatCurrency, getLocalDateYmd, getTodayIsoLocal, toPersianDigits } from './utils/jalali';
 import {
   downloadTextFile,
   isRunningInAndroidApk,
@@ -210,6 +211,10 @@ export default function App() {
     open: boolean;
     tab: 'standard' | 'yarn';
   }>({ open: false, tab: 'standard' });
+  const [bankSetupModal, setBankSetupModal] = useState<{
+    open: boolean;
+    editingBank?: BankAccount | null;
+  }>({ open: false, editingBank: null });
   const [categorizingTx, setCategorizingTx] = useState<Transaction | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -257,6 +262,10 @@ export default function App() {
     }
     if (voiceReceiptModal.open) {
       setVoiceReceiptModal((s) => ({ ...s, open: false }));
+      return 'handled';
+    }
+    if (bankSetupModal.open) {
+      setBankSetupModal({ open: false, editingBank: null });
       return 'handled';
     }
     if (showManualTxModal) {
@@ -313,6 +322,7 @@ export default function App() {
     statementModal.open,
     categorizingTx,
     voiceReceiptModal.open,
+    bankSetupModal.open,
     showManualTxModal,
     showSmsDiscoveryModal,
     showSmsImportModal,
@@ -407,7 +417,7 @@ export default function App() {
         ...prev.assetRates,
         usdToman: res.rates.usd,
         gold18kToman: res.rates.gold18k,
-        updatedAt: new Date().toISOString().slice(0, 10),
+        updatedAt: getLocalDateYmd(),
       },
     }));
     showToast(`نرخ زنده طلا و دلار از alanchand.com بروز شد.`);
@@ -427,7 +437,7 @@ export default function App() {
             ...prev.assetRates,
             usdToman: rateRes.rates.usd,
             gold18kToman: rateRes.rates.gold18k,
-            updatedAt: new Date().toISOString().slice(0, 10),
+            updatedAt: getLocalDateYmd(),
           },
         }));
       }
@@ -587,7 +597,7 @@ export default function App() {
     if (!data.reminders.enabled) return;
     const interval = setInterval(() => {
       const now = new Date();
-      const todayStr = now.toISOString().slice(0, 10);
+      const todayStr = getLocalDateYmd();
       const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
         now.getMinutes()
       ).padStart(2, '0')}`;
@@ -616,7 +626,7 @@ export default function App() {
     if (data.reminders.notifyOnObligations === false) return;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const todayStr = today.toISOString().slice(0, 10);
+    const todayStr = getLocalDateYmd();
     if (data.reminders.lastObligationAlertDate === todayStr) return;
 
     const urgent = data.obligations.filter((o) => {
@@ -719,7 +729,7 @@ export default function App() {
   const handleDownloadBackup = () => {
     const json = JSON.stringify(data, null, 2);
     const ok = downloadTextFile(
-      `hesabdari-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `hesabdari-backup-${getLocalDateYmd()}.json`,
       json,
       'application/json'
     );
@@ -742,7 +752,7 @@ export default function App() {
         ...prev.assetRates,
         gold18kToman: payload.portfolioRates.gold18k,
         usdToman: payload.portfolioRates.usd,
-        updatedAt: new Date().toISOString().slice(0, 10),
+        updatedAt: getLocalDateYmd(),
       },
       reminders: payload.reminders,
     }));
@@ -1144,6 +1154,97 @@ export default function App() {
     showToast(`حساب «${created.name}» اضافه شد.`);
   };
 
+  const handleSaveBankSetup = (payload: BankSetupSavePayload) => {
+    const targetBankId = payload.bankId || `bank-${Date.now()}`;
+    setData((prev) => {
+      const cleanAcc = payload.accountNumber?.trim() || undefined;
+      let nextBanks: BankAccount[];
+
+      if (payload.bankId) {
+        nextBanks = prev.banks.map((b) => {
+          if (b.id !== targetBankId) return b;
+          const existingSubs = [...(b.subAccounts || [])];
+          if (cleanAcc) {
+            const normAcc = normalizeAccountToken(cleanAcc);
+            const hasSub = existingSubs.some(
+              (s) => normalizeAccountToken(s.accountNumber) === normAcc
+            );
+            if (!hasSub) {
+              existingSubs.push({ accountNumber: cleanAcc, monitored: true });
+            }
+          }
+          return {
+            ...b,
+            name: payload.name,
+            accountHolderName: payload.accountHolderName,
+            cardLast4: payload.cardLast4,
+            accountNumber: cleanAcc,
+            initialBalance: payload.initialBalance,
+            accentColor: payload.accentColor,
+            isCash: payload.isCash,
+            smsUnit: payload.smsUnit,
+            smsPatternHint: payload.smsPatternHint,
+            subAccounts: existingSubs,
+          };
+        });
+      } else {
+        const created: BankAccount = {
+          id: targetBankId,
+          name: payload.name,
+          accountHolderName: payload.accountHolderName,
+          cardLast4: payload.cardLast4,
+          accountNumber: cleanAcc,
+          monitored: true,
+          subAccounts: cleanAcc ? [{ accountNumber: cleanAcc, monitored: true }] : [],
+          initialBalance: payload.initialBalance,
+          accentColor: payload.accentColor,
+          isCash: payload.isCash,
+          smsUnit: payload.smsUnit,
+          smsPatternHint: payload.smsPatternHint,
+        };
+        nextBanks = [...prev.banks, created];
+      }
+
+      const existingBankRules = prev.senderRules.filter((r) => r.bankId === targetBankId);
+      const preservedIgnored = Array.from(
+        new Set(existingBankRules.flatMap((r) => r.ignoredAccounts || []))
+      );
+      const otherRules = prev.senderRules.filter((r) => r.bankId !== targetBankId);
+
+      let nextRules = [...otherRules];
+      if (!payload.isCash && payload.senderIdentifier.trim()) {
+        const primaryRule = existingBankRules[0];
+        nextRules.push({
+          id: primaryRule?.id || `rule-${Date.now()}`,
+          senderIdentifier: payload.senderIdentifier.trim(),
+          label: `پیامک ${payload.name}`,
+          matchMode: primaryRule?.matchMode || 'contains',
+          bankId: targetBankId,
+          smsUnit: payload.smsUnit,
+          enabled: true,
+          detectedBankName: payload.name,
+          ignoredAccounts: preservedIgnored.length > 0 ? preservedIgnored : undefined,
+          depositKeywords: payload.depositKeywords.length > 0 ? payload.depositKeywords : undefined,
+          withdrawalKeywords:
+            payload.withdrawalKeywords.length > 0 ? payload.withdrawalKeywords : undefined,
+        });
+      }
+
+      return {
+        ...prev,
+        banks: nextBanks,
+        senderRules: nextRules,
+      };
+    });
+
+    setSelectedBankId(targetBankId);
+    showToast(
+      payload.bankId
+        ? `تنظیمات بانک و سرشماره «${payload.name}» بروزرسانی شد.`
+        : `بانک و سرشماره «${payload.name}» با موفقیت ثبت شد.`
+    );
+  };
+
   const handleDeleteBank = (bankId: string) => {
     setData((prev) => {
       const remaining = prev.banks.filter((b) => b.id !== bankId);
@@ -1419,7 +1520,7 @@ export default function App() {
         ...prev.assetRates,
         gold18kToman: portfolioRates.gold18k,
         usdToman: portfolioRates.usd,
-        updatedAt: new Date().toISOString().slice(0, 10),
+        updatedAt: getLocalDateYmd(),
       },
     }));
     showToast('نرخ روز بازار بروزرسانی شد و سود/زیان پرتفوی مجدداً محاسبه گردید.');
@@ -1720,6 +1821,15 @@ export default function App() {
     settings: 'تنظیمات و پشتیبان‌گیری',
   };
 
+  const mobilePageTitleMap: Record<NavTab, string> = {
+    dashboard: 'حسابداری من',
+    banks: 'بانک و پیامک',
+    obligations: 'چک و تسهیلات',
+    reports: 'گزارش‌ها',
+    business: 'فروش و طلا',
+    settings: 'تنظیمات',
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
       {/* Desktop Sidebar (RTL Right Side) */}
@@ -1799,37 +1909,37 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Compact Sticky Top App Bar */}
-        <header className="no-print sticky top-0 z-30 h-[52px] lg:h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800 px-4 lg:px-8 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="no-print sticky top-0 z-30 h-[52px] lg:h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800 px-2.5 sm:px-4 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0">
             <img
               src="./pwa-192x192.png"
               alt="حسابداری کوچک من"
               className="lg:hidden w-8 h-8 rounded-lg shadow-sm shrink-0 ring-1 ring-emerald-900/15"
             />
-            <span className="lg:hidden text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
-              {activeTab === 'dashboard' ? 'حسابداری کوچک من' : pageTitleMap[activeTab]}
+            <span className="lg:hidden text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
+              {mobilePageTitleMap[activeTab]}
             </span>
             <h2 className="hidden lg:block text-base font-extrabold text-slate-900 dark:text-white truncate">
               {pageTitleMap[activeTab]}
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowConverterModal({ open: true, tab: 'standard' })}
-              className="min-h-[40px] px-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors"
+              className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors"
               title="تبدیل واحدهای استاندارد و نمرات نخ"
               aria-label="تبدیل واحدها و نمرات نخ"
             >
               <ArrowLeftRight className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-              <span className="text-[11px] font-extrabold">تبدیل</span>
+              <span className="hidden min-[410px]:inline text-[11px] font-extrabold">تبدیل</span>
             </button>
 
             <button
               type="button"
               onClick={handleTestNotification}
-              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+              className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-2xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
               title="ارسال نوتیف یادآور ثبت سند"
               aria-label="یادآور ثبت سند"
             >
@@ -1839,7 +1949,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('obligations')}
-              className={`relative lg:hidden min-h-[40px] min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
+              className={`relative lg:hidden min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
                 activeTab === 'obligations'
                   ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1858,7 +1968,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('settings')}
-              className={`lg:hidden min-h-[40px] min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
+              className={`lg:hidden min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
                 activeTab === 'settings'
                   ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1882,7 +1992,7 @@ export default function App() {
 
         {/* Future Ad Banner Slot (Only when Connected Mode + Ads Enabled) */}
         {data.connection.mode === 'connected' && data.connection.adsEnabled && (
-          <div className="no-print w-full max-w-7xl mx-auto px-4 lg:px-8 pt-4">
+          <div className="no-print w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 pt-4">
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-center text-xs text-slate-500">
               جایگاه تبلیغات متصل به سایت ({data.connection.siteUrl || 'آدرس سرور تنظیم نشده'})
             </div>
@@ -1890,7 +2000,7 @@ export default function App() {
         )}
 
         {/* Smooth Page Viewport */}
-        <main className="no-print flex-1 w-full max-w-7xl mx-auto px-4 lg:px-8 py-5 lg:py-6">
+        <main className="no-print flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 py-3.5 sm:py-5 lg:py-6">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeTab}
@@ -1943,6 +2053,9 @@ export default function App() {
                   onSettleObligation={handleSettleObligation}
                   onRequestSmsPermission={() => setShowPermissionModal(true)}
                   onDeleteTransaction={handleDeleteTransaction}
+                  onOpenAddBank={() => setBankSetupModal({ open: true, editingBank: null })}
+                  onEditBank={(bank) => setBankSetupModal({ open: true, editingBank: bank })}
+                  onOpenSmsDiscovery={() => setShowSmsDiscoveryModal(true)}
                   onNavigate={handleNavigate}
                 />
               )}
@@ -1959,6 +2072,8 @@ export default function App() {
                   smsPermission={data.smsPermission}
                   getBankBalance={getBankBalance}
                   onAddBank={handleAddBank}
+                  onOpenAddBank={() => setBankSetupModal({ open: true, editingBank: null })}
+                  onEditBank={(bank) => setBankSetupModal({ open: true, editingBank: bank })}
                   onDeleteBank={handleDeleteBank}
                   onAddSubAccount={handleSetSubAccountMonitoring}
                   onToggleSubAccountMonitoring={handleToggleSubAccountMonitoring}
@@ -2208,6 +2323,7 @@ export default function App() {
         categories={data.categories}
         displayCurrency={data.displayCurrency}
         defaultBankId={selectedBankId}
+        connectedSiteUrl={data.connection.mode === 'connected' ? data.connection.siteUrl : ''}
         onSaveTransaction={handleSaveVoiceOrReceiptTx}
         onClose={() => setVoiceReceiptModal((s) => ({ ...s, open: false }))}
       />
@@ -2310,6 +2426,20 @@ export default function App() {
         defaultBankId={selectedBankId}
         onAdd={handleAddManualTx}
         onClose={() => setShowManualTxModal(false)}
+      />
+
+      <BankSetupModal
+        open={bankSetupModal.open}
+        editingBank={bankSetupModal.editingBank}
+        existingRules={data.senderRules}
+        allBanks={data.banks}
+        displayCurrency={data.displayCurrency}
+        smsPermission={data.smsPermission}
+        appInstallTimestamp={data.app_install_timestamp}
+        onRequestSmsPermission={() => setShowPermissionModal(true)}
+        onOpenFullSmsDiscovery={() => setShowSmsDiscoveryModal(true)}
+        onSaveBank={handleSaveBankSetup}
+        onClose={() => setBankSetupModal({ open: false, editingBank: null })}
       />
 
       {/* Sleek Floating Toast */}

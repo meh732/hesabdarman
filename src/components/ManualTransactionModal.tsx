@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Briefcase, User, X } from 'lucide-react';
 import type {
   BankAccount,
@@ -44,6 +44,20 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(getTodayIsoLocal());
+
+  useEffect(() => {
+    if (!open) return;
+    setDate(getTodayIsoLocal());
+    setBankId((prev) => {
+      if (defaultBankId && banks.some((b) => b.id === defaultBankId)) {
+        return defaultBankId;
+      }
+      if (prev && banks.some((b) => b.id === prev)) {
+        return prev;
+      }
+      return banks[0]?.id || '';
+    });
+  }, [open, defaultBankId, banks]);
 
   if (!open) return null;
 

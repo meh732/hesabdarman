@@ -2,6 +2,7 @@ package ir.hesabdar.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -22,6 +23,7 @@ import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.Settings
 import android.provider.Telephony
+import android.speech.RecognizerIntent
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
@@ -54,6 +56,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraUri: Uri? = null
+    private var pendingFileChooserParams: WebChromeClient.FileChooserParams? = null
+    private var pendingInstallApkUri: Uri? = null
 
     companion object {
         const val PREFS_NAME = "hesabdari_native_prefs"
@@ -84,13 +89,14 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
-    private val audioPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
+    private val webPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
         val req = pendingPermissionRequest
         pendingPermissionRequest = null
         if (req != null) {
-            if (granted) {
+            val allGranted = perms.values.all { it }
+            if (allGranted) {
                 req.grant(req.resources)
             } else {
                 req.deny()
@@ -98,12 +104,80 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val cameraForChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        launchFileChooserIntent(includeCamera = granted)
+    }
+
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val uri = result.data?.data
-        filePathCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+        val callback = filePathCallback
         filePathCallback = null
+        val camUri = pendingCameraUri
+        pendingCameraUri = null
+        if (callback == null) return@registerForActivityResult
+
+        if (result.resultCode != Activity.RESULT_OK) {
+            callback.onReceiveValue(null)
+            return@registerForActivityResult
+        }
+
+        val uris = mutableListOf<Uri>()
+        val clip = result.data?.clipData
+        if (clip != null && clip.itemCount > 0) {
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { uris.add(it) }
+            }
+        }
+        result.data?.data?.let { if (!uris.contains(it)) uris.add(it) }
+        if (uris.isEmpty() && camUri != null) {
+            uris.add(camUri)
+        }
+        callback.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
+    }
+
+    private val speechRecognizerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val text = matches?.firstOrNull()?.trim() ?: ""
+            if (text.isNotEmpty()) {
+                val esc = JSONObject.quote(text)
+                runOnUiThread {
+                    if (this::webView.isInitialized) {
+                        webView.evaluateJavascript(
+                            "window.onAndroidVoiceResult && window.onAndroidVoiceResult($esc);",
+                            null
+                        )
+                    }
+                }
+            } else {
+                dispatchVoiceError("صدایی تشخیص داده نشد؛ لطفاً دوباره صحبت کنید.")
+            }
+        } else {
+            dispatchVoiceError("تشخیص صوت لغو شد یا صدایی دریافت نشد.")
+        }
+    }
+
+    private val unknownSourcesLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        val uri = pendingInstallApkUri
+        pendingInstallApkUri = null
+        if (uri != null) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                launchApkInstaller(uri)
+            } else {
+                dispatchUpdateProgress(
+                    "error",
+                    0,
+                    "مجوز نصب از منابع ناشناس داده نشد؛ فایل در پوشه دانلود گوشی ذخیره شد."
+                )
+            }
+        }
     }
 
     /**
@@ -247,32 +321,55 @@ class MainActivity : AppCompatActivity() {
                 filePathCallback: ValueCallback<Array<Uri>>?,
                 fileChooserParams: FileChooserParams?
             ): Boolean {
+                this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
-                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
+                this@MainActivity.pendingFileChooserParams = fileChooserParams
+                this@MainActivity.pendingCameraUri = null
+
+                val accepts = fileChooserParams?.acceptTypes?.joinToString(",")?.lowercase(Locale.US) ?: ""
+                val wantsImage = fileChooserParams?.isCaptureEnabled == true ||
+                    accepts.contains("image") ||
+                    accepts.isBlank() ||
+                    accepts.contains("*/*")
+
+                if (wantsImage) {
+                    if (ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        launchFileChooserIntent(includeCamera = true)
+                    } else {
+                        cameraForChooserLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                } else {
+                    launchFileChooserIntent(includeCamera = false)
                 }
-                fileChooserLauncher.launch(intent)
                 return true
             }
 
             override fun onPermissionRequest(request: PermissionRequest?) {
                 if (request == null) return
-                val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                if (wantsAudio) {
-                    if (ContextCompat.checkSelfPermission(
-                            this@MainActivity,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
-                    ) {
-                        request.grant(request.resources)
-                    } else {
-                        pendingPermissionRequest?.deny()
-                        pendingPermissionRequest = request
-                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                } else {
+                val needed = mutableListOf<String>()
+                if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    needed.add(Manifest.permission.RECORD_AUDIO)
+                }
+                if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+                    needed.add(Manifest.permission.CAMERA)
+                }
+                if (needed.isEmpty()) {
                     request.deny()
+                    return
+                }
+                val missing = needed.filter {
+                    ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED
+                }
+                if (missing.isEmpty()) {
+                    request.grant(request.resources)
+                } else {
+                    pendingPermissionRequest?.deny()
+                    pendingPermissionRequest = request
+                    webPermissionLauncher.launch(missing.toTypedArray())
                 }
             }
         }
@@ -321,6 +418,92 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun launchFileChooserIntent(includeCamera: Boolean) {
+        val params = pendingFileChooserParams
+        pendingFileChooserParams = null
+
+        var cameraIntent: Intent? = null
+        if (includeCamera) {
+            try {
+                val captureDir = File(cacheDir, "receipt_captures").apply { mkdirs() }
+                val photoFile = File.createTempFile("receipt_", ".jpg", captureDir)
+                val photoUri = FileProvider.getUriForFile(
+                    this,
+                    "$packageName.fileprovider",
+                    photoFile
+                )
+                val probeIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                    putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                if (probeIntent.resolveActivity(packageManager) != null) {
+                    pendingCameraUri = photoUri
+                    cameraIntent = probeIntent
+                }
+            } catch (_: Exception) {
+                pendingCameraUri = null
+            }
+        }
+
+        val contentIntent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+
+        if (params?.isCaptureEnabled == true && cameraIntent != null) {
+            try {
+                fileChooserLauncher.launch(cameraIntent)
+                return
+            } catch (_: Exception) {
+                pendingCameraUri = null
+            }
+        }
+
+        val finalIntent = if (cameraIntent != null) {
+            Intent(Intent.ACTION_CHOOSER).apply {
+                putExtra(Intent.EXTRA_INTENT, contentIntent)
+                putExtra(Intent.EXTRA_TITLE, "انتخاب تصویر رسید یا گرفتن عکس")
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+            }
+        } else {
+            contentIntent
+        }
+
+        try {
+            fileChooserLauncher.launch(finalIntent)
+        } catch (_: Exception) {
+            pendingCameraUri = null
+            filePathCallback?.onReceiveValue(null)
+            filePathCallback = null
+        }
+    }
+
+    private fun dispatchVoiceError(message: String) {
+        val esc = JSONObject.quote(message)
+        runOnUiThread {
+            if (this::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.onAndroidVoiceError && window.onAndroidVoiceError($esc);",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun launchApkInstaller(apkUri: Uri) {
+        try {
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (_: Exception) {
+            dispatchUpdateProgress("error", 0, "امکان باز کردن نصب‌کننده اندروید وجود نداشت.")
         }
     }
 
@@ -438,6 +621,35 @@ class MainActivity : AppCompatActivity() {
         fun requestNotificationPermission() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        @JavascriptInterface
+        fun startNativeVoiceRecognition(): Boolean {
+            return try {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                    )
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
+                    putExtra(
+                        RecognizerIntent.EXTRA_PROMPT,
+                        "مبلغ و شرح تراکنش را به فارسی بگویید..."
+                    )
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                }
+                if (intent.resolveActivity(packageManager) == null) {
+                    false
+                } else {
+                    runOnUiThread {
+                        speechRecognizerLauncher.launch(intent)
+                    }
+                    true
+                }
+            } catch (_: Exception) {
+                false
             }
         }
 
@@ -639,9 +851,9 @@ class MainActivity : AppCompatActivity() {
         fun fetchGithubLatestRelease(repoSlug: String): String {
             val cleanRepo = repoSlug.trim().trim('/')
             if (!cleanRepo.contains('/')) return ""
-            val targetUrl = "https://api.github.com/repos/$cleanRepo/releases/latest"
-            return try {
-                val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+            val latestUrl = "https://api.github.com/repos/$cleanRepo/releases/latest"
+            try {
+                val conn = (URL(latestUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 8000
@@ -649,7 +861,26 @@ class MainActivity : AppCompatActivity() {
                     setRequestProperty("Accept", "application/vnd.github+json")
                 }
                 if (conn.responseCode in 200..299) {
-                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }
+                conn.disconnect()
+            } catch (_: Exception) {
+                // Fall back to releases list
+            }
+
+            return try {
+                val listUrl = "https://api.github.com/repos/$cleanRepo/releases?per_page=1"
+                val conn2 = (URL(listUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("User-Agent", "HesabdariKochakMan-Android")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                if (conn2.responseCode in 200..299) {
+                    val arrRaw = conn2.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val arr = JSONArray(arrRaw)
+                    if (arr.length() > 0) arr.getJSONObject(0).toString() else ""
                 } else {
                     ""
                 }
@@ -732,21 +963,20 @@ class MainActivity : AppCompatActivity() {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                             !packageManager.canRequestPackageInstalls()
                         ) {
+                            pendingInstallApkUri = apkUri
+                            dispatchUpdateProgress(
+                                "installing",
+                                100,
+                                "لطفاً مجوز «نصب از منابع ناشناس» را فعال کنید تا نصب آغاز شود..."
+                            )
                             val permIntent = Intent(
                                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                 Uri.parse("package:$packageName")
-                            ).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(permIntent)
+                            )
+                            unknownSourcesLauncher.launch(permIntent)
+                        } else {
+                            launchApkInstaller(apkUri)
                         }
-
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(apkUri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(installIntent)
                     }
                 } catch (_: Exception) {
                     dispatchUpdateProgress("error", 0, "خطا در دانلود یا اجرای فایل نصب APK.")

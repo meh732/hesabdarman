@@ -126,7 +126,7 @@ export default defineConfig(() => {
           target: 'https://alanchand.com',
           changeOrigin: true,
           rewrite: () =>
-            '/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,x.usdt',
+            '/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,c.aed,x.usdt',
         },
         '/api/alanchand-html': {
           target: 'https://alanchand.com',

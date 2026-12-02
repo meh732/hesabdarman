@@ -1,16 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   Briefcase,
   Camera,
   Check,
+  Image as ImageIcon,
   Loader2,
   Mic,
   MicOff,
   Sparkles,
-  Upload,
   User,
+  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -22,7 +23,9 @@ import type {
   TransactionType,
 } from '../types';
 import { getTodayIsoLocal, toEnglishDigits } from '../utils/jalali';
+import { isRunningInAndroidApk } from '../utils/notifications';
 import { parsePersianVoiceTextOffline } from '../utils/persianVoiceParser';
+import { extractSmsPatternSuggestion } from '../utils/smsParser';
 
 interface VoiceAndReceiptModalProps {
   open: boolean;
@@ -31,6 +34,7 @@ interface VoiceAndReceiptModalProps {
   categories: TransactionCategory[];
   displayCurrency: DisplayCurrency;
   defaultBankId?: string;
+  connectedSiteUrl?: string;
   onSaveTransaction: (payload: {
     bankId: string;
     type: TransactionType;
@@ -48,6 +52,7 @@ interface SpeechRecognitionEventLike {
   results: {
     length: number;
     [index: number]: {
+      isFinal?: boolean;
       [index: number]: { transcript: string };
     };
   };
@@ -70,6 +75,65 @@ const SAMPLE_VOICE_PHRASES = [
   '۲ میلیون و ۵۰۰ هزار تومان فروش به مشتری واریز به ملت',
 ];
 
+function resolveAiEndpoint(path: string, connectedSiteUrl?: string): string | null {
+  const cleanSite = (connectedSiteUrl || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\//i.test(cleanSite)) {
+    return `${cleanSite}${path}`;
+  }
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname } = window.location;
+    if (protocol === 'file:' || hostname === 'appassets.androidplatform.net') {
+      return null;
+    }
+  }
+  return path;
+}
+
+async function compressImageFileToJpegDataUrl(file: File, maxDim = 1400): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('خطا در خواندن فایل تصویر'));
+    reader.readAsDataURL(file);
+  });
+
+  if (typeof document === 'undefined') return rawDataUrl;
+
+  return new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          resolve(rawDataUrl);
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+        resolve(compressed && compressed.startsWith('data:image/') ? compressed : rawDataUrl);
+      } catch {
+        resolve(rawDataUrl);
+      }
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
+}
+
 export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
   open,
   initialTab,
@@ -77,11 +141,13 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
   categories,
   displayCurrency,
   defaultBankId,
+  connectedSiteUrl,
   onSaveTransaction,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'voice' | 'receipt'>(initialTab);
   const [transcript, setTranscript] = useState('');
+  const [receiptTextFallback, setReceiptTextFallback] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -100,65 +166,142 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const activeStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef(false);
+
+  const stopAllAudioCapture = useCallback(() => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // Ignore
+    }
+    recognitionRef.current = null;
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    } catch {
+      // Ignore
+    }
+    mediaRecorderRef.current = null;
+    if (activeStreamRef.current) {
+      activeStreamRef.current.getTracks().forEach((t) => t.stop());
+      activeStreamRef.current = null;
+    }
+    setIsListening(false);
+    setIsRecordingAudio(false);
+  }, []);
 
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setActiveTab(initialTab);
       setErrorMsg(null);
       setStatusMsg(null);
       setBankId(defaultBankId || banks[0]?.id || '');
-    } else {
-      recognitionRef.current?.stop();
+      setCategoryId(categories[0]?.id || '');
+    } else if (!open && wasOpenRef.current) {
+      stopAllAudioCapture();
+    }
+    wasOpenRef.current = open;
+  }, [open, initialTab, defaultBankId, banks, categories, stopAllAudioCapture]);
+
+  // Ensure bankId stays valid if banks list changes while modal is open
+  useEffect(() => {
+    if (!open) return;
+    if (banks.length > 0 && !banks.some((b) => b.id === bankId)) {
+      setBankId(defaultBankId || banks[0].id);
+    }
+  }, [open, banks, bankId, defaultBankId]);
+
+  const applyParsedFields = useCallback(
+    (parsed: {
+      amountToman?: number;
+      type?: TransactionType;
+      bankId?: string;
+      categoryId?: string;
+      scope?: TransactionScope;
+      note?: string;
+    }) => {
+      if (typeof parsed.amountToman === 'number' && parsed.amountToman > 0) {
+        const displayVal =
+          displayCurrency === 'rial' ? parsed.amountToman * 10 : parsed.amountToman;
+        setAmountInput(String(displayVal));
+      }
+      if (parsed.type === 'deposit' || parsed.type === 'withdrawal') {
+        setType(parsed.type);
+      }
+      if (parsed.bankId && banks.some((b) => b.id === parsed.bankId)) {
+        setBankId(parsed.bankId);
+      }
+      if (parsed.categoryId && categories.some((c) => c.id === parsed.categoryId)) {
+        setCategoryId(parsed.categoryId);
+      }
+      if (parsed.scope === 'personal' || parsed.scope === 'company') {
+        setScope(parsed.scope);
+      }
+      if (typeof parsed.note === 'string' && parsed.note.trim()) {
+        setNote(parsed.note.trim());
+      }
+    },
+    [banks, categories, displayCurrency]
+  );
+
+  const handleOfflineVoiceParse = useCallback(
+    (text: string) => {
+      const result = parsePersianVoiceTextOffline(text, banks, categories);
+      applyParsedFields(result);
+      setStatusMsg('متن گفتاری به صورت آفلاین و آنی تحلیل شد. در صورت نیاز اصلاح و ذخیره کنید.');
+    },
+    [applyParsedFields, banks, categories]
+  );
+
+  // Listen to Android Native Speech Recognizer results when open inside APK
+  useEffect(() => {
+    if (!open) return;
+    window.onAndroidVoiceResult = (spokenText: string) => {
       setIsListening(false);
-    }
-  }, [open, initialTab, defaultBankId, banks]);
+      setErrorMsg(null);
+      setTranscript(spokenText);
+      handleOfflineVoiceParse(spokenText);
+    };
+    window.onAndroidVoiceError = (message: string) => {
+      setIsListening(false);
+      setErrorMsg(message || 'تشخیص صوت انجام نشد؛ می‌توانید جمله را تایپ کنید.');
+    };
+    return () => {
+      delete window.onAndroidVoiceResult;
+      delete window.onAndroidVoiceError;
+    };
+  }, [open, handleOfflineVoiceParse]);
 
-  const applyParsedFields = (parsed: {
-    amountToman?: number;
-    type?: TransactionType;
-    bankId?: string;
-    categoryId?: string;
-    scope?: TransactionScope;
-    note?: string;
-  }) => {
-    if (typeof parsed.amountToman === 'number' && parsed.amountToman > 0) {
-      const displayVal =
-        displayCurrency === 'rial' ? parsed.amountToman * 10 : parsed.amountToman;
-      setAmountInput(String(displayVal));
-    }
-    if (parsed.type === 'deposit' || parsed.type === 'withdrawal') {
-      setType(parsed.type);
-    }
-    if (parsed.bankId && banks.some((b) => b.id === parsed.bankId)) {
-      setBankId(parsed.bankId);
-    }
-    if (parsed.categoryId && categories.some((c) => c.id === parsed.categoryId)) {
-      setCategoryId(parsed.categoryId);
-    }
-    if (parsed.scope === 'personal' || parsed.scope === 'company') {
-      setScope(parsed.scope);
-    }
-    if (typeof parsed.note === 'string' && parsed.note.trim()) {
-      setNote(parsed.note.trim());
-    }
-  };
-
-  const handleOfflineVoiceParse = (text: string) => {
-    const result = parsePersianVoiceTextOffline(text, banks, categories);
-    applyParsedFields(result);
-    setStatusMsg('متن گفتاری به صورت آفلاین و آنی تحلیل شد. در صورت نیاز اصلاح و ذخیره کنید.');
-  };
-
-  const handleAiVoiceParse = async (textOverride?: string, audioBase64?: string, mimeType?: string) => {
+  const handleAiVoiceParse = async (
+    textOverride?: string,
+    audioBase64?: string,
+    mimeType?: string
+  ) => {
     const cleanText = (textOverride ?? transcript).trim();
     if (!cleanText && !audioBase64) return;
+
+    const endpoint = resolveAiEndpoint('/api/ai/parse-voice', connectedSiteUrl);
+    if (!endpoint) {
+      if (cleanText) {
+        handleOfflineVoiceParse(cleanText);
+      } else {
+        setErrorMsg(
+          'در حالت آفلاین اپلیکیشن، سرویس آنلاین هوش مصنوعی در دسترس نیست؛ لطفاً جمله خود را تایپ کنید یا از تشخیص گفتار گوشی استفاده نمایید.'
+        );
+      }
+      return;
+    }
+
     setIsAnalyzing(true);
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const resp = await fetch('/api/ai/parse-voice', {
+      const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -169,6 +312,10 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
           categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.type })),
         }),
       });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('پاسخ معتبری از سرور دریافت نشد؛ از تحلیل آفلاین استفاده کنید.');
+      }
       const json = (await resp.json()) as {
         ok?: boolean;
         transcript?: string;
@@ -196,11 +343,20 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       });
       setStatusMsg('تراکنش با دقت هوشمند استخراج شد. پس از بررسی روی ذخیره بزنید.');
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'تحلیل آنلاین در دسترس نیست. می‌توانید از تحلیل آفلاین استفاده کنید.'
-      );
+      if (cleanText) {
+        handleOfflineVoiceParse(cleanText);
+        setErrorMsg(
+          err instanceof Error
+            ? `${err.message} (با موتور آفلاین تحلیل شد)`
+            : 'تحلیل آنلاین در دسترس نیست؛ با موتور آفلاین تحلیل شد.'
+        );
+      } else {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'تحلیل آنلاین در دسترس نیست. لطفاً جمله را تایپ کنید.'
+        );
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -210,16 +366,17 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
 
-    try {
-      if (navigator.mediaDevices?.getUserMedia) {
-        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        tempStream.getTracks().forEach((t) => t.stop());
+    // 1. Native Android Speech Recognizer (most reliable inside Android WebView APK)
+    if (isRunningInAndroidApk() && window.AndroidBridge?.startNativeVoiceRecognition) {
+      const started = window.AndroidBridge.startNativeVoiceRecognition();
+      if (started) {
+        setIsListening(true);
+        setStatusMsg('پنجره گفتار فارسی اندروید باز شد؛ صحبت کنید...');
+        return;
       }
-    } catch {
-      setErrorMsg('دسترسی به میکروفون داده نشد. لطفاً دسترسی میکروفون را در تنظیمات مرورگر یا گوشی فعال کنید.');
-      return;
     }
 
+    // 2. Web SpeechRecognition API (do NOT pre-open getUserMedia so Android Chrome mic is not locked)
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionLike;
       webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -243,12 +400,21 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
             combined += event.results[i][0].transcript + ' ';
           }
           const finalStr = combined.trim();
-          setTranscript(finalStr);
-          handleOfflineVoiceParse(finalStr);
+          if (finalStr) {
+            setTranscript(finalStr);
+            handleOfflineVoiceParse(finalStr);
+          }
         };
-        rec.onerror = () => {
+        rec.onerror = (ev) => {
           setIsListening(false);
-          setErrorMsg('خطا در تشخیص گفتار. لطفاً جمله را تایپ کنید.');
+          const code = ev?.error || '';
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            setErrorMsg('دسترسی به میکروفون داده نشد. لطفاً دسترسی میکروفون را در تنظیمات مرورگر فعال کنید.');
+          } else if (code === 'no-speech') {
+            setErrorMsg('صدایی شنیده نشد؛ لطفاً نزدیک‌تر به میکروفون صحبت کنید یا جمله را تایپ نمایید.');
+          } else {
+            setErrorMsg('تشخیص گفتار آنلاین مرورگر در دسترس نیست؛ می‌توانید جمله را تایپ کنید تا آنی تحلیل شود.');
+          }
         };
         rec.onend = () => {
           setIsListening(false);
@@ -257,21 +423,35 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
         setIsListening(true);
         setStatusMsg('در حال گوش دادن به صحبت شما...');
         rec.start();
+        return;
       } catch {
         setIsListening(false);
-        setErrorMsg('راه‌اندازی تشخیص گفتار ممکن نشد.');
       }
-      return;
     }
 
-    // Fallback: record audio via MediaRecorder and send to /api/ai/parse-voice
+    // 3. Fallback: MediaRecorder audio capture -> server transcription
     if (isRecordingAudio) {
       mediaRecorderRef.current?.stop();
       setIsRecordingAudio(false);
       return;
     }
+
+    const aiEndpoint = resolveAiEndpoint('/api/ai/parse-voice', connectedSiteUrl);
+    if (!aiEndpoint) {
+      setErrorMsg(
+        'سرویس تبدیل گفتار به متن روی این دستگاه در دسترس نیست؛ جمله مالی خود را در کادر زیر بنویسید تا فوراً مبلغ و دسته‌بندی استخراج شود.'
+      );
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setErrorMsg('مرورگر شما از ضبط صوت پشتیبانی نمی‌کند؛ لطفاً جمله را در کادر زیر تایپ کنید.');
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      activeStreamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       audioChunksRef.current = [];
       recorder.ondataavailable = (e) => {
@@ -279,7 +459,12 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        activeStreamRef.current = null;
         const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size < 200) {
+          setErrorMsg('صدایی ضبط نشد؛ دوباره تلاش کنید.');
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
           const base64 = String(reader.result || '');
@@ -290,73 +475,103 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecordingAudio(true);
-      setStatusMsg('در حال ضبط صوت...');
+      setStatusMsg('در حال ضبط صوت... برای پایان و تحلیل دوباره لمس کنید');
     } catch {
-      setErrorMsg('دسترسی میکروفون رد شد یا مرورگر شما از ضبط صوت پشتیبانی نمی‌کند.');
+      setErrorMsg('دسترسی میکروفون رد شد یا در این دستگاه قابل استفاده نیست.');
     }
   };
 
-  const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReceiptTextExtract = (rawTextInput: string) => {
+    setReceiptTextFallback(rawTextInput);
+    if (rawTextInput.trim().length < 4) return;
+    const smsGuess = extractSmsPatternSuggestion(rawTextInput, '');
+    const voiceGuess = parsePersianVoiceTextOffline(rawTextInput, banks, categories);
+    applyParsedFields({
+      amountToman: smsGuess.amountToman > 0 ? smsGuess.amountToman : voiceGuess.amountToman,
+      type: smsGuess.amountToman > 0 ? smsGuess.detectedType : voiceGuess.type,
+      bankId:
+        banks.find((b) => smsGuess.bankName && b.name.includes(smsGuess.bankName.replace('بانک', '').trim()))
+          ?.id || voiceGuess.bankId,
+      categoryId: voiceGuess.categoryId,
+      scope: voiceGuess.scope,
+      note: rawTextInput.trim().slice(0, 80),
+    });
+    setStatusMsg('اطلاعات از متن رسید استخراج شد؛ پس از بررسی ذخیره کنید.');
+  };
+
+  const handleReceiptFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input value so picking the same image again still triggers onChange
+    e.target.value = '';
     if (!file) return;
+
     setErrorMsg(null);
     setStatusMsg(null);
+    setIsAnalyzing(true);
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
-      setReceiptPreview(dataUrl);
-      setIsAnalyzing(true);
-      try {
-        const resp = await fetch('/api/ai/parse-receipt', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageBase64: dataUrl,
-            mimeType: file.type || 'image/jpeg',
-            banks: banks.map((b) => ({ id: b.id, name: b.name })),
-            categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.type })),
-          }),
-        });
-        const json = (await resp.json()) as {
-          ok?: boolean;
-          result?: {
-            amountToman?: number;
-            type?: TransactionType;
-            merchantName?: string;
-            suggestedBankId?: string;
-            suggestedCategoryId?: string;
-            scope?: TransactionScope;
-            note?: string;
-          };
-          error?: string;
-        };
-        if (!resp.ok || !json.ok || !json.result) {
-          throw new Error(json.error || 'خطا در خواندن تصویر رسید کارت‌خوان');
-        }
-        const mergedNote = [json.result.merchantName, json.result.note]
-          .filter(Boolean)
-          .join(' — ');
-        applyParsedFields({
-          amountToman: json.result.amountToman,
-          type: json.result.type,
-          bankId: json.result.suggestedBankId,
-          categoryId: json.result.suggestedCategoryId,
-          scope: json.result.scope,
-          note: mergedNote || json.result.note,
-        });
-        setStatusMsg('اطلاعات رسید کارت‌خوان استخراج و به تومان تبدیل شد.');
-      } catch (err) {
+    try {
+      const compressedDataUrl = await compressImageFileToJpegDataUrl(file);
+      setReceiptPreview(compressedDataUrl);
+
+      const endpoint = resolveAiEndpoint('/api/ai/parse-receipt', connectedSiteUrl);
+      if (!endpoint) {
         setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'امکان اسکن هوشمند رسید وجود نداشت. مبلغ را دستی وارد کنید.'
+          'اسکن هوشمند تصویر نیازمند اتصال به سرور آنلاین است. تصویر رسید ذخیره و نمایش داده شد؛ مبلغ را در کادر زیر وارد کنید یا متن پیامک/رسید را بچسبانید.'
         );
-      } finally {
-        setIsAnalyzing(false);
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: compressedDataUrl,
+          mimeType: 'image/jpeg',
+          banks: banks.map((b) => ({ id: b.id, name: b.name })),
+          categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+        }),
+      });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('سرویس اسکن تصویر روی سرور پاسخ‌گو نیست. مبلغ را دستی وارد کنید.');
+      }
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        result?: {
+          amountToman?: number;
+          type?: TransactionType;
+          merchantName?: string;
+          suggestedBankId?: string;
+          suggestedCategoryId?: string;
+          scope?: TransactionScope;
+          note?: string;
+        };
+        error?: string;
+      };
+      if (!resp.ok || !json.ok || !json.result) {
+        throw new Error(json.error || 'خطا در خواندن تصویر رسید کارت‌خوان');
+      }
+      const mergedNote = [json.result.merchantName, json.result.note]
+        .filter(Boolean)
+        .join(' — ');
+      applyParsedFields({
+        amountToman: json.result.amountToman,
+        type: json.result.type,
+        bankId: json.result.suggestedBankId,
+        categoryId: json.result.suggestedCategoryId,
+        scope: json.result.scope,
+        note: mergedNote || json.result.note,
+      });
+      setStatusMsg('اطلاعات رسید کارت‌خوان استخراج و به تومان تبدیل شد.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'امکان اسکن هوشمند رسید وجود نداشت. مبلغ را دستی وارد کنید.'
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const numericAmount = Number(toEnglishDigits(amountInput).replace(/[^0-9]/g, '')) || 0;
@@ -368,11 +583,12 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bankId || amountToman <= 0) return;
+    if (amountToman <= 0) return;
+    const validBankId = bankId || banks[0]?.id || '';
     const validCatId =
       filteredCats.find((c) => c.id === categoryId)?.id || filteredCats[0]?.id || categories[0]?.id;
     onSaveTransaction({
-      bankId,
+      bankId: validBankId,
       type,
       amountToman,
       categoryId: validCatId,
@@ -382,6 +598,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
       source: activeTab === 'voice' ? 'voice' : 'receipt',
     });
     setTranscript('');
+    setReceiptTextFallback('');
     setAmountInput('');
     setNote('');
     setReceiptPreview(null);
@@ -404,7 +621,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 36, opacity: 0 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl"
+            className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
@@ -470,13 +687,13 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col items-center gap-3">
                   <button
                     type="button"
-                    onClick={toggleVoiceCapture}
+                    onClick={() => void toggleVoiceCapture()}
                     className={`w-16 h-16 rounded-full flex items-center justify-center transition-all shadow-lg active:scale-95 ${
                       isListening || isRecordingAudio
                         ? 'bg-rose-600 text-white ring-4 ring-rose-200 dark:ring-rose-900/60'
                         : 'bg-teal-600 text-white hover:bg-teal-700'
                     }`}
-                    aria-label={isListening ? 'توقف ضبط صدا' : 'شروع صحبت'}
+                    aria-label={isListening || isRecordingAudio ? 'توقف ضبط صدا' : 'شروع صحبت'}
                   >
                     {isListening || isRecordingAudio ? (
                       <MicOff className="w-7 h-7" />
@@ -544,57 +761,93 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
             {activeTab === 'receipt' && (
               <div className="space-y-3 mb-4">
                 <input
-                  ref={fileInputRef}
+                  ref={cameraInputRef}
                   type="file"
                   accept="image/*"
                   capture="environment"
-                  onChange={handleReceiptFileChange}
+                  onChange={(e) => void handleReceiptFileChange(e)}
+                  className="hidden"
+                />
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleReceiptFileChange(e)}
                   className="hidden"
                 />
 
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isAnalyzing}
-                  className="w-full rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-5 flex flex-col items-center justify-center gap-2.5 hover:border-teal-500 transition-colors"
-                >
-                  {isAnalyzing ? (
-                    <>
-                      <Loader2 className="w-7 h-7 text-teal-600 animate-spin" />
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        در حال خواندن مبلغ و نام پذیرنده از تصویر رسید...
-                      </span>
-                    </>
-                  ) : receiptPreview ? (
-                    <div className="flex items-center gap-3 w-full">
-                      <img
-                        src={receiptPreview}
-                        alt="رسید بارگذاری‌شده"
-                        className="w-16 h-20 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shrink-0"
-                      />
-                      <div className="text-right min-w-0">
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">
-                          تصویر رسید آماده است
-                        </div>
-                        <div className="text-[11px] text-teal-600 dark:text-teal-400 mt-1">
-                          برای تعویض تصویر یا گرفتن عکس جدید لمس کنید
-                        </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    disabled={isAnalyzing}
+                    className="rounded-2xl border-2 border-dashed border-teal-400 dark:border-teal-700 bg-teal-50/60 dark:bg-teal-950/30 p-4 flex flex-col items-center justify-center gap-2 hover:border-teal-600 transition-colors disabled:opacity-50"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center">
+                      <Camera className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-extrabold text-teal-900 dark:text-teal-200">
+                      عکس با دوربین
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    disabled={isAnalyzing}
+                    className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col items-center justify-center gap-2 hover:border-teal-500 transition-colors disabled:opacity-50"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-slate-800 dark:bg-slate-700 text-white flex items-center justify-center">
+                      <ImageIcon className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                      انتخاب از گالری
+                    </span>
+                  </button>
+                </div>
+
+                {isAnalyzing && (
+                  <div className="rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 flex items-center gap-2.5">
+                    <Loader2 className="w-5 h-5 text-teal-600 animate-spin shrink-0" />
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      در حال بهینه‌سازی و خواندن مبلغ و نام پذیرنده از تصویر رسید...
+                    </span>
+                  </div>
+                )}
+
+                {receiptPreview && !isAnalyzing && (
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3 flex items-center gap-3">
+                    <img
+                      src={receiptPreview}
+                      alt="رسید بارگذاری‌شده"
+                      className="w-16 h-20 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shrink-0"
+                    />
+                    <div className="text-right min-w-0">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">
+                        تصویر رسید بارگذاری شد
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        مبالغ ریالی روی رسید به صورت خودکار به تومان تبدیل می‌شوند.
                       </div>
                     </div>
-                  ) : (
-                    <>
-                      <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-                        <Upload className="w-5 h-5" />
-                      </div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        گرفتن عکس از رسید کارت‌خوان (POS) یا انتخاب از گالری
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        مبالغ ریالی روی رسید به صورت خودکار به تومان تبدیل می‌شوند
-                      </div>
-                    </>
-                  )}
-                </button>
+                  </div>
+                )}
+
+                <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-3">
+                  <summary className="text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer flex items-center gap-1.5">
+                    <Wand2 className="w-3.5 h-3.5 text-teal-600 inline ml-1" />
+                    <span>یا چسباندن متن رسید / پیامک برای استخراج آفلاین</span>
+                  </summary>
+                  <div className="mt-2">
+                    <textarea
+                      rows={2}
+                      value={receiptTextFallback}
+                      onChange={(e) => handleReceiptTextExtract(e.target.value)}
+                      placeholder="متن کپی‌شده از رسید یا پیامک خرید را اینجا بچسبانید..."
+                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                  </div>
+                </details>
               </div>
             )}
 
@@ -695,11 +948,15 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                     onChange={(e) => setBankId(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
                   >
-                    {banks.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
+                    {banks.length === 0 ? (
+                      <option value="">حساب اصلی / صندوق (ساخت خودکار)</option>
+                    ) : (
+                      banks.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
                 <div>

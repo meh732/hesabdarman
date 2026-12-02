@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Coins,
+  Inbox,
+  MessageSquareText,
   Moon,
   Plus,
   RefreshCw,
@@ -13,8 +15,10 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  User,
   UserCheck,
   Wallet,
+  Wand2,
 } from 'lucide-react';
 import { DEFAULT_PORTFOLIO_RATES, POPULAR_BANK_PRESETS } from '../data/defaults';
 import type {
@@ -28,6 +32,12 @@ import type {
 } from '../types';
 import { fetchLiveRatesFromAlanchand } from '../utils/alanchandRates';
 import { formatCurrency, toEnglishDigits, toPersianDigits } from '../utils/jalali';
+import { isRunningInAndroidApk } from '../utils/notifications';
+import {
+  discoverBanksAndAccountsFromSmsList,
+  extractSmsPatternSuggestion,
+  type RawInboxSmsItem,
+} from '../utils/smsParser';
 
 export interface OnboardingCompletePayload {
   profile: UserProfile;
@@ -72,18 +82,28 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     Array<{
       id: string;
       name: string;
+      accountHolderName: string;
+      accountNumber: string;
       cardLast4: string;
       initialBalance: number;
       accentColor: string;
       senderIdentifier: string;
       smsUnit: 'rial' | 'toman';
+      depositKeywordsText: string;
+      withdrawalKeywordsText: string;
+      smsPatternHint?: string;
       isCash?: boolean;
     }>
   >([]);
   const [customBankName, setCustomBankName] = useState('');
+  const [customHolderName, setCustomHolderName] = useState('');
   const [customCard4, setCustomCard4] = useState('');
   const [customBalance, setCustomBalance] = useState('');
   const [customSender, setCustomSender] = useState('');
+  const [showSampleSmsExtractor, setShowSampleSmsExtractor] = useState(false);
+  const [sampleSender, setSampleSender] = useState('');
+  const [sampleSmsText, setSampleSmsText] = useState('');
+  const [step2Status, setStep2Status] = useState<string | null>(null);
 
   // Step 3: Gold & Currency Reference Rates (synced with alanchand.com)
   const [gold18kInput, setGold18kInput] = useState(String(initialRates.gold18k));
@@ -149,11 +169,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         {
           id: `bank-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           name: preset.name,
+          accountHolderName: fullName.trim(),
+          accountNumber: '',
           cardLast4: preset.isCash ? 'نقد' : '',
           initialBalance: 0,
           accentColor: preset.accentColor,
           senderIdentifier: preset.senderIdentifier,
           smsUnit: preset.smsUnit,
+          depositKeywordsText: 'واریز، بستانکار، افزایش، برگشت',
+          withdrawalKeywordsText: 'برداشت، خرید، انتقال از، کسر',
           isCash: preset.isCash,
         },
       ]);
@@ -170,22 +194,125 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       {
         id: `bank-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         name: customBankName.trim(),
-        cardLast4: customCard4.trim(),
+        accountHolderName: customHolderName.trim() || fullName.trim(),
+        accountNumber: '',
+        cardLast4: toEnglishDigits(customCard4).trim().slice(0, 4),
         initialBalance: balToman,
         accentColor: '#0D9488',
-        senderIdentifier: customSender.trim(),
+        senderIdentifier: toEnglishDigits(customSender).trim(),
         smsUnit: 'rial',
+        depositKeywordsText: 'واریز، بستانکار، افزایش، برگشت',
+        withdrawalKeywordsText: 'برداشت، خرید، انتقال از، کسر',
       },
     ]);
     setCustomBankName('');
+    setCustomHolderName('');
     setCustomCard4('');
     setCustomBalance('');
     setCustomSender('');
   };
 
+  const handleStep2AutoDetectFromSms = () => {
+    const isNative = isRunningInAndroidApk();
+    if (!isNative || !window.AndroidBridge?.readRecentBankSmsInbox) {
+      setShowSampleSmsExtractor(true);
+      setStep2Status(
+        'برای تشخیص خودکار سرشماره و الگو، یک پیامک نمونه از بانک خود را در کادر زیر بچسبانید (در اپ اندروید پیامک‌ها مستقیم اسکن می‌شوند).'
+      );
+      return;
+    }
+    if (!window.AndroidBridge.hasSmsPermission?.()) {
+      window.AndroidBridge.requestSmsPermission?.();
+      setStep2Status('پس از تایید مجوز پیامک، دوباره این دکمه را بزنید تا بانک‌ها خودکار اضافه شوند.');
+      return;
+    }
+    try {
+      const rawJson = window.AndroidBridge.readRecentBankSmsInbox(250);
+      const msgs = JSON.parse(rawJson) as RawInboxSmsItem[];
+      const res = discoverBanksAndAccountsFromSmsList(Array.isArray(msgs) ? msgs : [], [], []);
+      if (res.groups.length === 0) {
+        setShowSampleSmsExtractor(true);
+        setStep2Status('پیامک بانکی در صندوق یافت نشد؛ می‌توانید پیامک نمونه را بچسبانید یا بانک را انتخاب کنید.');
+        return;
+      }
+      setDraftBanks((prev) => {
+        const next = [...prev];
+        res.groups.forEach((g, idx) => {
+          const firstAcc = g.accounts.find((a) => !a.accountNumber.includes('بدون شماره'));
+          const digits = firstAcc?.accountNumber.replace(/\D/g, '') || '';
+          const exists = next.some(
+            (b) =>
+              b.name === g.detectedBankName ||
+              (b.senderIdentifier &&
+                b.senderIdentifier.toLowerCase().includes(g.senderIdentifier.toLowerCase()))
+          );
+          if (!exists) {
+            next.push({
+              id: `bank-${Date.now()}-${idx}`,
+              name: g.detectedBankName,
+              accountHolderName: fullName.trim(),
+              accountNumber: firstAcc?.accountNumber || '',
+              cardLast4: digits.length >= 4 ? digits.slice(-4) : '',
+              initialBalance: 0,
+              accentColor: g.accentColor,
+              senderIdentifier: g.senderIdentifier,
+              smsUnit: g.detectedUnit,
+              depositKeywordsText: 'واریز، بستانکار، افزایش، برگشت',
+              withdrawalKeywordsText: 'برداشت، خرید، انتقال از، کسر',
+              smsPatternHint: g.messages[0]?.body,
+            });
+          }
+        });
+        return next;
+      });
+      setStep2Status(
+        `${toPersianDigits(res.groups.length)} بانک و سرشماره حدودی از پیامک‌های گوشی شناسایی و به لیست زیر اضافه شد؛ می‌توانید اصلاح کنید.`
+      );
+    } catch {
+      setStep2Status('خطا در خواندن صندوق پیامک گوشی.');
+    }
+  };
+
+  const handleExtractFromSampleSms = () => {
+    if (!sampleSmsText.trim()) return;
+    const s = extractSmsPatternSuggestion(sampleSmsText, sampleSender);
+    const targetName = s.bankName || 'بانک جدید';
+    setDraftBanks((prev) => [
+      ...prev,
+      {
+        id: `bank-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: targetName,
+        accountHolderName: fullName.trim(),
+        accountNumber: s.accountNumber,
+        cardLast4: s.cardLast4,
+        initialBalance: 0,
+        accentColor: s.accentColor,
+        senderIdentifier: s.senderIdentifier,
+        smsUnit: s.smsUnit,
+        depositKeywordsText: s.depositKeywordsText,
+        withdrawalKeywordsText: s.withdrawalKeywordsText,
+        smsPatternHint: sampleSmsText.trim(),
+      },
+    ]);
+    setStep2Status(
+      `الگوی «${targetName}»${s.senderIdentifier ? ` (سرشماره ${s.senderIdentifier})` : ''} به لیست زیر اضافه شد و قابل ویرایش است.`
+    );
+    setSampleSender('');
+    setSampleSmsText('');
+  };
+
   const updateDraftBankField = (
     id: string,
-    field: 'cardLast4' | 'initialBalance',
+    field:
+      | 'name'
+      | 'accountHolderName'
+      | 'accountNumber'
+      | 'cardLast4'
+      | 'initialBalance'
+      | 'senderIdentifier'
+      | 'smsUnit'
+      | 'depositKeywordsText'
+      | 'withdrawalKeywordsText',
     rawValue: string
   ) => {
     setDraftBanks((prev) =>
@@ -194,25 +321,44 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         if (field === 'cardLast4') {
           return { ...b, cardLast4: toEnglishDigits(rawValue).slice(0, 4) };
         }
-        const num = parseNum(rawValue, 0);
-        const toman = currency === 'rial' ? Math.round(num / 10) : num;
-        return { ...b, initialBalance: toman };
+        if (field === 'initialBalance') {
+          const num = parseNum(rawValue, 0);
+          const toman = currency === 'rial' ? Math.round(num / 10) : num;
+          return { ...b, initialBalance: toman };
+        }
+        if (field === 'smsUnit') {
+          return { ...b, smsUnit: rawValue === 'toman' ? 'toman' : 'rial' };
+        }
+        if (field === 'senderIdentifier' || field === 'accountNumber') {
+          return { ...b, [field]: toEnglishDigits(rawValue) };
+        }
+        return { ...b, [field]: rawValue };
       })
     );
   };
 
   const finalizeOnboarding = (skipAll = false) => {
+    const parseKw = (txt: string) =>
+      txt
+        .split(/[,،;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
     const finalBanks: BankAccount[] = draftBanks.map((b) => ({
       id: b.id,
-      name: b.name,
+      name: b.name.trim() || 'بانک',
+      accountHolderName: b.accountHolderName.trim() || undefined,
+      accountNumber: b.accountNumber.trim() || undefined,
       cardLast4: b.cardLast4,
       initialBalance: b.initialBalance,
       accentColor: b.accentColor,
       isCash: b.isCash,
+      smsUnit: b.smsUnit,
+      smsPatternHint: b.smsPatternHint,
     }));
 
     const finalRules: SmsSenderRule[] = draftBanks
-      .filter((b) => b.senderIdentifier.trim().length > 0)
+      .filter((b) => !b.isCash && b.senderIdentifier.trim().length > 0)
       .map((b, idx) => ({
         id: `rule-${Date.now()}-${idx}`,
         senderIdentifier: b.senderIdentifier.trim(),
@@ -221,6 +367,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         bankId: b.id,
         smsUnit: b.smsUnit,
         enabled: true,
+        depositKeywords: parseKw(b.depositKeywordsText),
+        withdrawalKeywords: parseKw(b.withdrawalKeywordsText),
       }));
 
     const finalRates: PortfolioRates = {
@@ -289,11 +437,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         </div>
 
         {/* Step Indicator Pills */}
-        <div className="grid grid-cols-4 gap-2 mt-5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 mt-4">
           {[
-            { num: 1, title: '۱. مشخصات و واحد پول' },
-            { num: 2, title: '۲. بانک‌ها و صندوق' },
-            { num: 3, title: '۳. نرخ طلا و دلار' },
+            { num: 1, title: '۱. مشخصات و واحد' },
+            { num: 2, title: '۲. بانک و سرشماره' },
+            { num: 3, title: '۳. نرخ طلا و ارز' },
             { num: 4, title: '۴. یادآور و پیامک' },
           ].map((item) => {
             const active = step === item.num;
@@ -461,12 +609,70 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  گام دوم: انتخاب بانک‌ها و صندوق نقدی شما
+                  گام دوم: تعریف بانک‌ها، سرشماره پیامک و الگو
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  بانک‌های مورد استفاده خود را لمس کنید تا حساب و سرشماره پیامک آن‌ها ساخته شود، یا این مرحله را رد کنید و بعداً اضافه نمایید.
+                  همین الان بانک، سرشماره پیامک و صاحب حساب را ثبت کنید یا با اسکن پیامک‌ها خودکار تشخیص دهید و اصلاح کنید.
                 </p>
               </div>
+            </div>
+
+            {/* Auto-Detect & Sample SMS Pattern Helper Bar */}
+            <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-800/70 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleStep2AutoDetectFromSms}
+                  className="h-9 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Inbox className="w-3.5 h-3.5" />
+                  <span>تشخیص خودکار از پیامک گوشی</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSampleSmsExtractor((v) => !v)}
+                  className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>تشخیص سرشماره و الگو از پیامک نمونه</span>
+                </button>
+              </div>
+
+              {step2Status && (
+                <div className="text-[11px] font-semibold text-teal-900 dark:text-teal-200">
+                  {step2Status}
+                </div>
+              )}
+
+              {showSampleSmsExtractor && (
+                <div className="space-y-2 pt-2 border-t border-teal-200/70 dark:border-teal-800/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={sampleSender}
+                      onChange={(e) => setSampleSender(e.target.value)}
+                      placeholder="سرشماره پیامک (اختیاری)"
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleExtractFromSampleSms}
+                      className="sm:col-span-2 h-9 px-3 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      <MessageSquareText className="w-3.5 h-3.5" />
+                      <span>افزودن خودکار بانک و الگوی پیامک زیر به لیست</span>
+                    </button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={sampleSmsText}
+                    onChange={(e) => setSampleSmsText(e.target.value)}
+                    placeholder="متن یک پیامک بانکی را بچسبانید تا بانک، سرشماره، شماره حساب و الگو حدودی تشخیص داده شود..."
+                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Quick Toggle Chips for Popular Iranian Banks */}
@@ -478,7 +684,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => togglePresetBank(preset.id)}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
+                    className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
                       selected
                         ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
                         : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-500'
@@ -496,65 +702,150 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               })}
             </div>
 
-            {/* Selected Banks List to Enter Card Last 4 & Opening Balance */}
+            {/* Selected Banks List: Editable Holder Name, Sender Headcode, Unit, Account, Balance & Pattern */}
             {draftBanks.length > 0 && (
-              <div className="space-y-2.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-3.5">
+              <div className="space-y-3 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-3 sm:p-3.5">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  تنظیم موجودی اولیه و ۴ رقم آخر کارت (اختیاری):
+                  اصلاح مشخصات، صاحب حساب، سرشماره و الگوی پیامک بانک‌های انتخاب‌شده:
                 </div>
-                {draftBanks.map((b) => (
-                  <div
-                    key={b.id}
-                    className="grid grid-cols-12 items-center gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800"
-                  >
-                    <div className="col-span-12 sm:col-span-4 flex items-center gap-2">
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0"
-                        style={{ backgroundColor: b.accentColor }}
-                      />
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {b.name}
-                      </span>
+                {draftBanks.map((b) => {
+                  const shownBal =
+                    b.initialBalance > 0
+                      ? currency === 'rial'
+                        ? b.initialBalance * 10
+                        : b.initialBalance
+                      : 0;
+                  return (
+                    <div
+                      key={b.id}
+                      className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0"
+                            style={{ backgroundColor: b.accentColor }}
+                          />
+                          <input
+                            type="text"
+                            value={b.name}
+                            onChange={(e) => updateDraftBankField(b.id, 'name', e.target.value)}
+                            className="w-full h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftBanks((prev) => prev.filter((item) => item.id !== b.id))
+                          }
+                          className="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 flex items-center justify-center shrink-0"
+                          title="حذف"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={b.accountHolderName}
+                            onChange={(e) =>
+                              updateDraftBankField(b.id, 'accountHolderName', e.target.value)
+                            }
+                            placeholder="نام صاحب حساب"
+                            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+                          />
+                          <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                        </div>
+
+                        {!b.isCash && (
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={b.senderIdentifier}
+                            onChange={(e) =>
+                              updateDraftBankField(b.id, 'senderIdentifier', e.target.value)
+                            }
+                            placeholder="سرشماره پیامک (مثلاً RefahBank)"
+                            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
+                          />
+                        )}
+
+                        <input
+                          type="text"
+                          dir="ltr"
+                          maxLength={4}
+                          disabled={b.isCash}
+                          value={b.isCash ? 'نقد' : b.cardLast4}
+                          onChange={(e) => updateDraftBankField(b.id, 'cardLast4', e.target.value)}
+                          placeholder="۴ رقم آخر کارت"
+                          className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs tabular-nums text-center"
+                        />
+
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={shownBal > 0 ? String(shownBal) : ''}
+                          onChange={(e) =>
+                            updateDraftBankField(b.id, 'initialBalance', e.target.value)
+                          }
+                          placeholder={`موجودی اولیه (${currency === 'rial' ? 'ریال' : 'تومان'})`}
+                          className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs tabular-nums"
+                        />
+                      </div>
+
+                      {!b.isCash && (
+                        <details className="text-[11px]">
+                          <summary className="cursor-pointer font-bold text-teal-700 dark:text-teal-400">
+                            تنظیمات شماره حساب، واحد پیامک ({b.smsUnit === 'rial' ? 'ریال' : 'تومان'}) و الگو
+                          </summary>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={b.accountNumber}
+                              onChange={(e) =>
+                                updateDraftBankField(b.id, 'accountNumber', e.target.value)
+                              }
+                              placeholder="شماره‌حساب (اختیاری)"
+                              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px] font-mono"
+                            />
+                            <select
+                              value={b.smsUnit}
+                              onChange={(e) =>
+                                updateDraftBankField(b.id, 'smsUnit', e.target.value)
+                              }
+                              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px] font-bold"
+                            >
+                              <option value="rial">واحد پیامک: ریال</option>
+                              <option value="toman">واحد پیامک: تومان</option>
+                            </select>
+                            <input
+                              type="text"
+                              value={b.depositKeywordsText}
+                              onChange={(e) =>
+                                updateDraftBankField(b.id, 'depositKeywordsText', e.target.value)
+                              }
+                              placeholder="کلیدواژه واریز"
+                              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
+                            />
+                            <input
+                              type="text"
+                              value={b.withdrawalKeywordsText}
+                              onChange={(e) =>
+                                updateDraftBankField(b.id, 'withdrawalKeywordsText', e.target.value)
+                              }
+                              placeholder="کلیدواژه برداشت"
+                              className="sm:col-span-3 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
+                            />
+                          </div>
+                        </details>
+                      )}
                     </div>
-                    <div className="col-span-5 sm:col-span-3">
-                      <input
-                        type="text"
-                        dir="ltr"
-                        maxLength={4}
-                        disabled={b.isCash}
-                        value={b.isCash ? 'نقد' : b.cardLast4}
-                        onChange={(e) => updateDraftBankField(b.id, 'cardLast4', e.target.value)}
-                        placeholder="۴ رقم آخر کارت"
-                        className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs tabular-nums text-center"
-                      />
-                    </div>
-                    <div className="col-span-5 sm:col-span-4">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        dir="ltr"
-                        value={b.initialBalance > 0 ? String(b.initialBalance) : ''}
-                        onChange={(e) =>
-                          updateDraftBankField(b.id, 'initialBalance', e.target.value)
-                        }
-                        placeholder={`موجودی اولیه (${currency === 'rial' ? 'ریال' : 'تومان'})`}
-                        className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs tabular-nums"
-                      />
-                    </div>
-                    <div className="col-span-2 sm:col-span-1 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftBanks((prev) => prev.filter((item) => item.id !== b.id))
-                        }
-                        className="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 flex items-center justify-center"
-                        title="حذف"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -568,7 +859,22 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 value={customBankName}
                 onChange={(e) => setCustomBankName(e.target.value)}
                 placeholder="نام بانک دلخواه دیگر..."
-                className="sm:col-span-4 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="sm:col-span-3 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              />
+              <input
+                type="text"
+                value={customHolderName}
+                onChange={(e) => setCustomHolderName(e.target.value)}
+                placeholder="نام صاحب حساب"
+                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              />
+              <input
+                type="text"
+                dir="ltr"
+                value={customSender}
+                onChange={(e) => setCustomSender(e.target.value)}
+                placeholder="سرشماره پیامک"
+                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
               />
               <input
                 type="text"
@@ -576,8 +882,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 maxLength={4}
                 value={customCard4}
                 onChange={(e) => setCustomCard4(e.target.value)}
-                placeholder="۴ رقم آخر کارت"
-                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                placeholder="۴ رقم کارت"
+                className="sm:col-span-1 h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums text-center"
               />
               <input
                 type="text"
@@ -586,14 +892,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 value={customBalance}
                 onChange={(e) => setCustomBalance(e.target.value)}
                 placeholder="موجودی اولیه"
-                className="sm:col-span-3 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
               />
               <button
                 type="submit"
-                className="sm:col-span-3 h-10 px-3 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-950/40 flex items-center justify-center gap-1"
+                className="sm:col-span-2 h-10 px-3 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-950/40 flex items-center justify-center gap-1"
               >
                 <Plus className="w-4 h-4" />
-                <span>افزودن حساب</span>
+                <span>افزودن</span>
               </button>
             </form>
           </div>

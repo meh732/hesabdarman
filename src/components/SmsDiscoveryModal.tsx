@@ -12,8 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import type { BankAccount, SmsPermissionStatus, SmsSenderRule } from '../types';
-import { formatCurrency, toPersianDigits } from '../utils/jalali';
-import { isRunningInAndroidApk } from '../utils/notifications';
+import { formatCurrency, toEnglishDigits, toPersianDigits } from '../utils/jalali';
+import { isRunningInAndroidApk, registerChildBackHandler } from '../utils/notifications';
 import {
   discoverBanksAndAccountsFromSmsList,
   SAMPLE_INBOX_DISCOVERY_MESSAGES,
@@ -105,6 +105,17 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
   // User editable mapping state per discovered group key
   const [selectedBankMap, setSelectedBankMap] = useState<Record<string, string>>({});
   const [accountMonitoredMap, setAccountMonitoredMap] = useState<Record<string, boolean>>({});
+  const [customBankNameMap, setCustomBankNameMap] = useState<Record<string, string>>({});
+  const [customSenderMap, setCustomSenderMap] = useState<Record<string, string>>({});
+  const [customUnitMap, setCustomUnitMap] = useState<Record<string, 'rial' | 'toman'>>({});
+
+  useEffect(() => {
+    if (!open) return;
+    return registerChildBackHandler(() => {
+      onClose();
+      return true;
+    });
+  }, [open, onClose]);
 
   const isNative = isRunningInAndroidApk();
 
@@ -153,8 +164,14 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
   useEffect(() => {
     const nextBankMap: Record<string, string> = {};
     const nextAccMap: Record<string, boolean> = {};
+    const nextNameMap: Record<string, string> = {};
+    const nextSenderMap: Record<string, string> = {};
+    const nextUnitMap: Record<string, 'rial' | 'toman'> = {};
     for (const g of discovery.groups) {
       nextBankMap[g.key] = g.suggestedBankId;
+      nextNameMap[g.key] = g.detectedBankName;
+      nextSenderMap[g.key] = g.senderIdentifier;
+      nextUnitMap[g.key] = g.detectedUnit;
       for (const acc of g.accounts) {
         const accKey = `${g.key}::${acc.accountNumber}`;
         nextAccMap[accKey] = acc.monitored;
@@ -162,6 +179,9 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
     }
     setSelectedBankMap(nextBankMap);
     setAccountMonitoredMap(nextAccMap);
+    setCustomBankNameMap(nextNameMap);
+    setCustomSenderMap(nextSenderMap);
+    setCustomUnitMap(nextUnitMap);
   }, [discovery]);
 
   if (!open) return null;
@@ -215,11 +235,15 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
             accountNumber: m.parsed.extractedAccountNumber || undefined,
           }));
 
+        const editedName = (customBankNameMap[g.key] ?? g.detectedBankName).trim() || g.detectedBankName;
+        const editedSender = toEnglishDigits(customSenderMap[g.key] ?? g.senderIdentifier).trim() || g.senderIdentifier;
+        const editedUnit = customUnitMap[g.key] ?? g.detectedUnit;
+
         return {
-          senderIdentifier: g.senderIdentifier,
-          detectedBankName: g.detectedBankName,
+          senderIdentifier: editedSender,
+          detectedBankName: editedName,
           accentColor: g.accentColor,
-          smsUnit: g.detectedUnit,
+          smsUnit: editedUnit,
           targetBankId,
           accounts,
           importMessages,
@@ -347,57 +371,93 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                   className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 p-4 space-y-3"
                 >
                   {/* Sender Headcode -> Bank Mapping Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
-                        style={{ backgroundColor: group.accentColor }}
-                      >
-                        <Building2 className="w-5 h-5" />
+                  <div className="space-y-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
+                          style={{ backgroundColor: group.accentColor }}
+                        >
+                          <Building2 className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                            {customBankNameMap[group.key] ?? group.detectedBankName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            تشخیص {group.matchedBy === 'sender' ? 'از سرشماره' : 'از متن پیامک'} ·{' '}
+                            {toPersianDigits(group.messages.length)} پیامک ·{' '}
+                            {toPersianDigits(group.accounts.length)} شماره حساب
+                          </div>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                            {group.detectedBankName}
-                          </span>
-                          <span
-                            dir="ltr"
-                            className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200"
-                          >
-                            {group.senderIdentifier}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          تشخیص {group.matchedBy === 'sender' ? 'از سرشماره' : 'از متن پیامک'} ·{' '}
-                          {toPersianDigits(group.messages.length)} پیامک ·{' '}
-                          {toPersianDigits(group.accounts.length)} شماره حساب
-                        </div>
+
+                      <div className="sm:w-56 shrink-0">
+                        <label className="block text-[10px] text-slate-500 mb-1">
+                          اتصال سرشماره به کدام بانک شما؟
+                        </label>
+                        <select
+                          value={targetBankId}
+                          onChange={(e) =>
+                            setSelectedBankMap((prev) => ({
+                              ...prev,
+                              [group.key]: e.target.value,
+                            }))
+                          }
+                          className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                        >
+                          <option value="">
+                            + ساخت خودکار «{customBankNameMap[group.key] ?? group.detectedBankName}»
+                          </option>
+                          {banks.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name} {b.cardLast4 ? `(${b.cardLast4})` : ''}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
 
-                    <div className="sm:w-56 shrink-0">
-                      <label className="block text-[10px] text-slate-500 mb-1">
-                        اتصال سرشماره به کدام بانک شما؟
-                      </label>
-                      <select
-                        value={targetBankId}
-                        onChange={(e) =>
-                          setSelectedBankMap((prev) => ({
-                            ...prev,
-                            [group.key]: e.target.value,
-                          }))
-                        }
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
-                      >
-                        <option value="">
-                          + ساخت خودکار «{group.detectedBankName}»
-                        </option>
-                        {banks.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name} {b.cardLast4 ? `(${b.cardLast4})` : ''}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1">نام بانک (قابل اصلاح)</label>
+                        <input
+                          type="text"
+                          value={customBankNameMap[group.key] ?? group.detectedBankName}
+                          onChange={(e) =>
+                            setCustomBankNameMap((prev) => ({ ...prev, [group.key]: e.target.value }))
+                          }
+                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1">سرشماره پیامک (قابل اصلاح)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={customSenderMap[group.key] ?? group.senderIdentifier}
+                          onChange={(e) =>
+                            setCustomSenderMap((prev) => ({ ...prev, [group.key]: e.target.value }))
+                          }
+                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1">واحد پیامک</label>
+                        <select
+                          value={customUnitMap[group.key] ?? group.detectedUnit}
+                          onChange={(e) =>
+                            setCustomUnitMap((prev) => ({
+                              ...prev,
+                              [group.key]: e.target.value === 'toman' ? 'toman' : 'rial',
+                            }))
+                          }
+                          className="w-full h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold"
+                        >
+                          <option value="rial">ریال</option>
+                          <option value="toman">تومان</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
 

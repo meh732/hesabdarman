@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Ban,
@@ -54,6 +54,12 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
   const [rawText, setRawText] = useState(SAMPLE_BANK_SMS[0].text);
   const [overrideBankId, setOverrideBankId] = useState<string>('');
   const [saveNewSenderRule, setSaveNewSenderRule] = useState(true);
+
+  useEffect(() => {
+    if (open) {
+      setOverrideBankId('');
+    }
+  }, [open]);
 
   const parsed = useMemo(
     () => parseBankSms(rawText, sender, senderRules, banks),

@@ -35,7 +35,7 @@ import type {
 } from '../types';
 import { fetchLiveRatesFromAlanchand } from '../utils/alanchandRates';
 import { DEFAULT_GITHUB_REPO } from '../utils/appUpdater';
-import { toEnglishDigits } from '../utils/jalali';
+import { getLocalDateYmd, toEnglishDigits } from '../utils/jalali';
 import {
   getBrowserNotificationPermission,
   isRunningInAndroidApk,
@@ -130,7 +130,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       ...data.assetRates,
       usdToman: Math.max(1000, usd),
       gold18kToman: Math.max(10000, gold),
-      updatedAt: new Date().toISOString().slice(0, 10),
+      updatedAt: getLocalDateYmd(),
     });
     setRatesSavedMsg('نرخ مرجع دلار و طلای ۱۸ عیار بروزرسانی شد.');
     setTimeout(() => setRatesSavedMsg(''), 3000);
@@ -454,7 +454,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       ...data.assetRates,
                       usdToman: res.rates.usd,
                       gold18kToman: res.rates.gold18k,
-                      updatedAt: new Date().toISOString().slice(0, 10),
+                      updatedAt: getLocalDateYmd(),
                     });
                     setRatesSavedMsg(`نرخ زنده از alanchand.com بروز شد (${res.whenLabel})`);
                   } else {

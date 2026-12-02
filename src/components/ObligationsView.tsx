@@ -25,6 +25,7 @@ import type {
 import {
   formatCurrency,
   formatJalaliDate,
+  getLocalDateYmd,
   toEnglishDigits,
   toPersianDigits,
 } from '../utils/jalali';
@@ -97,11 +98,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
   const [title, setTitle] = useState('');
   const [partyName, setPartyName] = useState('');
   const [amountInput, setAmountInput] = useState('');
-  const [dueDate, setDueDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
-  });
+  const [dueDate, setDueDate] = useState(() => getLocalDateYmd(7));
   const [sayadiCode, setSayadiCode] = useState('');
   const [lcNumber, setLcNumber] = useState('');
   const [issuingBank, setIssuingBank] = useState('');
@@ -572,7 +569,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <JalaliDateInput
                   value={dueDate}
                   onChange={setDueDate}

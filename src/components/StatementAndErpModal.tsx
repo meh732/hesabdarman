@@ -26,6 +26,8 @@ import {
   formatCurrency,
   formatJalaliDate,
   formatJalaliNumeric,
+  formatNumber,
+  getLocalDateYmd,
   isoToJalali,
   toPersianDigits,
 } from '../utils/jalali';
@@ -79,7 +81,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   }, [open, initialMode, initialBankId]);
 
   // Date Filtering Helpers
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalDateYmd();
 
   const effectiveTransactions = useMemo(() => {
     let list = mode === 'accountant'
@@ -101,9 +103,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         return j.jy === nowJ.jy && j.jm === nowJ.jm;
       });
     } else if (dateFilterMode === '30days') {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      const limitIso = thirtyDaysAgo.toISOString().slice(0, 10);
+      const limitIso = getLocalDateYmd(-30);
       list = list.filter((t) => t.date.slice(0, 10) >= limitIso);
     } else if (dateFilterMode === 'custom') {
       if (startDate) {
@@ -117,13 +117,13 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
     return [...list].sort((a, b) => a.date.localeCompare(b.date));
   }, [transactions, mode, selectedBankId, dateFilterMode, startDate, endDate, todayIso]);
 
-  // Running Balance Calculation
+  // Running Balance Calculation (Bank is an Asset: Deposit = Debit / افزایش دارایی, Withdrawal = Credit / کاهش دارایی)
   const ledgerRows = useMemo(() => {
     let running = 0;
     return effectiveTransactions.map((tx, idx) => {
-      const debit = tx.type === 'withdrawal' ? tx.amount : 0; // بدهکار / برداشت
-      const credit = tx.type === 'deposit' ? tx.amount : 0; // بستانکار / واریز
-      running += credit - debit;
+      const debit = tx.type === 'deposit' ? tx.amount : 0; // بدهکار / واریز (افزایش موجودی بانک)
+      const credit = tx.type === 'withdrawal' ? tx.amount : 0; // بستانکار / برداشت (کاهش موجودی بانک)
+      running += debit - credit;
       const bObj = banks.find((b) => b.id === tx.bankId);
       const bankName = bObj?.name || '—';
       const holder = bObj?.accountHolderName;
@@ -145,8 +145,8 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   }, [effectiveTransactions, banks, categories]);
 
   const totals = useMemo(() => {
-    const totalCredit = ledgerRows.reduce((s, r) => s + r.credit, 0);
-    const totalDebit = ledgerRows.reduce((s, r) => s + r.debit, 0);
+    const totalDebit = ledgerRows.reduce((s, r) => s + r.debit, 0); // جمع بدهکار (واریزها)
+    const totalCredit = ledgerRows.reduce((s, r) => s + r.credit, 0); // جمع بستانکار (برداشت‌ها)
     const unreimbursed = effectiveTransactions
       .filter((t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed)
       .reduce((s, t) => s + t.amount, 0);
@@ -154,9 +154,9 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       .filter((t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed)
       .map((t) => t.id);
     return {
-      totalCredit,
       totalDebit,
-      net: totalCredit - totalDebit,
+      totalCredit,
+      net: totalDebit - totalCredit, // مثبت: مانده بدهکار (موجودی) | منفی: مانده بستانکار (کسری)
       unreimbursed,
       unreimbursedIds,
     };
@@ -164,7 +164,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
 
   if (!open) return null;
 
-  const todayStr = formatJalaliDate(new Date().toISOString());
+  const todayStr = formatJalaliDate(todayIso);
   const selectedBankObj = banks.find((b) => b.id === selectedBankId);
   const bankTitlePart = selectedBankObj
     ? `${selectedBankObj.name}${selectedBankObj.accountHolderName ? ` (به نام ${selectedBankObj.accountHolderName})` : ''}`
@@ -206,29 +206,30 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       ],
       kpis: [
         {
-          label: 'جمع بدهکار (برداشت)',
+          label: 'جمع بدهکار (واریز)',
           value: formatCurrency(totals.totalDebit, displayCurrency),
-          tone: 'rose',
-        },
-        {
-          label: 'جمع بستانکار (واریز)',
-          value: formatCurrency(totals.totalCredit, displayCurrency),
           tone: 'emerald',
         },
         {
+          label: 'جمع بستانکار (برداشت)',
+          value: formatCurrency(totals.totalCredit, displayCurrency),
+          tone: 'rose',
+        },
+        {
           label: mode === 'accountant' ? 'مانده تنخواه تسویه‌نشده' : 'تراز / مانده دوره',
-          value: formatCurrency(
-            mode === 'accountant' ? totals.unreimbursed : Math.abs(totals.net),
-            displayCurrency
-          ) + (mode === 'accountant' ? '' : totals.net >= 0 ? ' (بستانکار)' : ' (بدهکار)'),
+          value:
+            formatCurrency(
+              mode === 'accountant' ? totals.unreimbursed : Math.abs(totals.net),
+              displayCurrency
+            ) + (mode === 'accountant' ? '' : totals.net > 0 ? ' (بدهکار)' : totals.net < 0 ? ' (بستانکار)' : ' (تسویه)'),
           tone: totals.net >= 0 ? 'emerald' : 'rose',
         },
       ],
       columns: [
         { header: 'تاریخ', widthWeight: 14, align: 'right' },
         { header: 'شرح و بابت', widthWeight: 36, align: 'right' },
-        { header: 'بدهکار (برداشت)', widthWeight: 16, align: 'center' },
-        { header: 'بستانکار (واریز)', widthWeight: 16, align: 'center' },
+        { header: 'بدهکار (واریز)', widthWeight: 16, align: 'center' },
+        { header: 'بستانکار (برداشت)', widthWeight: 16, align: 'center' },
         { header: 'مانده', widthWeight: 18, align: 'left' },
       ],
       rows: ledgerRows.map((r) => [
@@ -240,12 +241,12 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         },
         {
           text: r.debit > 0 ? formatCurrency(r.debit, displayCurrency) : '—',
-          tone: r.debit > 0 ? 'rose' : 'slate',
+          tone: r.debit > 0 ? 'emerald' : 'slate',
           align: 'center',
         },
         {
           text: r.credit > 0 ? formatCurrency(r.credit, displayCurrency) : '—',
-          tone: r.credit > 0 ? 'emerald' : 'slate',
+          tone: r.credit > 0 ? 'rose' : 'slate',
           align: 'center',
         },
         {
@@ -253,9 +254,9 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             r.running === 0
               ? '۰'
               : `${formatCurrency(Math.abs(r.running), displayCurrency)} ${
-                  r.running >= 0 ? 'بس' : 'بد'
+                  r.running > 0 ? 'بد' : 'بس'
                 }`,
-          tone: r.running >= 0 ? 'emerald' : 'rose',
+          tone: r.running > 0 ? 'emerald' : r.running < 0 ? 'rose' : 'slate',
           align: 'left',
         },
       ]),
@@ -264,17 +265,17 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         { text: `${toPersianDigits(ledgerRows.length)} سند` },
         {
           text: formatCurrency(totals.totalDebit, displayCurrency),
-          tone: 'rose',
-          align: 'center',
-        },
-        {
-          text: formatCurrency(totals.totalCredit, displayCurrency),
           tone: 'emerald',
           align: 'center',
         },
         {
+          text: formatCurrency(totals.totalCredit, displayCurrency),
+          tone: 'rose',
+          align: 'center',
+        },
+        {
           text: `${formatCurrency(Math.abs(totals.net), displayCurrency)} ${
-            totals.net >= 0 ? 'بس' : 'بد'
+            totals.net > 0 ? 'بد' : totals.net < 0 ? 'بس' : 'تسویه'
           }`,
           tone: totals.net >= 0 ? 'emerald' : 'rose',
           align: 'left',
@@ -292,7 +293,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       const spec = buildPdfSpec();
       const fileName = `${
         mode === 'accountant' ? 'soorat-tankhah' : 'soorat-hesab-bank'
-      }-${new Date().toISOString().slice(0, 10)}.pdf`;
+      }-${getLocalDateYmd()}.pdf`;
       const ok = await exportAndDownloadPdf(spec, fileName);
       setShareFeedback(
         ok
@@ -311,15 +312,15 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       const spec = buildPdfSpec();
       const fileName = `${
         mode === 'accountant' ? 'soorat-tankhah' : 'soorat-hesab-bank'
-      }-${new Date().toISOString().slice(0, 10)}.pdf`;
+      }-${getLocalDateYmd()}.pdf`;
       const title =
         mode === 'accountant'
           ? `صورت تنخواه شرکتی — ${ownerTitle}`
           : `صورت‌حساب بانکی — ${bankTitlePart}`;
-      const caption = `${title}\nبازه: ${dateRangeLabel}\nبدهکار: ${formatCurrency(
+      const caption = `${title}\nبازه: ${dateRangeLabel}\nبدهکار (واریز): ${formatCurrency(
         totals.totalDebit,
         displayCurrency
-      )} | بستانکار: ${formatCurrency(totals.totalCredit, displayCurrency)}`;
+      )} | بستانکار (برداشت): ${formatCurrency(totals.totalCredit, displayCurrency)}`;
 
       const res = await exportAndSharePdfFile(spec, fileName, title, caption);
       if (res.ok) {
@@ -349,9 +350,10 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       'بانک / حساب',
       'صاحب حساب',
       'بابت',
-      'بدهکار - برداشت (تومان)',
-      'بستانکار - واریز (تومان)',
+      'بدهکار - واریز (تومان)',
+      'بستانکار - برداشت (تومان)',
       'مانده (تومان)',
+      'تشخیص',
       'شرح سند',
     ].join(',');
     const rows = ledgerRows.map((r) => {
@@ -364,13 +366,14 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         `"${r.catName}"`,
         r.debit,
         r.credit,
-        r.running,
+        Math.abs(r.running),
+        r.running > 0 ? 'بد' : r.running < 0 ? 'بس' : 'صفر',
         `"${(t.note || '').replace(/"/g, '""')}"`,
       ].join(',');
     });
     const csv = '\uFEFF' + [header, ...rows].join('\n');
     downloadTextFile(
-      `soorat-hesab-${new Date().toISOString().slice(0, 10)}.csv`,
+      `soorat-hesab-${getLocalDateYmd()}.csv`,
       csv,
       'text/csv;charset=utf-8;'
     );
@@ -530,56 +533,94 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         )}
       </div>
 
-      {/* 3. Three-Column Summary Bar: بدهکار | بستانکار | مانده نهایی */}
+      {/* 3. Three-Column Summary Bar: بدهکار (واریز) | بستانکار (برداشت) | مانده نهایی */}
       <div className="bg-slate-100/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-2 shrink-0 grid grid-cols-3 gap-2 text-center">
-        <div className="p-1.5 sm:p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60">
-          <div className="text-[10px] text-rose-700 dark:text-rose-400 font-bold">بدهکار (برداشت)</div>
-          <div className="text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-0.5">
-            {formatCurrency(totals.totalDebit, displayCurrency)}
+        <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 flex flex-col items-center justify-center">
+          <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">بدهکار (واریز)</div>
+          <div className="flex items-baseline justify-center gap-1 mt-0.5">
+            <span className="text-xs sm:text-sm font-black tabular-nums tracking-tight text-emerald-800 dark:text-emerald-300">
+              {formatNumber(totals.totalDebit)}
+            </span>
+            <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400">تومان</span>
           </div>
         </div>
 
-        <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60">
-          <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">بستانکار (واریز)</div>
-          <div className="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
-            {formatCurrency(totals.totalCredit, displayCurrency)}
+        <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 flex flex-col items-center justify-center">
+          <div className="text-[10px] text-rose-700 dark:text-rose-400 font-bold">بستانکار (برداشت)</div>
+          <div className="flex items-baseline justify-center gap-1 mt-0.5">
+            <span className="text-xs sm:text-sm font-black tabular-nums tracking-tight text-rose-800 dark:text-rose-300">
+              {formatNumber(totals.totalCredit)}
+            </span>
+            <span className="text-[9px] font-medium text-rose-600 dark:text-rose-400">تومان</span>
           </div>
         </div>
 
-        <div className="p-1.5 sm:p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">
-            {totals.net >= 0 ? 'مانده تراز (بستانکار)' : 'مانده تراز (بدهکار)'}
-          </div>
-          <div
-            className={`text-xs sm:text-sm font-extrabold tabular-nums mt-0.5 ${
-              totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
-            }`}
-          >
-            {formatCurrency(Math.abs(totals.net), displayCurrency)}
+        <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">مانده تراز (موجودی)</div>
+          <div className="flex items-baseline justify-center gap-1 mt-0.5">
+            <span
+              className={`text-xs sm:text-sm font-black tabular-nums tracking-tight ${
+                totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {formatNumber(Math.abs(totals.net))}
+            </span>
+            <span className="text-[9px] font-medium text-slate-500">تومان</span>
+            {totals.net !== 0 && (
+              <span
+                className={`text-[9px] font-black px-1.5 py-0.2 rounded mr-0.5 ${
+                  totals.net > 0
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                }`}
+              >
+                {totals.net > 0 ? 'بد' : 'بس'}
+              </span>
+            )}
           </div>
         </div>
+      </div>
+
+      {/* Accounting Nature Helper Note */}
+      <div className="no-print bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-1.5 text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between">
+        <span>
+          دفاتر حسابداری: ماهیت حساب بانک دارایی است؛ واریز = <strong className="text-emerald-600 dark:text-emerald-400">بدهکار</strong> · برداشت = <strong className="text-rose-600 dark:text-rose-400">بستانکار</strong> · موجودی مثبت = <strong className="text-emerald-600 dark:text-emerald-400">بدهکار (بد)</strong>
+        </span>
+        <span className="font-bold text-slate-500 shrink-0">
+          واحد: تومان · {toPersianDigits(ledgerRows.length)} تراکنش
+        </span>
       </div>
 
       {/* 4. Full-Screen Responsive Ledger Table: 100% Width, Zero Horizontal Scroll */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
         <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
           <table className="w-full table-fixed text-right border-collapse text-xs">
+            <colgroup>
+              <col className="w-[14%]" />
+              <col className="w-[30%]" />
+              <col className="w-[18%]" />
+              <col className="w-[18%]" />
+              <col className="w-[20%]" />
+            </colgroup>
             <thead>
               <tr className="bg-slate-900 text-white text-[11px] select-none">
-                <th className="w-[18%] py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800 text-center">
+                <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">
                   تاریخ
                 </th>
-                <th className="w-[36%] py-2.5 px-2 font-bold border-l border-slate-800">
+                <th className="py-2.5 px-2 font-bold border-l border-slate-800">
                   شرح و بابت
                 </th>
-                <th className="w-[15%] py-2.5 px-1 text-center font-bold bg-rose-950/70 border-l border-slate-800">
-                  بدهکار
+                <th className="py-2.5 px-1 text-center font-bold bg-emerald-950/70 border-l border-slate-800 text-emerald-300">
+                  <div>بدهکار (واریز)</div>
+                  <div className="text-[9px] font-normal text-emerald-400/80">تومان</div>
                 </th>
-                <th className="w-[15%] py-2.5 px-1 text-center font-bold bg-emerald-950/70 border-l border-slate-800">
-                  بستانکار
+                <th className="py-2.5 px-1 text-center font-bold bg-rose-950/70 border-l border-slate-800 text-rose-300">
+                  <div>بستانکار (برداشت)</div>
+                  <div className="text-[9px] font-normal text-rose-400/80">تومان</div>
                 </th>
-                <th className="w-[16%] py-2.5 px-1 text-left font-bold">
-                  مانده
+                <th className="py-2.5 px-1 text-center font-bold">
+                  <div>مانده لحظه‌ای</div>
+                  <div className="text-[9px] font-normal text-slate-400">تومان / تشخیص</div>
                 </th>
               </tr>
             </thead>
@@ -601,39 +642,66 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                     }`}
                   >
                     {/* Date */}
-                    <td className="w-[18%] py-2 px-1 text-center font-semibold tabular-nums text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 text-[10px] sm:text-xs">
-                      {formatJalaliNumeric(r.tx.date).slice(5)}
-                      <span className="block text-[9px] text-slate-400">{r.tx.date.slice(11, 16)}</span>
+                    <td className="py-2 px-1 text-center border-l border-slate-100 dark:border-slate-800">
+                      <div className="flex flex-col items-center justify-center leading-tight">
+                        <span className="text-[11px] sm:text-xs font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                          {formatJalaliNumeric(r.tx.date).slice(5)}
+                        </span>
+                        <span className="text-[9px] text-slate-400 tabular-nums">
+                          {toPersianDigits(r.tx.date.slice(11, 16))}
+                        </span>
+                      </div>
                     </td>
 
                     {/* Description / Bank */}
-                    <td className="w-[36%] py-2 px-1.5 sm:px-2 border-l border-slate-100 dark:border-slate-800 min-w-0">
+                    <td className="py-2 px-1.5 sm:px-2 border-l border-slate-100 dark:border-slate-800 min-w-0">
                       <div className="font-extrabold text-slate-900 dark:text-white truncate text-[11px] sm:text-xs">
                         {r.catName}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {r.bankName}
                         {r.tx.note ? ` · ${r.tx.note}` : ''}
                       </div>
                     </td>
 
-                    {/* Debit (Withdrawal) */}
-                    <td className="w-[15%] py-2 px-1 text-center font-extrabold tabular-nums border-l border-slate-100 dark:border-slate-800 text-rose-700 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 text-[11px] sm:text-xs">
-                      {r.debit > 0 ? formatCurrency(r.debit, displayCurrency) : '—'}
+                    {/* Debit (Deposit / واریز) */}
+                    <td className="py-2 px-1 text-center font-black tabular-nums tracking-tight border-l border-slate-100 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 text-xs sm:text-sm">
+                      {r.debit > 0 ? (
+                        <span>{formatNumber(r.debit)}</span>
+                      ) : (
+                        <span className="text-slate-300 dark:text-slate-600 font-bold">—</span>
+                      )}
                     </td>
 
-                    {/* Credit (Deposit) */}
-                    <td className="w-[15%] py-2 px-1 text-center font-extrabold tabular-nums border-l border-slate-100 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 text-[11px] sm:text-xs">
-                      {r.credit > 0 ? formatCurrency(r.credit, displayCurrency) : '—'}
+                    {/* Credit (Withdrawal / برداشت) */}
+                    <td className="py-2 px-1 text-center font-black tabular-nums tracking-tight border-l border-slate-100 dark:border-slate-800 text-rose-700 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 text-xs sm:text-sm">
+                      {r.credit > 0 ? (
+                        <span>{formatNumber(r.credit)}</span>
+                      ) : (
+                        <span className="text-slate-300 dark:text-slate-600 font-bold">—</span>
+                      )}
                     </td>
 
                     {/* Running Balance */}
-                    <td className="w-[16%] py-2 px-1 text-left font-black tabular-nums text-[10px] sm:text-xs text-slate-900 dark:text-slate-100">
-                      {r.running === 0
-                        ? '۰'
-                        : `${formatCurrency(Math.abs(r.running), displayCurrency)} ${
-                            r.running >= 0 ? 'بس' : 'بد'
-                          }`}
+                    <td className="py-2 px-1 text-center">
+                      {r.running === 0 ? (
+                        <span className="text-slate-400 dark:text-slate-500 font-bold text-xs">۰</span>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center">
+                          <span className="font-black tabular-nums tracking-tight text-slate-900 dark:text-white text-xs sm:text-sm">
+                            {formatNumber(Math.abs(r.running))}
+                          </span>
+                          <span
+                            className={`text-[9px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
+                              r.running > 0
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                            }`}
+                          >
+                            {r.running > 0 ? 'بد' : 'بس'}
+                          </span>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -645,15 +713,31 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                   <td colSpan={2} className="py-2.5 px-2 text-slate-900 dark:text-white border-l border-slate-300 dark:border-slate-700">
                     جمع کل ({toPersianDigits(ledgerRows.length)} تراکنش)
                   </td>
-                  <td className="py-2.5 px-1 text-center tabular-nums text-rose-700 dark:text-rose-400 bg-rose-100/50 dark:bg-rose-950/40 border-l border-slate-300 dark:border-slate-700">
-                    {formatCurrency(totals.totalDebit, displayCurrency)}
+                  <td className="py-2.5 px-1 text-center tabular-nums font-black text-emerald-700 dark:text-emerald-400 bg-emerald-100/50 dark:bg-emerald-950/40 border-l border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
+                    {formatNumber(totals.totalDebit)}
                   </td>
-                  <td className="py-2.5 px-1 text-center tabular-nums text-emerald-700 dark:text-emerald-400 bg-emerald-100/50 dark:bg-emerald-950/40 border-l border-slate-300 dark:border-slate-700">
-                    {formatCurrency(totals.totalCredit, displayCurrency)}
+                  <td className="py-2.5 px-1 text-center tabular-nums font-black text-rose-700 dark:text-rose-400 bg-rose-100/50 dark:bg-rose-950/40 border-l border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
+                    {formatNumber(totals.totalCredit)}
                   </td>
-                  <td className="py-2.5 px-1 text-left tabular-nums text-slate-900 dark:text-white">
-                    {formatCurrency(Math.abs(totals.net), displayCurrency)}{' '}
-                    {totals.net >= 0 ? 'بس' : 'بد'}
+                  <td className="py-2.5 px-1 text-center text-slate-900 dark:text-white">
+                    {totals.net === 0 ? (
+                      <span className="text-slate-400 font-bold text-xs">۰</span>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center">
+                        <span className="font-black tabular-nums tracking-tight text-xs sm:text-sm">
+                          {formatNumber(Math.abs(totals.net))}
+                        </span>
+                        <span
+                          className={`text-[9px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
+                            totals.net > 0
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                          }`}
+                        >
+                          {totals.net > 0 ? 'بد' : 'بس'}
+                        </span>
+                      </div>
+                    )}
                   </td>
                 </tr>
               </tfoot>

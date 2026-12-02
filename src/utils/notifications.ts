@@ -23,6 +23,7 @@ export interface AndroidBridgeInterface {
   downloadAndInstallApk?: (apkUrl: string, fileName: string) => boolean;
   saveAutoBackup?: (jsonContent: string) => boolean;
   checkAndRestoreLatestBackup?: () => string;
+  startNativeVoiceRecognition?: () => boolean;
 }
 
 declare global {
@@ -31,6 +32,8 @@ declare global {
     onAndroidSmsReceived?: (sender: string, body: string) => void;
     onAndroidSmsPermissionChanged?: (granted: boolean) => void;
     onAndroidUpdateProgress?: (status: string, pct: number, message: string) => void;
+    onAndroidVoiceResult?: (transcript: string) => void;
+    onAndroidVoiceError?: (errorMessage: string) => void;
     handleAndroidBack?: () => 'handled' | 'exit' | 'unhandled';
     __hesabdariChildBackHandlers?: Array<() => boolean>;
   }

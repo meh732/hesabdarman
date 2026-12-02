@@ -27,7 +27,7 @@ import {
   formatJalaliDateTime,
   formatJalaliNumeric,
   getCurrentJalali,
-  getTodayIsoLocal,
+  getLocalDateYmd,
   jalaliToGregorian,
   toPersianDigits,
 } from '../utils/jalali';
@@ -67,8 +67,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
   const [endDate, setEndDate] = useState<string>('');
   const [showFilters, setShowFilters] = useState(false);
 
-  const todayIso = useMemo(() => getTodayIsoLocal(), []);
-  const todayStr = useMemo(() => formatJalaliDate(new Date().toISOString()), []);
+  const todayIso = useMemo(() => getLocalDateYmd(), []);
+  const todayStr = useMemo(() => formatJalaliDate(todayIso), [todayIso]);
   const ownerTitle = useMemo(
     () => [profile.businessName, profile.fullName || 'حسابداری کوچک من'].filter(Boolean).join(' · '),
     [profile.businessName, profile.fullName]
@@ -100,9 +100,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
       minDate = `${gStart.gy}-${String(gStart.gm).padStart(2, '0')}-${String(gStart.gd).padStart(2, '0')}`;
       maxDate = todayIso;
     } else if (dateFilterMode === '30days') {
-      const past = new Date();
-      past.setDate(past.getDate() - 30);
-      minDate = past.toISOString().slice(0, 10);
+      minDate = getLocalDateYmd(-30);
       maxDate = todayIso;
     } else if (dateFilterMode === 'custom') {
       minDate = startDate || '1970-01-01';
@@ -460,7 +458,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
     const csvContent = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
     downloadTextFile(
       csvContent,
-      `soorat-hesab-${ledger.party.name}-${formatJalaliNumeric(new Date().toISOString())}.csv`,
+      `soorat-hesab-${ledger.party.name}-${formatJalaliNumeric(getLocalDateYmd())}.csv`,
       'text/csv;charset=utf-8'
     );
   };
@@ -717,7 +715,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               {/* Quick Guide Strip */}
               <div className="rounded-xl bg-slate-100 dark:bg-slate-800/60 px-3 py-1.5 text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
                 <span>
-                  ستون <strong className="text-rose-600 dark:text-rose-400">بدهکار</strong>: فاکتورهای فروش و طلب‌ها · ستون <strong className="text-emerald-600 dark:text-emerald-400">بستانکار</strong>: پرداختی‌های مشتری و واریزها
+                  ستون <strong className="text-rose-600 dark:text-rose-400">بدهکار</strong>: فاکتورهای فروش و طلب‌های ما · ستون <strong className="text-emerald-600 dark:text-emerald-400">بستانکار</strong>: دریافت وجه و تسویه‌های مشتری
                 </span>
                 <span className="font-bold text-slate-500 shrink-0">
                   {toPersianDigits(filteredEntries.length)} ردیف
@@ -746,7 +744,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                         بدهکار (طلب)
                       </th>
                       <th className="py-2.5 px-1.5 font-bold border-l border-slate-800 text-center bg-emerald-950/70 text-emerald-300">
-                        بستانکار (واریز)
+                        بستانکار (دریافتی)
                       </th>
                       <th className="py-2.5 px-2 font-bold text-left">
                         مانده

@@ -85,12 +85,71 @@ function sanitizeOptions(list: unknown): ContextOption[] {
     .filter((item) => item.id && item.name);
 }
 
+function extractJsonFromModelText(raw: string): unknown {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const candidate = fenced?.[1] ? fenced[1].trim() : trimmed;
+  return JSON.parse(candidate);
+}
+
+function normalizeAudioMime(mimeType?: string): string {
+  if (typeof mimeType !== 'string') return 'audio/webm';
+  const base = mimeType.split(';')[0].trim().toLowerCase();
+  if (/^audio\/(webm|ogg|mp4|mpeg|mp3|wav|aac|m4a|flac|3gpp|x-m4a)$/.test(base)) {
+    return base === 'audio/m4a' || base === 'audio/x-m4a' ? 'audio/mp4' : base;
+  }
+  return 'audio/webm';
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '12mb' }));
+  app.use(express.json({ limit: '14mb' }));
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (_req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, aiReady: Boolean(process.env.GEMINI_API_KEY) });
+  });
+
+  app.get('/api/alanchand-live', async (_req, res) => {
+    try {
+      const target =
+        'https://alanchand.com/live?k=c.usd,g.18ayar,g.abshodeh,g.sekkeh,g.bahar,g.nim,g.rob,g.sek,c.eur,c.aed,x.usdt';
+      const upstream = await fetch(target, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+          Accept: 'application/json,text/plain,*/*',
+        },
+      });
+      const text = await upstream.text();
+      res.status(upstream.status).type('application/json').send(text);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upstream error';
+      res.status(502).json({ error: msg });
+    }
+  });
+
+  app.get('/api/alanchand-html', async (_req, res) => {
+    try {
+      const upstream = await fetch('https://alanchand.com/', {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+        },
+      });
+      const html = await upstream.text();
+      res.status(upstream.status).type('text/html').send(html);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upstream error';
+      res.status(502).send(msg);
+    }
   });
 
   // POS Receipt Image -> Structured Iranian Accounting Transaction
@@ -160,13 +219,16 @@ async function startServer() {
         return;
       }
 
-      const parsed = JSON.parse(rawText);
+      const parsed = extractJsonFromModelText(rawText);
       res.json({ ok: true, result: parsed });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'خطای نامشخص در پردازش رسید';
+      const noKey = message.includes('GEMINI_API_KEY');
       console.error('[/api/ai/parse-receipt] error:', message);
-      res.status(500).json({
-        error: 'امکان تحلیل هوشمند تصویر رسید وجود نداشت. لطفاً اتصال اینترنت را بررسی یا مبلغ را دستی اصلاح کنید.',
+      res.status(noKey ? 503 : 500).json({
+        error: noKey
+          ? 'کلید سرویس هوش مصنوعی روی سرور تنظیم نشده است. می‌توانید مبلغ را دستی ثبت یا متن رسید را وارد کنید.'
+          : 'امکان تحلیل هوشمند تصویر رسید وجود نداشت. لطفاً اتصال اینترنت را بررسی یا مبلغ را دستی اصلاح کنید.',
         detail: message,
       });
     }
@@ -188,10 +250,11 @@ async function startServer() {
 
       if (!finalTranscript && audioBase64 && typeof audioBase64 === 'string') {
         const cleanAudio = audioBase64.replace(/^data:[^;]+;base64,/, '');
-        const safeAudioMime =
-          typeof mimeType === 'string' && /^audio\/[a-z0-9.+-]+$/i.test(mimeType)
-            ? mimeType
-            : 'audio/webm';
+        if (cleanAudio.length > 10 * 1024 * 1024) {
+          res.status(413).json({ error: 'حجم فایل صوتی بیش از حد مجاز است.' });
+          return;
+        }
+        const safeAudioMime = normalizeAudioMime(mimeType);
 
         const transcribeResp = await ai.models.generateContent({
           model: 'gemini-3.5-transcribe',
@@ -241,13 +304,16 @@ async function startServer() {
         return;
       }
 
-      const parsed = JSON.parse(rawText);
+      const parsed = extractJsonFromModelText(rawText);
       res.json({ ok: true, transcript: finalTranscript, result: parsed });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'خطای نامشخص در پردازش صوتی';
+      const noKey = message.includes('GEMINI_API_KEY');
       console.error('[/api/ai/parse-voice] error:', message);
-      res.status(500).json({
-        error: 'تحلیل هوشمند آنلاین در دسترس نیست. می‌توانید از حالت آفلاین یا ویرایش دستی استفاده کنید.',
+      res.status(noKey ? 503 : 500).json({
+        error: noKey
+          ? 'کلید هوش مصنوعی روی سرور تنظیم نشده است. از تحلیل آفلاین آنی یا ویرایش دستی استفاده کنید.'
+          : 'تحلیل هوشمند آنلاین در دسترس نیست. می‌توانید از حالت آفلاین یا ویرایش دستی استفاده کنید.',
         detail: message,
       });
     }
