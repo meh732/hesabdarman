@@ -38,6 +38,7 @@ export const DEFAULT_CATEGORIES: TransactionCategory[] = [
   { id: 'cat-salary', name: 'حقوق و دستمزد', type: 'income' },
   { id: 'cat-biz-sell', name: 'فروش کالا (کاسبی)', type: 'income' },
   { id: 'cat-service', name: 'درآمد خدمات و پروژه', type: 'income' },
+  { id: 'cat-transfer', name: 'انتقال بین حساب‌های خودم', type: 'both' },
   { id: 'cat-other', name: 'متفرقه', type: 'both' },
 ];
 

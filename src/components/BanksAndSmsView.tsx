@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Building2,
   CreditCard,
@@ -51,6 +52,7 @@ interface BanksAndSmsViewProps {
   onOpenSmsImport: () => void;
   onOpenSmsDiscovery: () => void;
   onOpenManualTx: () => void;
+  onOpenBankTransfer?: () => void;
   onRequestSmsPermission: () => void;
   onOpenBankStatement: (bank: BankAccount, txList: Transaction[]) => void;
   onOpenAddBank?: () => void;
@@ -81,6 +83,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   onOpenSmsImport,
   onOpenSmsDiscovery,
   onOpenManualTx,
+  onOpenBankTransfer,
   onRequestSmsPermission,
   onOpenBankStatement,
   onOpenAddBank,
@@ -607,13 +610,25 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       className="w-full h-9 pr-9 pl-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={onOpenManualTx}
-                    className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-                  >
-                    + ثبت تراکنش
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onOpenBankTransfer && banks.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={onOpenBankTransfer}
+                        className="h-9 px-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-xs font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 whitespace-nowrap flex items-center gap-1"
+                      >
+                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                        <span>انتقال بین بانک‌ها</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onOpenManualTx}
+                      className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      + ثبت تراکنش
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -648,15 +663,22 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <span
-                              className={`text-sm font-bold block truncate ${
-                                isPending
-                                  ? 'text-amber-700 dark:text-amber-400'
-                                  : 'text-slate-900 dark:text-white'
-                              }`}
-                            >
-                              {isPending ? 'در انتظار تعیین بابت' : catName}
-                            </span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`text-sm font-bold truncate ${
+                                  isPending
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-900 dark:text-white'
+                                }`}
+                              >
+                                {isPending ? 'در انتظار تعیین بابت' : catName}
+                              </span>
+                              {(tx.isInternalTransfer || tx.categoryId === 'cat-transfer') && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[10px] font-bold text-teal-700 dark:text-teal-300 shrink-0">
+                                  انتقال داخلی
+                                </span>
+                              )}
+                            </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                               {tx.partyName && !(tx.note || '').includes(tx.partyName) && (
                                 <span className="font-bold text-teal-700 dark:text-teal-400 ml-1">
@@ -741,7 +763,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-3.5">
-                تنها پیامک‌هایی که از شماره یا نام ارسال‌کننده‌های مجاز شما دریافت شوند پردازش شده و مستقیم در لیست همان بانک قرار می‌گیرند.
+                علاوه بر پیامک بانک‌های سنتی، نوتیفیکیشن اپلیکیشن‌های بلوبانک، ویپاد، بام و همراه‌بانک‌ها نیز خوانده می‌شود و پیامک‌های رمز پویا و کد تایید انتقال وجه خودکار حذف می‌شوند.
               </p>
               <button
                 type="button"

@@ -37,7 +37,7 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                فعال‌سازی دریافت خودکار پیامک بانکی
+                فعال‌سازی دریافت خودکار پیامک و اعلان بانکی
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 مجوز استاندارد اندروید: دسترسی به اعلان‌های بانکی (Notification Access)
@@ -56,15 +56,15 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
 
         <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
           <p>
-            اپلیکیشن <strong>«حسابداری کوچک من»</strong> برای رعایت کامل حریم خصوصی و استانداردهای گوگل، به‌جای دسترسی حساس به کل صندوق پیامک، فقط <strong>اعلان (Notification) پیامک‌های بانکی جدید از زمان نصب به بعد</strong> را بررسی می‌کند.
+            اپلیکیشن <strong>«حسابداری کوچک من»</strong> علاوه بر <strong>پیامک‌های بانکی</strong>، <strong>اعلان (Notification) اپلیکیشن‌های بانکی مانند بلوبانک، ویپاد، بام و همراه‌بانک‌ها</strong> را نیز به‌صورت خودکار تشخیص می‌دهد.
           </p>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2 text-xs">
             <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
               <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-              <span>حریم خصوصی و تایید گوگل‌پلی محافظت می‌شود</span>
+              <span>حریم خصوصی و حذف خودکار رمز پویا</span>
             </div>
             <p className="text-slate-600 dark:text-slate-300">
-              پیامک‌های شخصی، کدهای رمز پویا (OTP) و پیامک‌های پیش از نصب اپ هرگز خوانده یا ذخیره نمی‌شوند. همچنین در هر لحظه می‌توانید هر پیامک بانکی را مستقیماً با گزینه «اشتراک‌گذاری / Share» به برنامه بفرستید.
+              پیامک‌های شخصی، کدهای رمز پویا / یک‌بارمصرف و کدهای تایید انتقال وجه هرگز به عنوان تراکنش ثبت نمی‌شوند. همچنین با گزینه «اشتراک‌گذاری / Share» می‌توانید هر پیامک را مستقیم به برنامه بفرستید.
             </p>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">

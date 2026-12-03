@@ -157,14 +157,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return transactions.filter((t) => (t.scope || 'personal') === scopeFilter);
   }, [transactions, scopeFilter]);
 
+  const isInternalTransferTx = (t: Transaction) =>
+    Boolean(t.isInternalTransfer || t.categoryId === 'cat-transfer');
+
   const todayDeposits = scopedTransactions
-    .filter((t) => t.date.slice(0, 10) === todayIsoDate && t.type === 'deposit')
+    .filter(
+      (t) => t.date.slice(0, 10) === todayIsoDate && t.type === 'deposit' && !isInternalTransferTx(t)
+    )
     .reduce((sum, t) => sum + t.amount, 0);
   const todayWithdrawals = scopedTransactions
-    .filter((t) => t.date.slice(0, 10) === todayIsoDate && t.type === 'withdrawal')
+    .filter(
+      (t) =>
+        t.date.slice(0, 10) === todayIsoDate && t.type === 'withdrawal' && !isInternalTransferTx(t)
+    )
     .reduce((sum, t) => sum + t.amount, 0);
 
   const monthlyTransactions = scopedTransactions.filter((t) => {
+    if (isInternalTransferTx(t)) return false;
     const j = isoToJalali(t.date);
     return j.jy === currentJ.jy && j.jm === currentJ.jm;
   });
@@ -179,7 +188,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const unreimbursedPetty = useMemo(() => {
     const items = transactions.filter(
-      (t) => t.scope === 'company' && t.type === 'withdrawal' && !t.reimbursed
+      (t) =>
+        t.scope === 'company' &&
+        t.type === 'withdrawal' &&
+        !t.reimbursed &&
+        !isInternalTransferTx(t)
     );
     return {
       count: items.length,
@@ -1076,7 +1089,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               ) : (
                                 getCategoryName(tx.categoryId)
                               )}
-                              {tx.scope === 'company' && (
+                              {isInternalTransferTx(tx) && (
+                                <span className="mr-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                                  · انتقال داخلی
+                                </span>
+                              )}
+                              {tx.scope === 'company' && !isInternalTransferTx(tx) && (
                                 <span className="mr-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
                                   · شرکتی
                                 </span>

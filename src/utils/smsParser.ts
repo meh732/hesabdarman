@@ -31,25 +31,25 @@ export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
     id: 'blu',
     name: 'بلوبانک (سامان)',
     accentColor: '#0284C7',
-    defaultUnit: 'rial',
+    defaultUnit: 'toman',
     senderPatterns: ['blubank', 'blu', 'blujr'],
-    textKeywords: ['بلوبانک', 'بلو بانک', 'blu'],
+    textKeywords: ['بلوبانک', 'بلو بانک', 'blubank'],
   },
   {
     id: 'melli',
     name: 'بانک ملی ایران',
     accentColor: '#D97706',
     defaultUnit: 'rial',
-    senderPatterns: ['bmi', 'melli', 'bankmelli', '9830009494', '30009494', '98100060'],
-    textKeywords: ['بانک ملی', 'ملی ایران', 'بام ملی'],
+    senderPatterns: ['bmi', 'melli', 'bankmelli', 'baam', '9830009494', '30009494', '98100060'],
+    textKeywords: ['بانک ملی', 'ملی ایران', 'بام ملی', 'سامانه بام'],
   },
   {
     id: 'sepah',
     name: 'بانک سپه',
     accentColor: '#0F766E',
     defaultUnit: 'rial',
-    senderPatterns: ['sepah', 'banksepah', 'ansar', 'ghavamin', 'hekmat', 'kosar', 'mehreghtesad'],
-    textKeywords: ['بانک سپه', 'سپه'],
+    senderPatterns: ['sepah', 'banksepah', 'omidbank', 'ansar', 'ghavamin', 'hekmat', 'kosar', 'mehreghtesad'],
+    textKeywords: ['بانک سپه', 'سپه', 'امیدبانک', 'امید بانک'],
   },
   {
     id: 'saderat',
@@ -64,8 +64,8 @@ export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
     name: 'بانک تجارت',
     accentColor: '#4338CA',
     defaultUnit: 'rial',
-    senderPatterns: ['tejarat', 'banktejarat', 'tejaratbank'],
-    textKeywords: ['بانک تجارت', 'تجارت'],
+    senderPatterns: ['tejarat', 'banktejarat', 'tejaratbank', 'bajet'],
+    textKeywords: ['بانک تجارت', 'تجارت', 'باجت'],
   },
   {
     id: 'keshavarzi',
@@ -89,7 +89,7 @@ export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
     accentColor: '#B45309',
     defaultUnit: 'rial',
     senderPatterns: ['pasargad', 'bpi', 'bankpasargad', 'wepod'],
-    textKeywords: ['بانک پاسارگاد', 'پاسارگاد', 'ویپاد'],
+    textKeywords: ['بانک پاسارگاد', 'پاسارگاد', 'ویپاد', 'wepod'],
   },
   {
     id: 'saman',
@@ -128,8 +128,8 @@ export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
     name: 'بانک آینده',
     accentColor: '#854D0E',
     defaultUnit: 'rial',
-    senderPatterns: ['ayandeh', 'ba24', 'abplus'],
-    textKeywords: ['بانک آینده', 'آینده'],
+    senderPatterns: ['ayandeh', 'ba24', 'abplus', 'abank', 'kiloo'],
+    textKeywords: ['بانک آینده', 'آینده', 'آبانک'],
   },
   {
     id: 'sina',
@@ -160,7 +160,7 @@ export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
     name: 'بانک دی',
     accentColor: '#0E7490',
     defaultUnit: 'rial',
-    senderPatterns: ['dey', 'daybank', 'bankdey'],
+    senderPatterns: ['dey', 'daybank', 'bankdey', 'day24'],
     textKeywords: ['بانک دی'],
   },
   {
@@ -185,7 +185,7 @@ export const IRANIAN_BANKS_CATALOG: IranianBankCatalogEntry[] = [
     accentColor: '#059669',
     defaultUnit: 'rial',
     senderPatterns: ['mehriran', 'qmb', 'mehrbank'],
-    textKeywords: ['مهر ایران', 'مهرایران', 'قرض الحسنه مهر'],
+    textKeywords: ['مهر ایران', 'مهرایران', 'قرض الحسنه مهر', 'کیوبانک'],
   },
 ];
 
@@ -240,11 +240,15 @@ export interface DiscoveredSenderBankGroup {
 
 const DEPOSIT_KEYWORDS = [
   'واریز',
+  'به حسابت',
+  'به حساب شما',
+  'به کارتت',
   'انتقال به',
   'سود',
   'افزایش',
   'برگشت',
   'دریافت',
+  'نشست',
   'بستانکار',
   'credit',
   '+',
@@ -252,6 +256,9 @@ const DEPOSIT_KEYWORDS = [
 
 const WITHDRAWAL_KEYWORDS = [
   'برداشت',
+  'از حسابت',
+  'از حساب شما',
+  'از کارتت',
   'خرید',
   'انتقال از',
   'کسر',
@@ -268,16 +275,53 @@ const NON_TRANSACTION_SMS_KEYWORDS = [
   'رمزپویا',
   'رمز دوم',
   'رمزدوم',
+  'رمز یکبار',
+  'رمز یک بار',
   'یکبار مصرف',
+  'یک بار مصرف',
   'یکبارمصرف',
+  'رمز انتقال',
+  'رمز جابجایی',
+  'رمز جابه جایی',
+  'رمز تراکنش',
+  'رمز خرید',
+  'رمز کارت',
+  'رمز ورود',
+  'رمز عبور',
+  'رمز ثابت',
+  'رمز شما',
+  'درخواست رمز',
+  'صدور رمز',
+  'تغییر رمز',
   'کد تایید',
   'کد تائید',
+  'کد تاییدیه',
+  'کد ارسالی',
   'کد ورود',
   'کد فعالسازی',
   'کد فعال سازی',
   'کد امنیتی',
   'کد احراز',
   'کد اعتبارسنجی',
+  'کد انتقال',
+  'کد جابجایی',
+  'کد جابه جایی',
+  'کد تراکنش',
+  'کد یکبار',
+  'کد یک بار',
+  'کد شناسایی',
+  'کد دوعاملی',
+  'کد دو عاملی',
+  'کد دو مرحله',
+  'کد شما',
+  'مدت اعتبار',
+  'ثانیه معتبر',
+  'دقیقه معتبر',
+  'معتبر است',
+  'محرمانه',
+  'در اختیار دیگران',
+  'در اختیار کسی',
+  'به کسی ندهید',
   'cvv2',
   'ناموفق',
   'عدم موفقیت',
@@ -285,25 +329,49 @@ const NON_TRANSACTION_SMS_KEYWORDS = [
   'موجودی کافی نیست',
   'تراکنش لغو',
   'لغو شد',
-  'تغییر رمز',
   'ورود موفق',
   'ورود به سامانه',
   'جشنواره',
   'قرعه کشی',
-  'قرعه‌کشی',
   'بدون ضامن',
 ];
 
 export function normalizeArabicLetters(text: string): string {
   return toEnglishDigits(text)
-    .replace(/[\u064A\u0649]/g, 'ی')
-    .replace(/\u0643/g, 'ک');
+    .replace(/[\u200C\u200D\u064B-\u065F\u0670]/g, '')
+    .replace(/[\u064A\u0649\u0626]/g, 'ی')
+    .replace(/\u0643/g, 'ک')
+    .replace(/[\u0623\u0625\u0671]/g, 'ا')
+    .replace(/\u0624/g, 'و')
+    .replace(/[\u0629\u06C0]/g, 'ه');
 }
 
 export function isNonTransactionalBankSms(text: string): boolean {
-  const norm = normalizeArabicLetters(text).toLowerCase();
-  if (/\botp\b/i.test(norm)) return true;
-  return NON_TRANSACTION_SMS_KEYWORDS.some((kw) => norm.includes(normalizeArabicLetters(kw)));
+  const norm = normalizeArabicLetters(text).replace(/[ \t]+/g, ' ').toLowerCase();
+  if (/\b(?:otp|pin|passcode|verification\s*code)\b/i.test(norm)) return true;
+
+  // Strip safe receipt tracking/terminal codes so "کد پیگیری: 123456" is NOT flagged as an OTP
+  const strippedReceiptCodes = norm.replace(
+    /کد\s*(?:پیگیری|رهگیری|ارجاع|شعبه|ملی|پایانه|پذیرنده|ترمینال|پستی)\s*[:：\-]?\s*\d*/g,
+    ' '
+  );
+
+  if (NON_TRANSACTION_SMS_KEYWORDS.some((kw) => strippedReceiptCodes.includes(normalizeArabicLetters(kw)))) {
+    return true;
+  }
+
+  // Catch generic OTP patterns like "رمز: 123456", "رمز جهت انتقال: 123456", "کد: 48291"
+  if (/(?:^|[\s\n:：])رمز(?:\s+\S+){0,3}\s*[:：\-=]?\s*\d{4,10}\b/.test(strippedReceiptCodes)) {
+    return true;
+  }
+  if (/(?:^|[\s\n:：])کد(?:\s+\S+){0,2}\s*[:：\-=]\s*\d{4,10}\b/.test(strippedReceiptCodes)) {
+    return true;
+  }
+  if (/(?:^|[\s\n])کد\s*(?:تایید|تائید|ارسالی|ورود|امنیتی|انتقال|جابجایی|جابه\s*جایی|یک\s*بار)/.test(strippedReceiptCodes)) {
+    return true;
+  }
+
+  return false;
 }
 
 const BANK_TRANSACTION_KEYWORDS = [
@@ -327,6 +395,12 @@ const BANK_TRANSACTION_KEYWORDS = [
   'سپرده',
   'قسط',
   'سود',
+  'دریافت',
+  'پرداخت',
+  'کسر',
+  'نشست',
+  'تومانی',
+  'ریالی',
 ];
 
 export function normalizeAccountToken(acc: string): string {
@@ -618,9 +692,13 @@ export function parseBankSms(
   // Detect unit
   let detectedUnit: 'rial' | 'toman' =
     matchedRule?.smsUnit || resolvedBank?.smsUnit || catalogDetection?.bank.defaultUnit || 'rial';
-  if (cleanText.includes('تومان')) {
+  if (cleanText.includes('تومان') || cleanText.includes('تومانی')) {
     detectedUnit = 'toman';
-  } else if (cleanText.includes('ریال') || cleanText.includes('ريال')) {
+  } else if (
+    cleanText.includes('ریال') ||
+    cleanText.includes('ريال') ||
+    cleanText.includes('ریالی')
+  ) {
     detectedUnit = 'rial';
   }
 
@@ -647,6 +725,11 @@ export function parseBankSms(
         line.includes('برداشت') ||
         line.includes('خرید') ||
         line.includes('انتقال') ||
+        line.includes('پرداخت') ||
+        line.includes('دریافت') ||
+        line.includes('کسر') ||
+        line.includes('تومان') ||
+        line.includes('ریال') ||
         line.includes('+') ||
         line.includes('-') ||
         customDeposits.some((kw) => line.toLowerCase().includes(kw)) ||
@@ -949,9 +1032,9 @@ export const SAMPLE_BANK_SMS: SampleSmsTemplate[] = [
   },
   {
     id: 's2',
-    title: 'واریز به حساب — بلوبانک',
+    title: 'نوتیف واریز — بلوبانک',
     sender: 'BLUBANK',
-    text: 'بلوبانک\nواریز به حساب شما\nمبلغ: 12,500,000 ریال\nموجودی فعلی: 68,400,000 ریال',
+    text: 'بلوبانک\nواریز پول\n۱,۲۵۰,۰۰۰ تومان به حسابت واریز شد',
   },
   {
     id: 's3',

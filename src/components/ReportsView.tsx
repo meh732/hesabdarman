@@ -142,11 +142,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     });
   }, [trades, dateRange, selectedBankId]);
 
+  const isInternalTransferTx = (t: Transaction) =>
+    Boolean(t.isInternalTransfer || t.categoryId === 'cat-transfer');
+
+  const nonTransferTx = useMemo(
+    () => filteredTx.filter((t) => !isInternalTransferTx(t)),
+    [filteredTx]
+  );
+
+  const internalTransferCount = filteredTx.length - nonTransferTx.length;
+
   const summary = useMemo(() => {
-    const income = filteredTx
+    const income = nonTransferTx
       .filter((t) => t.type === 'deposit')
       .reduce((s, t) => s + t.amount, 0);
-    const expense = filteredTx
+    const expense = nonTransferTx
       .filter((t) => t.type === 'withdrawal')
       .reduce((s, t) => s + t.amount, 0);
     const businessProfit = filteredTrades
@@ -160,13 +170,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       businessProfit,
       uncategorizedCount,
     };
-  }, [filteredTx, filteredTrades]);
+  }, [nonTransferTx, filteredTx, filteredTrades]);
 
   const categoryBreakdown = useMemo(() => {
     const expenseMap = new Map<string, number>();
     const incomeMap = new Map<string, number>();
 
-    filteredTx.forEach((t) => {
+    nonTransferTx.forEach((t) => {
       const key = t.categoryId || '__uncategorized__';
       if (t.type === 'withdrawal') {
         expenseMap.set(key, (expenseMap.get(key) || 0) + t.amount);
@@ -192,7 +202,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       expenses: mapToRows(expenseMap, summary.expense),
       incomes: mapToRows(incomeMap, summary.income),
     };
-  }, [filteredTx, categories, summary.expense, summary.income]);
+  }, [nonTransferTx, categories, summary.expense, summary.income]);
 
   const donutSegments = useMemo(() => {
     const rows = categoryBreakdown.expenses.slice(0, 6);
@@ -222,7 +232,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         income: 0,
         expense: 0,
       }));
-      filteredTx.forEach((t) => {
+      nonTransferTx.forEach((t) => {
         const j = isoToJalali(t.date);
         if (j.jy === selectedYear && j.jm >= 1 && j.jm <= 12) {
           if (t.type === 'deposit') months[j.jm - 1].income += t.amount;
@@ -233,7 +243,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
 
     const dayMap = new Map<string, { label: string; income: number; expense: number }>();
-    [...filteredTx]
+    [...nonTransferTx]
       .sort((a, b) => a.date.localeCompare(b.date))
       .forEach((t) => {
         const key = t.date.slice(0, 10);
@@ -245,7 +255,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         dayMap.set(key, entry);
       });
     return Array.from(dayMap.values()).slice(-12);
-  }, [mode, filteredTx, selectedYear]);
+  }, [mode, nonTransferTx, selectedYear]);
 
   const maxChartVal = Math.max(1, ...chartSeries.flatMap((d) => [d.income, d.expense]));
 
@@ -787,15 +797,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Detailed Ledger Table */}
       <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
             جدول کامل تراکنش‌های بازه ({toPersianDigits(filteredTx.length)} مورد)
           </h3>
-          {summary.uncategorizedCount > 0 && (
-            <span className="text-xs text-amber-700 dark:text-amber-400 font-semibold">
-              {toPersianDigits(summary.uncategorizedCount)} مورد منتظر تعیین بابت
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            {internalTransferCount > 0 && (
+              <span className="text-teal-700 dark:text-teal-400 font-semibold">
+                {toPersianDigits(internalTransferCount)} انتقال بین‌حسابی (خارج از جمع درآمد/هزینه)
+              </span>
+            )}
+            {summary.uncategorizedCount > 0 && (
+              <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                {toPersianDigits(summary.uncategorizedCount)} مورد منتظر تعیین بابت
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -833,7 +850,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {bankName}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap font-bold text-slate-900 dark:text-white">
-                        {catName}
+                        <span>{catName}</span>
+                        {isInternalTransferTx(tx) && (
+                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-[10px] font-bold text-teal-700 dark:text-teal-300">
+                            انتقال داخلی
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
                         {tx.partyName && !(tx.note || '').includes(tx.partyName) ? (

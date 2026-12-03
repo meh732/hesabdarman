@@ -41,30 +41,85 @@ class BankNotificationListenerService : NotificationListenerService() {
             "com.viber.voip",
             "com.discord",
             "ir.igap.app",
-            "com.android.systemui"
+            "com.android.systemui",
+            "com.android.chrome",
+            "org.mozilla.firefox"
+        )
+
+        private data class BankAppPackageHint(
+            val packageTokens: List<String>,
+            val senderId: String,
+            val persianLabel: String
+        )
+
+        private val BANK_APP_PACKAGE_HINTS = listOf(
+            BankAppPackageHint(listOf("blubank", "blujr", "samanpr.blu", ".blu."), "BLUBANK", "بلوبانک"),
+            BankAppPackageHint(listOf("wepod"), "Wepod", "ویپاد (بانک پاسارگاد)"),
+            BankAppPackageHint(listOf("pasargad", ".bpi."), "Pasargad", "بانک پاسارگاد"),
+            BankAppPackageHint(listOf("bankmellat", ".mellat"), "BankMellat", "بانک ملت"),
+            BankAppPackageHint(listOf("refahbank", ".refah"), "RefahBank", "بانک رفاه کارگران"),
+            BankAppPackageHint(listOf("ir.bmi", ".bmi.", "melli"), "BMI", "بانک ملی ایران"),
+            BankAppPackageHint(listOf("banksepah", ".sepah", "omidbank"), "BankSepah", "بانک سپه"),
+            BankAppPackageHint(listOf("tejarat", "bajet"), "Tejarat", "بانک تجارت"),
+            BankAppPackageHint(listOf("ir.bsi", ".bsi.", "saderat"), "BSI", "بانک صادرات"),
+            BankAppPackageHint(listOf("ir.bki", ".bki.", "keshavarzi", "agri"), "BKI", "بانک کشاورزی"),
+            BankAppPackageHint(listOf("maskan"), "BankMaskan", "بانک مسکن"),
+            BankAppPackageHint(listOf("sb24", "saman"), "SamanBank", "بانک سامان"),
+            BankAppPackageHint(listOf("parsian", ".pec."), "Parsian", "بانک پارسیان"),
+            BankAppPackageHint(listOf("enbank", "eghtesad"), "ENBank", "بانک اقتصاد نوین"),
+            BankAppPackageHint(listOf("shahr", "citybank"), "ShahrBank", "بانک شهر"),
+            BankAppPackageHint(listOf("ayandeh", "ba24", "abank", "kiloo"), "Ayandeh", "بانک آینده"),
+            BankAppPackageHint(listOf("sina"), "SinaBank", "بانک سینا"),
+            BankAppPackageHint(listOf("resalat", "rqbank"), "Resalat", "بانک رسالت"),
+            BankAppPackageHint(listOf("mehriran", "qmb"), "MehrIran", "بانک مهر ایران"),
+            BankAppPackageHint(listOf("karafarin"), "Karafarin", "بانک کارآفرین"),
+            BankAppPackageHint(listOf("bankdey", "day24"), "DeyBank", "بانک دی"),
+            BankAppPackageHint(listOf("postbank"), "PostBank", "پست بانک")
         )
 
         private val BANK_SENDER_TOKENS = listOf(
             "refah", "mellat", "blubank", "blu", "melli", "bmi", "sepah", "bsi",
-            "saderat", "tejarat", "bki", "keshavarzi", "maskan", "pasargad", "bpi",
+            "saderat", "tejarat", "bki", "keshavarzi", "maskan", "pasargad", "bpi", "wepod",
             "saman", "sb24", "parsian", "pec", "enbank", "eghtesad", "shahr",
-            "ayandeh", "sina", "sarmayeh", "karafarin", "dey", "postbank", "resalat",
-            "mehriran", "qmb", "bank", "983000700", "3000700", "982000700",
-            "9820003", "98300033", "9830009494", "30009494", "98100060"
+            "ayandeh", "abank", "sina", "sarmayeh", "karafarin", "dey", "postbank", "resalat",
+            "mehriran", "qmb", "bank", "بلو", "ویپاد", "بام", "باجت",
+            "983000700", "3000700", "982000700", "9820003", "98300033", "9830009494", "30009494", "98100060"
         )
 
         private val BANK_BODY_KEYWORDS = listOf(
             "واریز", "برداشت", "موجودی", "مانده", "حساب", "سپرده",
-            "کارت", "خرید", "انتقال", "ریال", "تومان",
+            "کارت", "خرید", "انتقال", "ریال", "تومان", "تومانی", "ریالی",
             "تراکنش", "مبلغ", "بستانکار", "بدهکار", "پایا", "ساتنا", "شبا",
-            "بانک"
+            "بانک", "دریافت", "پرداخت", "کسر", "نشست", "بلوبانک", "ویپاد"
         )
 
         private val NON_TRANSACTION_KEYWORDS = listOf(
-            "رمز پویا", "رمزپویا", "رمز دوم", "رمزدوم", "یکبار مصرف", "یکبارمصرف",
-            "کد تایید", "کد تائید", "کد ورود", "کد فعالسازی", "کد امنیتی",
-            "کد احراز", "ناموفق", "عدم موفقیت", "موفق نبود", "موجودی کافی نیست",
-            "تراکنش لغو", "لغو شد", "تغییر رمز", "ورود موفق", "جشنواره", "قرعه کشی"
+            "رمز پویا", "رمزپویا", "رمز دوم", "رمزدوم", "رمز یکبار", "رمز یک بار",
+            "یکبار مصرف", "یک بار مصرف", "یکبارمصرف",
+            "رمز انتقال", "رمز جابجایی", "رمز جابه جایی", "رمز تراکنش", "رمز خرید",
+            "رمز کارت", "رمز ورود", "رمز عبور", "رمز ثابت", "رمز شما",
+            "درخواست رمز", "صدور رمز", "تغییر رمز",
+            "کد تایید", "کد تائید", "کد تاییدیه", "کد ارسالی", "کد ورود",
+            "کد فعالسازی", "کد فعال سازی", "کد امنیتی", "کد احراز", "کد اعتبارسنجی",
+            "کد انتقال", "کد جابجایی", "کد جابه جایی", "کد تراکنش",
+            "کد یکبار", "کد یک بار", "کد شناسایی", "کد دوعاملی", "کد دو عاملی", "کد دو مرحله", "کد شما",
+            "مدت اعتبار", "ثانیه معتبر", "دقیقه معتبر", "معتبر است",
+            "محرمانه", "در اختیار دیگران", "در اختیار کسی", "به کسی ندهید",
+            "cvv2", "ناموفق", "عدم موفقیت", "موفق نبود", "موجودی کافی نیست",
+            "تراکنش لغو", "لغو شد", "ورود موفق", "ورود به سامانه", "جشنواره", "قرعه کشی", "بدون ضامن"
+        )
+
+        private val SAFE_RECEIPT_CODE_REGEX = Regex(
+            "کد\\s*(?:پیگیری|رهگیری|ارجاع|شعبه|ملی|پایانه|پذیرنده|ترمینال|پستی)\\s*[:：\\-]?\\s*\\d*"
+        )
+        private val GENERIC_OTP_RAMZ_REGEX = Regex(
+            "(?:^|[\\s\\n:：])رمز(?:\\s+\\S+){0,3}\\s*[:：\\-=]?\\s*\\d{4,10}\\b"
+        )
+        private val GENERIC_OTP_CODE_REGEX = Regex(
+            "(?:^|[\\s\\n:：])کد(?:\\s+\\S+){0,2}\\s*[:：\\-=]\\s*\\d{4,10}\\b"
+        )
+        private val EXPLICIT_CODE_PREFIX_REGEX = Regex(
+            "(?:^|[\\s\\n])کد\\s*(?:تایید|تائید|ارسالی|ورود|امنیتی|انتقال|جابجایی|جابه\\s*جایی|یک\\s*بار)"
         )
 
         private val AMOUNT_DIGIT_REGEX = Regex("\\d[\\d,٬.]{2,}")
@@ -75,12 +130,24 @@ class BankNotificationListenerService : NotificationListenerService() {
                 when (ch) {
                     in '۰'..'۹' -> sb.append(('0'.code + (ch.code - '۰'.code)).toChar())
                     in '٠'..'٩' -> sb.append(('0'.code + (ch.code - '٠'.code)).toChar())
-                    '\u064A', '\u0649' -> sb.append('ی')
+                    '\u200C', '\u200D' -> { /* strip ZWNJ/ZWJ */ }
+                    in '\u064B'..'\u065F', '\u0670' -> { /* strip diacritics */ }
+                    '\u064A', '\u0649', '\u0626' -> sb.append('ی')
                     '\u0643' -> sb.append('ک')
+                    '\u0623', '\u0625', '\u0671' -> sb.append('ا')
+                    '\u0624' -> sb.append('و')
+                    '\u0629', '\u06C0' -> sb.append('ه')
                     else -> sb.append(ch)
                 }
             }
             return sb.toString()
+        }
+
+        private fun detectBankHintFromPackage(packageName: String): BankAppPackageHint? {
+            val lowerPkg = packageName.lowercase(Locale.US)
+            return BANK_APP_PACKAGE_HINTS.firstOrNull { hint ->
+                hint.packageTokens.any { token -> lowerPkg.contains(token) }
+            }
         }
 
         fun isServiceEnabled(context: Context): Boolean {
@@ -117,15 +184,19 @@ class BankNotificationListenerService : NotificationListenerService() {
             return false
         }
 
-        fun isBankSms(sender: String, body: String): Boolean {
+        fun isBankSms(sender: String, body: String, fromKnownBankApp: Boolean = false): Boolean {
             if (body.isBlank()) return false
-            if (isPersonalPhoneSender(sender)) return false
+            if (!fromKnownBankApp && isPersonalPhoneSender(sender)) return false
 
             val normSender = normalizeText(sender).trim().lowercase(Locale.US)
-            val normBody = normalizeText(body).lowercase(Locale.US)
+            val normBody = normalizeText(body).replace(Regex("[ \\t]+"), " ").lowercase(Locale.US)
+            val strippedBody = SAFE_RECEIPT_CODE_REGEX.replace(normBody, " ")
 
-            if (NON_TRANSACTION_KEYWORDS.any { normBody.contains(it) }) return false
-            if (Regex("\\botp\\b", RegexOption.IGNORE_CASE).containsMatchIn(normBody)) return false
+            if (NON_TRANSACTION_KEYWORDS.any { strippedBody.contains(it) }) return false
+            if (Regex("\\b(?:otp|pin|passcode|verification\\s*code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(strippedBody)) return false
+            if (GENERIC_OTP_RAMZ_REGEX.containsMatchIn(strippedBody)) return false
+            if (GENERIC_OTP_CODE_REGEX.containsMatchIn(strippedBody)) return false
+            if (EXPLICIT_CODE_PREFIX_REGEX.containsMatchIn(strippedBody)) return false
 
             val hasMoneyDigits = AMOUNT_DIGIT_REGEX.containsMatchIn(normBody)
             var keywordHits = 0
@@ -133,7 +204,7 @@ class BankNotificationListenerService : NotificationListenerService() {
                 if (normBody.contains(kw)) keywordHits++
             }
 
-            val senderLooksLikeBank = BANK_SENDER_TOKENS.any { normSender.contains(it) }
+            val senderLooksLikeBank = fromKnownBankApp || BANK_SENDER_TOKENS.any { normSender.contains(it) }
             return if (senderLooksLikeBank) {
                 hasMoneyDigits && keywordHits >= 1
             } else {
@@ -206,20 +277,57 @@ class BankNotificationListenerService : NotificationListenerService() {
         if (sbn.postTime > 0L && sbn.postTime < installTs) return
 
         val extras = sbn.notification?.extras ?: return
-        val sender = (extras.getCharSequence(Notification.EXTRA_TITLE) ?: "").toString().trim()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-        val regularText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-        val body = (bigText ?: regularText ?: "").trim()
+        val rawTitle = (
+            extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE)
+                ?: ""
+        ).toString().trim()
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
+        val regularText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim()
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.joinToString("\n")
+            ?.trim()
 
-        if (!isBankSms(sender, body)) return
+        val coreBody = listOfNotNull(
+            bigText?.takeIf { it.isNotEmpty() },
+            regularText?.takeIf { it.isNotEmpty() && it != bigText },
+            textLines?.takeIf { it.isNotEmpty() && it != bigText && it != regularText },
+            subText?.takeIf { it.isNotEmpty() && it != bigText && it != regularText }
+        ).joinToString("\n").trim()
 
-        val safeSender = sender.ifBlank { "اعلان بانکی" }
-        val isNew = recordNotificationInPrefs(context, safeSender, body, sbn.postTime)
+        if (coreBody.isEmpty() && rawTitle.isEmpty()) return
+
+        val pkgHint = detectBankHintFromPackage(pkg)
+        val pkgLooksGenericBank = pkg.lowercase(Locale.US).contains("bank")
+        val fromKnownBankApp = pkgHint != null || pkgLooksGenericBank
+
+        // Combine title + body when coming from a banking app (e.g., BluBank title="واریز موفق" + text="۱,۵۰۰,۰۰۰ تومان...")
+        val combinedBody = if (fromKnownBankApp && rawTitle.isNotEmpty() && !coreBody.contains(rawTitle)) {
+            if (coreBody.isNotEmpty()) "${pkgHint?.persianLabel ?: ""}\n$rawTitle\n$coreBody".trim()
+            else "${pkgHint?.persianLabel ?: ""}\n$rawTitle".trim()
+        } else {
+            coreBody.ifEmpty { rawTitle }
+        }
+
+        val effectiveSender = when {
+            pkgHint != null -> pkgHint.senderId
+            rawTitle.isNotEmpty() -> rawTitle
+            pkgLooksGenericBank -> pkg.substringAfterLast('.')
+            else -> "اعلان بانکی"
+        }
+
+        if (!isBankSms(effectiveSender, combinedBody, fromKnownBankApp)) return
+
+        val safeSender = effectiveSender.ifBlank { "اعلان بانکی" }
+        val isNew = recordNotificationInPrefs(context, safeSender, combinedBody, sbn.postTime)
         if (!isNew || !dispatchToUi) return
 
         val active = MainActivity.activeInstance
         if (active != null) {
-            active.dispatchSmsToWebView(safeSender, body)
+            active.dispatchSmsToWebView(safeSender, combinedBody)
         } else {
             val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
             val existing = try {
@@ -229,10 +337,10 @@ class BankNotificationListenerService : NotificationListenerService() {
             }
             existing.put(JSONObject().apply {
                 put("sender", safeSender)
-                put("body", body)
+                put("body", combinedBody)
             })
             prefs.edit().putString(MainActivity.KEY_PENDING_SMS, existing.toString()).apply()
-            postBankReminderNotification(context, safeSender)
+            postBankReminderNotification(context, pkgHint?.persianLabel ?: safeSender)
         }
     }
 

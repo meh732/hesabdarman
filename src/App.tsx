@@ -131,9 +131,17 @@ function loadStoredData(): AppData {
         ...t,
         scope: t.scope === 'company' ? 'company' : 'personal',
       }));
+      const baseCats = Array.isArray(parsed.categories) ? parsed.categories : defaults.categories;
+      const mergedCategories = baseCats.some((c) => c.id === 'cat-transfer')
+        ? baseCats
+        : [
+            ...baseCats,
+            { id: 'cat-transfer', name: 'انتقال بین حساب‌های خودم', type: 'both' as const },
+          ];
       return {
         ...defaults,
         ...parsed,
+        categories: mergedCategories,
         transactions: normalizedTransactions,
         profile: parsed.profile ? { ...defaults.profile, ...parsed.profile } : defaults.profile,
         reminders: parsed.reminders
@@ -186,6 +194,7 @@ export default function App() {
   const [showSmsImportModal, setShowSmsImportModal] = useState(false);
   const [showSmsDiscoveryModal, setShowSmsDiscoveryModal] = useState(false);
   const [showManualTxModal, setShowManualTxModal] = useState(false);
+  const [manualTxDefaultMode, setManualTxDefaultMode] = useState<'withdrawal' | 'deposit' | 'transfer'>('withdrawal');
   const [showQuickSheet, setShowQuickSheet] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<GithubUpdateCheckResult | null>(null);
   const [voiceReceiptModal, setVoiceReceiptModal] = useState<{
@@ -469,8 +478,24 @@ export default function App() {
         if (parsed.isAccountIgnored) {
           return prev;
         }
-        // For automatic Android receiver require matchedRule OR high-confidence catalog match on an existing bank
-        if (source === 'sms' && !parsed.matchedRule && !parsed.bankId) {
+        // Deduplicate identical incoming SMS/push notifications
+        const cleanBody = body.trim();
+        const alreadyImported = prev.transactions.some(
+          (t) =>
+            t.source === source &&
+            t.smsRaw?.trim() === cleanBody &&
+            t.amount === parsed.amountToman
+        );
+        if (alreadyImported) {
+          return prev;
+        }
+        // For automatic Android notification receiver require matchedRule, existing bank, OR catalog detection with valid amount (e.g. BluBank push notif)
+        if (
+          source === 'sms' &&
+          !parsed.matchedRule &&
+          !parsed.bankId &&
+          !(parsed.detectedBankCatalog && parsed.amountToman > 0)
+        ) {
           return prev;
         }
 
@@ -916,6 +941,7 @@ export default function App() {
       categoryId === 'cat-company-petty' ||
       categoryId === 'cat-biz-buy' ||
       categoryId === 'cat-biz-sell';
+    const isTransfer = categoryId === 'cat-transfer';
     setData((prev) => ({
       ...prev,
       transactions: prev.transactions.map((t) =>
@@ -923,6 +949,7 @@ export default function App() {
           ? {
               ...t,
               categoryId,
+              isInternalTransfer: isTransfer,
               scope: isCompanyCat ? 'company' : t.scope,
               reimbursed: isCompanyCat ? false : t.reimbursed,
             }
@@ -970,10 +997,24 @@ export default function App() {
     categoryId: string,
     note: string,
     scope: TransactionScope,
-    partyId?: string
+    partyId?: string,
+    transferCounterpartyBankId?: string
   ) => {
     setData((prev) => {
-      const resolvedParty = partyId ? prev.parties.find((p) => p.id === partyId) : undefined;
+      const isTransfer = categoryId === 'cat-transfer';
+      const resolvedParty =
+        !isTransfer && partyId ? prev.parties.find((p) => p.id === partyId) : undefined;
+      const targetTx = prev.transactions.find((t) => t.id === txId);
+      if (!targetTx) return prev;
+
+      const counterBank =
+        isTransfer && transferCounterpartyBankId && transferCounterpartyBankId !== targetTx.bankId
+          ? prev.banks.find((b) => b.id === transferCounterpartyBankId)
+          : undefined;
+      const currentBankName = prev.banks.find((b) => b.id === targetTx.bankId)?.name || 'بانک';
+      const needsNewMirror = Boolean(counterBank && !targetTx.transferGroupId);
+      const groupId = targetTx.transferGroupId || (needsNewMirror ? `tr-${Date.now()}` : undefined);
+
       let updatedTx: Transaction | null = null;
       const updatedTransactions = prev.transactions.map((t) => {
         if (t.id !== txId) return t;
@@ -981,25 +1022,113 @@ export default function App() {
           ...t,
           categoryId,
           note,
-          scope,
+          scope: isTransfer ? 'personal' : scope,
           partyId: resolvedParty?.id || undefined,
           partyName: resolvedParty?.name || undefined,
-          reimbursed: scope === 'company' ? t.reimbursed ?? false : undefined,
+          isInternalTransfer: isTransfer,
+          transferGroupId: isTransfer ? groupId : undefined,
+          transferCounterpartyBankId: counterBank?.id || (isTransfer ? t.transferCounterpartyBankId : undefined),
+          transferCounterpartyBankName:
+            counterBank?.name || (isTransfer ? t.transferCounterpartyBankName : undefined),
+          reimbursed: !isTransfer && scope === 'company' ? t.reimbursed ?? false : undefined,
         };
         return updatedTx;
       });
+
+      let finalTransactions = updatedTransactions;
+      if (needsNewMirror && counterBank && groupId) {
+        const mirrorTx: Transaction = {
+          id: `tx-tr-m-${Date.now()}`,
+          bankId: counterBank.id,
+          type: targetTx.type === 'withdrawal' ? 'deposit' : 'withdrawal',
+          amount: targetTx.amount,
+          date: targetTx.date,
+          categoryId: 'cat-transfer',
+          note:
+            note.trim() ||
+            (targetTx.type === 'withdrawal'
+              ? `انتقال از ${currentBankName}`
+              : `انتقال به ${currentBankName}`),
+          source: 'manual',
+          scope: 'personal',
+          isInternalTransfer: true,
+          transferGroupId: groupId,
+          transferCounterpartyBankId: targetTx.bankId,
+          transferCounterpartyBankName: currentBankName,
+          createdAt: getTodayIsoLocal(),
+        };
+        finalTransactions = [mirrorTx, ...updatedTransactions];
+      }
+
       const updatedSettlements = updatedTx
         ? syncPartySettlementForTx(prev.partySettlements, prev.parties, prev.categories, updatedTx)
         : prev.partySettlements;
 
       return {
         ...prev,
-        transactions: updatedTransactions,
+        transactions: finalTransactions,
         partySettlements: updatedSettlements,
       };
     });
     setCategorizingTx(null);
     showToast('بابت تراکنش با موفقیت ذخیره شد.');
+  };
+
+  const handleAddBankTransfer = (payload: {
+    fromBankId: string;
+    toBankId: string;
+    amountToman: number;
+    date: string;
+    note: string;
+  }) => {
+    if (!payload.fromBankId || !payload.toBankId || payload.fromBankId === payload.toBankId) {
+      return;
+    }
+    const fromBankName = data.banks.find((b) => b.id === payload.fromBankId)?.name || 'حساب مبدا';
+    const toBankName = data.banks.find((b) => b.id === payload.toBankId)?.name || 'حساب مقصد';
+    const baseTs = Date.now();
+    const groupId = `tr-${baseTs}`;
+    const cleanNote = payload.note.trim();
+
+    const withdrawalTx: Transaction = {
+      id: `tx-${baseTs}-out`,
+      bankId: payload.fromBankId,
+      type: 'withdrawal',
+      amount: payload.amountToman,
+      date: payload.date,
+      categoryId: 'cat-transfer',
+      note: cleanNote ? `انتقال به ${toBankName} · ${cleanNote}` : `انتقال به ${toBankName}`,
+      source: 'manual',
+      scope: 'personal',
+      isInternalTransfer: true,
+      transferGroupId: groupId,
+      transferCounterpartyBankId: payload.toBankId,
+      transferCounterpartyBankName: toBankName,
+      createdAt: getTodayIsoLocal(),
+    };
+
+    const depositTx: Transaction = {
+      id: `tx-${baseTs + 1}-in`,
+      bankId: payload.toBankId,
+      type: 'deposit',
+      amount: payload.amountToman,
+      date: payload.date,
+      categoryId: 'cat-transfer',
+      note: cleanNote ? `انتقال از ${fromBankName} · ${cleanNote}` : `انتقال از ${fromBankName}`,
+      source: 'manual',
+      scope: 'personal',
+      isInternalTransfer: true,
+      transferGroupId: groupId,
+      transferCounterpartyBankId: payload.fromBankId,
+      transferCounterpartyBankName: fromBankName,
+      createdAt: getTodayIsoLocal(),
+    };
+
+    setData((prev) => ({
+      ...prev,
+      transactions: [depositTx, withdrawalTx, ...prev.transactions],
+    }));
+    showToast(`انتقال از «${fromBankName}» به «${toBankName}» ثبت شد.`);
   };
 
   const handleAddManualTx = (payload: {
@@ -1110,11 +1239,22 @@ export default function App() {
   };
 
   const handleDeleteTransaction = (txId: string) => {
-    setData((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== txId),
-      partySettlements: prev.partySettlements.filter((s) => s.linkedTransactionId !== txId),
-    }));
+    setData((prev) => {
+      const target = prev.transactions.find((t) => t.id === txId);
+      const groupId = target?.transferGroupId;
+      const removedIds = new Set(
+        prev.transactions
+          .filter((t) => t.id === txId || (groupId && t.transferGroupId === groupId))
+          .map((t) => t.id)
+      );
+      return {
+        ...prev,
+        transactions: prev.transactions.filter((t) => !removedIds.has(t.id)),
+        partySettlements: prev.partySettlements.filter(
+          (s) => !s.linkedTransactionId || !removedIds.has(s.linkedTransactionId)
+        ),
+      };
+    });
   };
 
   const handleAddObligation = (obligation: Omit<FinancialObligation, 'id' | 'status'>) => {
@@ -2183,7 +2323,14 @@ export default function App() {
                   onDeleteTransaction={handleDeleteTransaction}
                   onOpenSmsImport={() => setShowSmsImportModal(true)}
                   onOpenSmsDiscovery={() => setShowSmsDiscoveryModal(true)}
-                  onOpenManualTx={() => setShowManualTxModal(true)}
+                  onOpenManualTx={() => {
+                    setManualTxDefaultMode('withdrawal');
+                    setShowManualTxModal(true);
+                  }}
+                  onOpenBankTransfer={() => {
+                    setManualTxDefaultMode('transfer');
+                    setShowManualTxModal(true);
+                  }}
                   onRequestSmsPermission={() => setShowPermissionModal(true)}
                   onOpenBankStatement={(bank, txList) =>
                     setStatementModal({
@@ -2395,7 +2542,14 @@ export default function App() {
         onOpenVoice={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
         onOpenReceipt={() => setVoiceReceiptModal({ open: true, tab: 'receipt' })}
         onOpenSmsImport={() => setShowSmsImportModal(true)}
-        onOpenManualTx={() => setShowManualTxModal(true)}
+        onOpenManualTx={() => {
+          setManualTxDefaultMode('withdrawal');
+          setShowManualTxModal(true);
+        }}
+        onOpenBankTransfer={() => {
+          setManualTxDefaultMode('transfer');
+          setShowManualTxModal(true);
+        }}
         onOpenObligations={() => setActiveTab('obligations')}
         onOpenBusiness={() => {
           setBusinessInitialTab('commerce');
@@ -2513,6 +2667,7 @@ export default function App() {
       <CategorizeModal
         transaction={categorizingTx}
         bank={data.banks.find((b) => b.id === categorizingTx?.bankId)}
+        banks={data.banks}
         categories={data.categories}
         parties={data.parties}
         displayCurrency={data.displayCurrency}
@@ -2525,6 +2680,7 @@ export default function App() {
 
       <ManualTransactionModal
         open={showManualTxModal}
+        initialMode={manualTxDefaultMode}
         banks={data.banks}
         categories={data.categories}
         parties={data.parties}
@@ -2533,6 +2689,7 @@ export default function App() {
         onAddCategory={handleAddCategory}
         onAddParty={handleAddParty}
         onAdd={handleAddManualTx}
+        onTransfer={handleAddBankTransfer}
         onClose={() => setShowManualTxModal(false)}
       />
 

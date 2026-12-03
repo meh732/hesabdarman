@@ -165,6 +165,10 @@ export interface Transaction {
   linkedTradeId?: string;
   partyId?: string;
   partyName?: string;
+  isInternalTransfer?: boolean;
+  transferGroupId?: string;
+  transferCounterpartyBankId?: string;
+  transferCounterpartyBankName?: string;
   createdAt: string;
 }
 

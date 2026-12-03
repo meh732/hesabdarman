@@ -22,6 +22,7 @@ interface QuickActionSheetProps {
   onOpenReceipt: () => void;
   onOpenSmsImport: () => void;
   onOpenManualTx: () => void;
+  onOpenBankTransfer: () => void;
   onOpenObligations: () => void;
   onOpenBusiness: () => void;
   onOpenConverter: () => void;
@@ -36,6 +37,7 @@ export const QuickActionSheet: React.FC<QuickActionSheetProps> = ({
   onOpenReceipt,
   onOpenSmsImport,
   onOpenManualTx,
+  onOpenBankTransfer,
   onOpenObligations,
   onOpenBusiness,
   onOpenConverter,
@@ -158,11 +160,35 @@ export const QuickActionSheet: React.FC<QuickActionSheetProps> = ({
                       ثبت هزینه یا درآمد دستی
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      شخصی یا تنخواه شرکتی با انتخاب حساب
+                      شخصی یا تنخواه شرکتی با انتخاب حساب و شخص
                     </div>
                   </div>
                 </div>
                 <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenBankTransfer();
+                }}
+                className="w-full p-3.5 rounded-2xl border border-teal-200/80 dark:border-teal-800/70 bg-teal-50/50 dark:bg-teal-950/30 flex items-center justify-between gap-3 text-right hover:bg-teal-100/60 dark:hover:bg-teal-950/50 active:scale-[0.98] transition-all"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+                    <ArrowLeftRight className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      انتقال بین بانک‌های خودم
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      جابجایی وجه بین کارت‌ها و صندوق‌ها بدون ثبت هزینه
+                    </div>
+                  </div>
+                </div>
+                <ChevronLeft className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
               </button>
 
               <div className="grid grid-cols-2 gap-2">
