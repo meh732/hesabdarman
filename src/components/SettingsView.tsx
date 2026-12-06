@@ -643,10 +643,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              نصب PWA و بکاپ‌گیری اطلاعات
+              {isNativeApk ? 'بکاپ‌گیری و بازیابی اطلاعات' : 'نصب PWA و بکاپ‌گیری اطلاعات'}
             </h3>
           </div>
-          <PWAInstallButton />
+          {!isNativeApk && <PWAInstallButton />}
           <div className="grid grid-cols-2 gap-3 pt-1">
             <button
               type="button"

@@ -243,7 +243,9 @@ const DEPOSIT_KEYWORDS = [
   'به حسابت',
   'به حساب شما',
   'به کارتت',
-  'انتقال به',
+  'انتقال به حسابت',
+  'انتقال به حساب شما',
+  'انتقال به کارت شما',
   'سود',
   'افزایش',
   'برگشت',
@@ -338,7 +340,8 @@ const NON_TRANSACTION_SMS_KEYWORDS = [
 
 export function normalizeArabicLetters(text: string): string {
   return toEnglishDigits(text)
-    .replace(/[\u200C\u200D\u064B-\u065F\u0670]/g, '')
+    .replace(/[\u00A0\u2000-\u200A\u202F]/g, ' ')
+    .replace(/[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u064B-\u065F\u0670]/g, '')
     .replace(/[\u064A\u0649\u0626]/g, 'ی')
     .replace(/\u0643/g, 'ک')
     .replace(/[\u0623\u0625\u0671]/g, 'ا')
@@ -352,7 +355,7 @@ export function isNonTransactionalBankSms(text: string): boolean {
 
   // Strip safe receipt tracking/terminal codes so "کد پیگیری: 123456" is NOT flagged as an OTP
   const strippedReceiptCodes = norm.replace(
-    /کد\s*(?:پیگیری|رهگیری|ارجاع|شعبه|ملی|پایانه|پذیرنده|ترمینال|پستی)\s*[:：\-]?\s*\d*/g,
+    /کد\s*(?:پیگیری|رهگیری|ارجاع|شعبه|ملی|پایانه|پذیرنده|ترمینال|پستی|مرجع)\s*[:：\-]?\s*\d*/g,
     ' '
   );
 
@@ -360,14 +363,36 @@ export function isNonTransactionalBankSms(text: string): boolean {
     return true;
   }
 
-  // Catch generic OTP patterns like "رمز: 123456", "رمز جهت انتقال: 123456", "کد: 48291"
-  if (/(?:^|[\s\n:：])رمز(?:\s+\S+){0,3}\s*[:：\-=]?\s*\d{4,10}\b/.test(strippedReceiptCodes)) {
+  // Catch OTP / card-to-card dynamic password patterns like "رمز 08194", "رمز:08194", "رمز\n08194", "رمز08194"
+  if (
+    /(?:^|[\s\n:：\-=.,،؛])رمز(?:[\s\n]+[^\s\n]{1,20}){0,4}[\s\n:：\-=]*\d{4,12}(?!\d)/.test(
+      strippedReceiptCodes
+    )
+  ) {
     return true;
   }
-  if (/(?:^|[\s\n:：])کد(?:\s+\S+){0,2}\s*[:：\-=]\s*\d{4,10}\b/.test(strippedReceiptCodes)) {
+  if (/(?:^|[\s\n:：\-=.,،؛])رمز\d{4,12}(?!\d)/.test(strippedReceiptCodes)) {
     return true;
   }
-  if (/(?:^|[\s\n])کد\s*(?:تایید|تائید|ارسالی|ورود|امنیتی|انتقال|جابجایی|جابه\s*جایی|یک\s*بار)/.test(strippedReceiptCodes)) {
+
+  // Reject any message containing standalone "رمز" unless it's clearly a settled receipt with balance/confirmation and not an outgoing transfer OTP
+  if (/(?:^|[\s\n:：\-=.,،؛])رمز(?:$|[\s\n:：\-=.,،؛])/.test(strippedReceiptCodes)) {
+    const hasSettlementConfirmation = /(?:مانده|موجودی|واریز\s*شد|برداشت\s*شد|بستانکار|بدهکار)/.test(
+      strippedReceiptCodes
+    );
+    if (!hasSettlementConfirmation || /انتقال\s*به|کارت\s*به\s*کارت/.test(strippedReceiptCodes)) {
+      return true;
+    }
+  }
+
+  if (/(?:^|[\s\n:：\-=])کد(?:\s+\S+){0,2}\s*[:：\-=]\s*\d{4,12}(?!\d)/.test(strippedReceiptCodes)) {
+    return true;
+  }
+  if (
+    /(?:^|[\s\n])کد\s*(?:تایید|تائید|ارسالی|ورود|امنیتی|انتقال|جابجایی|جابه\s*جایی|یک\s*بار|پویا|دوم|کارت)/.test(
+      strippedReceiptCodes
+    )
+  ) {
     return true;
   }
 
@@ -604,7 +629,9 @@ function stripNonAmountTokens(line: string): string {
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
     .replace(/\bIR\d{22,26}\b/gi, ' ')
     .replace(/\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g, ' ')
-    .replace(/(?:شماره\s*)?(?:پیگیری|ارجاع|مرجع|شناسه|رمز(?:\s*پویا|\s*دوم)?|کد\s*(?:تایید|امنیتی|پیگیری)?)\s*[:：\-]?\s*\d+/gi, ' ');
+    .replace(/(?:شماره\s*)?(?:حساب|سپرده|کارت|شبا)\s*(?:شما)?\s*[:：\-]?\s*[*\d][*\d.\-/\s]{2,26}\d/gi, ' ')
+    .replace(/\*{1,4}\d{3,6}/g, ' ')
+    .replace(/(?:شماره\s*)?(?:پیگیری|ارجاع|مرجع|شناسه|رمز(?:\s*پویا|\s*دوم)?|کد\s*(?:تایید|امنیتی|پیگیری|رهگیری)?)\s*[:：\-]?\s*\d+/gi, ' ');
 }
 
 function extractNumericTokens(line: string): number[] {
@@ -705,12 +732,12 @@ export function parseBankSms(
   // Extract amount & balance (skip non-transactional messages, OTPs, and account/tracking numbers)
   let rawAmount = 0;
   let rawBalance: number | undefined;
-  const normAccountDigits = extractedAccountNumber.replace(/\D/g, '');
+  const normAccountDigits = extractedAccountNumber.replace(/\D/g, '').replace(/^0+/, '');
 
   if (!isPersonal && !nonTransactional) {
     for (const line of lines) {
       const nums = extractNumericTokens(line).filter(
-        (n) => !normAccountDigits || String(n) !== normAccountDigits
+        (n) => !normAccountDigits || String(n).replace(/^0+/, '') !== normAccountDigits
       );
       if (nums.length === 0) continue;
 

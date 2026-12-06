@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { Download, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { isRunningInAndroidApk } from '../utils/notifications';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = false }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isAndroidApp, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
-  if (isInstalled) {
+  if (isInstalled || isAndroidApp || isRunningInAndroidApk()) {
     return null;
   }
 

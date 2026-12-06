@@ -29,6 +29,7 @@ import {
 import type { BankAccount, NavTab, ThemeMode, UserProfile } from '../types';
 import { toPersianDigits } from '../utils/jalali';
 import { PWAInstallButton } from './PWAInstallButton';
+import { isRunningInAndroidApk } from '../utils/notifications';
 
 export interface GlassSidebarProps {
   activeTab: NavTab;
@@ -705,7 +706,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
             </button>
           </div>
 
-          {!compact && <PWAInstallButton />}
+          {!compact && !isRunningInAndroidApk() && <PWAInstallButton />}
         </div>
       </div>
     );

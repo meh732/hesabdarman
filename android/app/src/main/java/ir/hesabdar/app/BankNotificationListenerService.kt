@@ -110,16 +110,28 @@ class BankNotificationListenerService : NotificationListenerService() {
         )
 
         private val SAFE_RECEIPT_CODE_REGEX = Regex(
-            "کد\\s*(?:پیگیری|رهگیری|ارجاع|شعبه|ملی|پایانه|پذیرنده|ترمینال|پستی)\\s*[:：\\-]?\\s*\\d*"
+            "کد\\s*(?:پیگیری|رهگیری|ارجاع|شعبه|ملی|پایانه|پذیرنده|ترمینال|پستی|مرجع)\\s*[:：\\-]?\\s*\\d*"
         )
         private val GENERIC_OTP_RAMZ_REGEX = Regex(
-            "(?:^|[\\s\\n:：])رمز(?:\\s+\\S+){0,3}\\s*[:：\\-=]?\\s*\\d{4,10}\\b"
+            "(?:^|[\\s\\n:：\\-=.,،؛])رمز(?:[\\s\\n]+[^\\s\\n]{1,20}){0,4}[\\s\\n:：\\-=]*\\d{4,12}(?!\\d)"
+        )
+        private val COMPACT_OTP_RAMZ_REGEX = Regex(
+            "(?:^|[\\s\\n:：\\-=.,،؛])رمز\\d{4,12}(?!\\d)"
+        )
+        private val STANDALONE_RAMZ_REGEX = Regex(
+            "(?:^|[\\s\\n:：\\-=.,،؛])رمز(?:$|[\\s\\n:：\\-=.,،؛])"
+        )
+        private val SETTLEMENT_CONFIRM_REGEX = Regex(
+            "(?:مانده|موجودی|واریز\\s*شد|برداشت\\s*شد|بستانکار|بدهکار)"
+        )
+        private val TRANSFER_OTP_CONTEXT_REGEX = Regex(
+            "انتقال\\s*به|کارت\\s*به\\s*کارت"
         )
         private val GENERIC_OTP_CODE_REGEX = Regex(
-            "(?:^|[\\s\\n:：])کد(?:\\s+\\S+){0,2}\\s*[:：\\-=]\\s*\\d{4,10}\\b"
+            "(?:^|[\\s\\n:：\\-=])کد(?:\\s+\\S+){0,2}\\s*[:：\\-=]\\s*\\d{4,12}(?!\\d)"
         )
         private val EXPLICIT_CODE_PREFIX_REGEX = Regex(
-            "(?:^|[\\s\\n])کد\\s*(?:تایید|تائید|ارسالی|ورود|امنیتی|انتقال|جابجایی|جابه\\s*جایی|یک\\s*بار)"
+            "(?:^|[\\s\\n])کد\\s*(?:تایید|تائید|ارسالی|ورود|امنیتی|انتقال|جابجایی|جابه\\s*جایی|یک\\s*بار|پویا|دوم|کارت)"
         )
 
         private val AMOUNT_DIGIT_REGEX = Regex("\\d[\\d,٬.]{2,}")
@@ -130,7 +142,10 @@ class BankNotificationListenerService : NotificationListenerService() {
                 when (ch) {
                     in '۰'..'۹' -> sb.append(('0'.code + (ch.code - '۰'.code)).toChar())
                     in '٠'..'٩' -> sb.append(('0'.code + (ch.code - '٠'.code)).toChar())
-                    '\u200C', '\u200D' -> { /* strip ZWNJ/ZWJ */ }
+                    '\u00A0', '\u202F', in '\u2000'..'\u200A' -> sb.append(' ')
+                    '\u061C', '\uFEFF', in '\u200B'..'\u200F', in '\u202A'..'\u202E', in '\u2060'..'\u206F' -> {
+                        /* strip zero-width & bidi marks */
+                    }
                     in '\u064B'..'\u065F', '\u0670' -> { /* strip diacritics */ }
                     '\u064A', '\u0649', '\u0626' -> sb.append('ی')
                     '\u0643' -> sb.append('ک')
@@ -195,6 +210,14 @@ class BankNotificationListenerService : NotificationListenerService() {
             if (NON_TRANSACTION_KEYWORDS.any { strippedBody.contains(it) }) return false
             if (Regex("\\b(?:otp|pin|passcode|verification\\s*code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(strippedBody)) return false
             if (GENERIC_OTP_RAMZ_REGEX.containsMatchIn(strippedBody)) return false
+            if (COMPACT_OTP_RAMZ_REGEX.containsMatchIn(strippedBody)) return false
+            if (STANDALONE_RAMZ_REGEX.containsMatchIn(strippedBody)) {
+                if (!SETTLEMENT_CONFIRM_REGEX.containsMatchIn(strippedBody) ||
+                    TRANSFER_OTP_CONTEXT_REGEX.containsMatchIn(strippedBody)
+                ) {
+                    return false
+                }
+            }
             if (GENERIC_OTP_CODE_REGEX.containsMatchIn(strippedBody)) return false
             if (EXPLICIT_CODE_PREFIX_REGEX.containsMatchIn(strippedBody)) return false
 
@@ -225,7 +248,9 @@ class BankNotificationListenerService : NotificationListenerService() {
                     if (out.length() >= safeLimit) break
                     val obj = arr.optJSONObject(i) ?: continue
                     val ts = obj.optLong("date", 0L)
-                    if (ts == 0L || ts >= installTs) {
+                    val sender = obj.optString("sender", "")
+                    val body = obj.optString("body", "")
+                    if ((ts == 0L || ts >= installTs) && isBankSms(sender, body, true)) {
                         out.put(obj)
                     }
                 }

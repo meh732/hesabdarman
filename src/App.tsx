@@ -79,7 +79,12 @@ import {
   sendAppNotification,
 } from './utils/notifications';
 import { getAssetMeta, type PartyLedgerSummary } from './utils/portfolioMath';
-import { normalizeAccountToken, parseBankSms } from './utils/smsParser';
+import {
+  isNonTransactionalBankSms,
+  isPersonalSender,
+  normalizeAccountToken,
+  parseBankSms,
+} from './utils/smsParser';
 
 const STORAGE_KEY = 'hesabdari_kochak_v2';
 const LEGACY_STORAGE_KEY = 'hesabdari_kochak_v1';
@@ -128,10 +133,22 @@ function loadStoredData(): AppData {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<AppData>;
     if (parsed && Array.isArray(parsed.banks) && Array.isArray(parsed.transactions)) {
-      const normalizedTransactions: Transaction[] = parsed.transactions.map((t) => ({
-        ...t,
-        scope: t.scope === 'company' ? 'company' : 'personal',
-      }));
+      const normalizedTransactions: Transaction[] = parsed.transactions
+        .filter((t) => {
+          if (
+            t.categoryId === null &&
+            (t.source === 'sms' || t.source === 'ios_shortcut') &&
+            ((t.smsRaw && isNonTransactionalBankSms(t.smsRaw)) ||
+              (t.smsSender && isPersonalSender(t.smsSender)))
+          ) {
+            return false;
+          }
+          return true;
+        })
+        .map((t) => ({
+          ...t,
+          scope: t.scope === 'company' ? 'company' : 'personal',
+        }));
       const baseCats = Array.isArray(parsed.categories) ? parsed.categories : defaults.categories;
       const mergedCategories = baseCats.some((c) => c.id === 'cat-transfer')
         ? baseCats

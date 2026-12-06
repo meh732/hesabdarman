@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isRunningInAndroidApk } from '../utils/notifications';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -7,11 +8,16 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [isAndroidApp, setIsAndroidApp] = useState(() => isRunningInAndroidApk());
+  const [isInstalled, setIsInstalled] = useState(() => isRunningInAndroidApk());
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    const runningInAndroid = isRunningInAndroidApk();
+    setIsAndroidApp(runningInAndroid);
+
     const isStandalone =
+      runningInAndroid ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
@@ -19,6 +25,10 @@ export function usePWAInstall() {
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIOSDevice = /iphone|ipad|ipod/.test(userAgent);
     setIsIOS(isIOSDevice);
+
+    if (runningInAndroid) {
+      return;
+    }
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -40,7 +50,7 @@ export function usePWAInstall() {
   }, []);
 
   const install = async () => {
-    if (!deferredPrompt) return false;
+    if (!deferredPrompt || isAndroidApp) return false;
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === 'accepted') {
@@ -52,8 +62,9 @@ export function usePWAInstall() {
   };
 
   return {
-    isInstallable: !!deferredPrompt,
+    isInstallable: !isAndroidApp && !!deferredPrompt,
     isInstalled,
+    isAndroidApp,
     isIOS,
     install,
   };

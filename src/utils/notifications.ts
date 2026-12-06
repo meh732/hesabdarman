@@ -68,7 +68,12 @@ export function runChildBackHandlers(): boolean {
 }
 
 export function isRunningInAndroidApk(): boolean {
-  return Boolean(typeof window !== 'undefined' && window.AndroidBridge?.isNativeAndroid?.());
+  if (typeof window === 'undefined') return false;
+  if (window.AndroidBridge?.isNativeAndroid?.()) return true;
+  if (Boolean(window.AndroidBridge)) return true;
+  if (window.location.hostname === 'appassets.androidplatform.net') return true;
+  if (typeof navigator !== 'undefined' && /; wv\)/i.test(navigator.userAgent)) return true;
+  return false;
 }
 
 export function downloadTextFile(fileName: string, content: string, mimeType: string): boolean {
