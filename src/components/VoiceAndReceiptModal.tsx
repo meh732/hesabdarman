@@ -10,11 +10,11 @@ import {
   Mic,
   MicOff,
   Plus,
-  Sparkles,
   User,
   UserPlus,
   Wand2,
   X,
+  Zap,
 } from 'lucide-react';
 import type {
   BankAccount,
@@ -316,7 +316,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
         handleOfflineVoiceParse(cleanText);
       } else {
         setErrorMsg(
-          'در حالت آفلاین اپلیکیشن، سرویس آنلاین هوش مصنوعی در دسترس نیست؛ لطفاً جمله خود را تایپ کنید یا از تشخیص گفتار گوشی استفاده نمایید.'
+          'در حالت آفلاین اپلیکیشن، سرویس آنلاین تحلیل صوت در دسترس نیست؛ لطفاً جمله خود را تایپ کنید یا از تشخیص گفتار گوشی استفاده نمایید.'
         );
       }
       return;
@@ -669,7 +669,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-xs p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -677,10 +677,10 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 36, opacity: 0 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-2xl"
+            className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto overflow-x-hidden rounded-t-3xl sm:rounded-3xl glass-modal p-4 sm:p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
+            <div className="w-10 h-1 bg-slate-900/20 dark:bg-white/25 rounded-full mx-auto mb-4 sm:hidden" />
 
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -694,7 +694,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+                className="min-h-[40px] min-w-[40px] rounded-2xl glass-subtle text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors"
                 aria-label="بستن"
               >
                 <X className="w-5 h-5" />
@@ -702,7 +702,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
             </div>
 
             {/* Dual Mode Switcher */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl mb-4">
+            <div className="grid grid-cols-2 gap-1.5 p-1 glass-subtle rounded-2xl mb-4">
               <button
                 type="button"
                 onClick={() => {
@@ -710,13 +710,13 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   setErrorMsg(null);
                   setStatusMsg(null);
                 }}
-                className={`h-10 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`h-10 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
                   activeTab === 'voice'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    ? 'glass-card text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                <Mic className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <Mic className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
                 <span>ثبت صوتی فارسی</span>
               </button>
               <button
@@ -726,13 +726,13 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   setErrorMsg(null);
                   setStatusMsg(null);
                 }}
-                className={`h-10 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`h-10 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
                   activeTab === 'receipt'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    ? 'glass-card text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                <Camera className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <Camera className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
                 <span>اسکن رسید کارت‌خوان</span>
               </button>
             </div>
@@ -740,14 +740,14 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
             {/* Voice Mode Area */}
             {activeTab === 'voice' && (
               <div className="space-y-3 mb-4">
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col items-center gap-3">
+                <div className="rounded-2xl glass-card p-4 flex flex-col items-center gap-3">
                   <button
                     type="button"
                     onClick={() => void toggleVoiceCapture()}
                     className={`w-16 h-16 rounded-full flex items-center justify-center transition-all shadow-lg active:scale-95 ${
                       isListening || isRecordingAudio
-                        ? 'bg-rose-600 text-white ring-4 ring-rose-200 dark:ring-rose-900/60'
-                        : 'bg-teal-600 text-white hover:bg-teal-700'
+                        ? 'bg-rose-600 text-white ring-4 ring-rose-500/30'
+                        : 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 hover:opacity-95'
                     }`}
                     aria-label={isListening || isRecordingAudio ? 'توقف ضبط صدا' : 'شروع صحبت'}
                   >
@@ -775,7 +775,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                       }
                     }}
                     placeholder="یا جمله مالی خود را اینجا بنویسید..."
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs leading-relaxed"
+                    className="w-full p-3 rounded-2xl glass-input text-xs leading-relaxed text-slate-900 dark:text-white"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -788,7 +788,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                             setTranscript(phrase);
                             handleOfflineVoiceParse(phrase);
                           }}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 hover:border-teal-500"
+                          className="px-2.5 py-1 rounded-xl glass-subtle text-[11px] text-slate-600 dark:text-slate-300 hover:border-teal-500/50 dark:hover:border-[#b4f434]/50 transition-colors"
                         >
                           نمونه: {phrase.slice(0, 22)}...
                         </button>
@@ -799,14 +799,14 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                       type="button"
                       disabled={!transcript.trim() || isAnalyzing}
                       onClick={() => void handleAiVoiceParse()}
-                      className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-teal-600 text-white text-[11px] font-bold disabled:opacity-40 flex items-center gap-1.5 whitespace-nowrap"
+                      className="h-8 px-3 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-[11px] font-extrabold disabled:opacity-40 flex items-center gap-1.5 whitespace-nowrap transition-opacity"
                     >
                       {isAnalyzing ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
-                        <Sparkles className="w-3.5 h-3.5" />
+                        <Zap className="w-3.5 h-3.5" />
                       )}
-                      <span>تحلیل هوشمند دقیق</span>
+                      <span>تحلیل سریع و دقیق</span>
                     </button>
                   </div>
                 </div>
@@ -837,12 +837,12 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
                     disabled={isAnalyzing}
-                    className="rounded-2xl border-2 border-dashed border-teal-400 dark:border-teal-700 bg-teal-50/60 dark:bg-teal-950/30 p-4 flex flex-col items-center justify-center gap-2 hover:border-teal-600 transition-colors disabled:opacity-50"
+                    className="rounded-2xl border-2 border-dashed border-teal-500/40 dark:border-[#b4f434]/40 bg-teal-500/10 dark:bg-[#b4f434]/10 backdrop-blur-md p-4 flex flex-col items-center justify-center gap-2 hover:border-teal-500 dark:hover:border-[#b4f434] transition-colors disabled:opacity-50"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 flex items-center justify-center shadow-sm">
                       <Camera className="w-5 h-5" />
                     </div>
-                    <span className="text-xs font-extrabold text-teal-900 dark:text-teal-200">
+                    <span className="text-xs font-extrabold text-teal-900 dark:text-slate-100">
                       عکس با دوربین
                     </span>
                   </button>
@@ -851,9 +851,9 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                     type="button"
                     onClick={() => galleryInputRef.current?.click()}
                     disabled={isAnalyzing}
-                    className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col items-center justify-center gap-2 hover:border-teal-500 transition-colors disabled:opacity-50"
+                    className="rounded-2xl border-2 border-dashed border-slate-900/15 dark:border-white/15 glass-subtle p-4 flex flex-col items-center justify-center gap-2 hover:border-teal-500/50 dark:hover:border-[#b4f434]/50 transition-colors disabled:opacity-50"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-slate-800 dark:bg-slate-700 text-white flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-xl glass-card text-slate-800 dark:text-white flex items-center justify-center">
                       <ImageIcon className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
@@ -863,20 +863,20 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                 </div>
 
                 {isAnalyzing && (
-                  <div className="rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 flex items-center gap-2.5">
-                    <Loader2 className="w-5 h-5 text-teal-600 animate-spin shrink-0" />
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <div className="rounded-2xl border border-teal-500/30 dark:border-[#b4f434]/30 bg-teal-500/10 dark:bg-[#b4f434]/10 backdrop-blur-md p-3 flex items-center gap-2.5">
+                    <Loader2 className="w-5 h-5 text-teal-600 dark:text-[#b4f434] animate-spin shrink-0" />
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       در حال بهینه‌سازی و خواندن مبلغ و نام پذیرنده از تصویر رسید...
                     </span>
                   </div>
                 )}
 
                 {receiptPreview && !isAnalyzing && (
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3 flex items-center gap-3">
+                  <div className="rounded-2xl glass-card p-3 flex items-center gap-3">
                     <img
                       src={receiptPreview}
                       alt="رسید بارگذاری‌شده"
-                      className="w-16 h-20 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shrink-0"
+                      className="w-16 h-20 object-cover rounded-xl border border-slate-900/10 dark:border-white/10 shrink-0"
                     />
                     <div className="text-right min-w-0">
                       <div className="text-xs font-bold text-slate-900 dark:text-white">
@@ -889,9 +889,9 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   </div>
                 )}
 
-                <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-3">
+                <details className="rounded-2xl glass-subtle p-3">
                   <summary className="text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer flex items-center gap-1.5">
-                    <Wand2 className="w-3.5 h-3.5 text-teal-600 inline ml-1" />
+                    <Wand2 className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434] inline ml-1" />
                     <span>یا چسباندن متن رسید / پیامک برای استخراج آفلاین</span>
                   </summary>
                   <div className="mt-2">
@@ -900,7 +900,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                       value={receiptTextFallback}
                       onChange={(e) => handleReceiptTextExtract(e.target.value)}
                       placeholder="متن کپی‌شده از رسید یا پیامک خرید را اینجا بچسبانید..."
-                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="w-full p-2.5 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                 </details>
@@ -909,30 +909,30 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
 
             {/* Status / Error Feedback */}
             {statusMsg && (
-              <div className="mb-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 px-3.5 py-2.5 text-xs text-teal-800 dark:text-teal-200 flex items-center gap-2">
-                <Check className="w-4 h-4 shrink-0" />
+              <div className="mb-3 rounded-2xl bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/25 dark:border-[#b4f434]/25 px-3.5 py-2.5 text-xs text-teal-800 dark:text-slate-100 flex items-center gap-2 backdrop-blur-md">
+                <Check className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
                 <span>{statusMsg}</span>
               </div>
             )}
 
             {errorMsg && (
-              <div className="mb-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+              <div className="mb-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2 backdrop-blur-md">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {/* Editable Confirmation Form */}
-            <form onSubmit={handleSave} className="space-y-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <form onSubmit={handleSave} className="space-y-3.5 pt-3 border-t border-slate-900/10 dark:border-white/10">
               <div className="grid grid-cols-2 gap-2">
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <div className="grid grid-cols-2 gap-1 p-1 glass-subtle rounded-xl">
                   <button
                     type="button"
                     onClick={() => setType('withdrawal')}
-                    className={`h-9 rounded-lg text-xs font-bold ${
+                    className={`h-9 rounded-lg text-xs font-bold transition-all ${
                       type === 'withdrawal'
-                        ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
-                        : 'text-slate-500'
+                        ? 'glass-card text-rose-600 dark:text-rose-400 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     هزینه
@@ -940,24 +940,24 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setType('deposit')}
-                    className={`h-9 rounded-lg text-xs font-bold ${
+                    className={`h-9 rounded-lg text-xs font-bold transition-all ${
                       type === 'deposit'
-                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
-                        : 'text-slate-500'
+                        ? 'glass-card text-emerald-600 dark:text-emerald-400 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     درآمد
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <div className="grid grid-cols-2 gap-1 p-1 glass-subtle rounded-xl">
                   <button
                     type="button"
                     onClick={() => setScope('personal')}
-                    className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1 ${
+                    className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all ${
                       scope === 'personal'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500'
+                        ? 'glass-card text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <User className="w-3.5 h-3.5" />
@@ -966,10 +966,10 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setScope('company')}
-                    className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1 ${
+                    className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all ${
                       scope === 'company'
-                        ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                        : 'text-slate-500'
+                        ? 'glass-card text-teal-700 dark:text-[#b4f434] shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <Briefcase className="w-3.5 h-3.5" />
@@ -989,7 +989,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   placeholder="مثلاً 450000"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-base font-extrabold tabular-nums"
+                  className="w-full h-11 px-3.5 rounded-xl glass-input text-base font-extrabold tabular-nums text-slate-900 dark:text-white"
                   required
                 />
               </div>
@@ -1002,13 +1002,15 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   <select
                     value={bankId}
                     onChange={(e) => setBankId(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
+                    className="w-full h-10 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                   >
                     {banks.length === 0 ? (
-                      <option value="">حساب اصلی / صندوق (ساخت خودکار)</option>
+                      <option value="" className="dark:bg-slate-900">
+                        حساب اصلی / صندوق (ساخت خودکار)
+                      </option>
                     ) : (
                       banks.map((b) => (
-                        <option key={b.id} value={b.id}>
+                        <option key={b.id} value={b.id} className="dark:bg-slate-900">
                           {b.name}
                         </option>
                       ))
@@ -1023,7 +1025,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowNewCat((v) => !v)}
-                      className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                      className="text-[11px] font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
                     >
                       <Plus className="w-3 h-3" />
                       <span>سرفصل جدید</span>
@@ -1036,10 +1038,10 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                         : filteredCats[0]?.id
                     }
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
+                    className="w-full h-10 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                   >
                     {filteredCats.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <option key={c.id} value={c.id} className="dark:bg-slate-900">
                         {c.name}
                       </option>
                     ))}
@@ -1048,7 +1050,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
               </div>
 
               {showNewCat && (
-                <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-2.5 flex items-center gap-2">
+                <div className="rounded-xl border border-teal-500/30 dark:border-[#b4f434]/30 bg-teal-500/10 dark:bg-[#b4f434]/10 backdrop-blur-md p-2.5 flex items-center gap-2">
                   <input
                     type="text"
                     value={newCatName}
@@ -1060,13 +1062,13 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                       }
                     }}
                     placeholder={`نام سرفصل ${type === 'deposit' ? 'درآمد' : 'هزینه'} جدید...`}
-                    className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    className="flex-1 h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                   />
                   <button
                     type="button"
                     onClick={handleCreateInlineCategory}
                     disabled={!newCatName.trim()}
-                    className="h-9 px-3 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
+                    className="h-9 px-3 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold disabled:opacity-40 flex items-center gap-1 shrink-0"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>ثبت</span>
@@ -1084,7 +1086,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowNewParty((v) => !v)}
-                    className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                    className="text-[11px] font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
                   >
                     <UserPlus className="w-3 h-3" />
                     <span>شخص جدید</span>
@@ -1093,11 +1095,13 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                 <select
                   value={partyId}
                   onChange={(e) => setPartyId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                 >
-                  <option value="">بدون شخص خاص (عمومی)</option>
+                  <option value="" className="dark:bg-slate-900">
+                    بدون شخص خاص (عمومی)
+                  </option>
                   {parties.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <option key={p.id} value={p.id} className="dark:bg-slate-900">
                       {p.name}
                       {p.phone ? ` (${p.phone})` : ''}
                     </option>
@@ -1106,8 +1110,8 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
               </div>
 
               {showNewParty && (
-                <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
-                  <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                <div className="rounded-xl border border-teal-500/30 dark:border-[#b4f434]/30 bg-teal-500/10 dark:bg-[#b4f434]/10 backdrop-blur-md p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
                     تعریف فوری شخص / طرف‌حساب
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1122,7 +1126,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                         }
                       }}
                       placeholder="نام شخص یا شرکت..."
-                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                     />
                     <input
                       type="text"
@@ -1131,14 +1135,14 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                       value={newPartyPhone}
                       onChange={(e) => setNewPartyPhone(e.target.value)}
                       placeholder="شماره تماس (اختیاری)"
-                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowNewParty(false)}
-                      className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300"
+                      className="h-8 px-3 rounded-lg glass-subtle text-xs text-slate-600 dark:text-slate-300"
                     >
                       انصراف
                     </button>
@@ -1146,7 +1150,7 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                       type="button"
                       onClick={handleCreateInlineParty}
                       disabled={!newPartyName.trim()}
-                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1"
+                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold disabled:opacity-40 flex items-center gap-1"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>ذخیره شخص</span>
@@ -1164,14 +1168,14 @@ export const VoiceAndReceiptModal: React.FC<VoiceAndReceiptModalProps> = ({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="توضیحات تراکنش..."
-                  className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  className="w-full h-10 px-3.5 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={amountToman <= 0}
-                className="w-full h-12 rounded-2xl bg-teal-600 text-white text-sm font-bold hover:bg-teal-700 disabled:opacity-40 transition-colors"
+                className="w-full h-12 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-sm font-extrabold hover:opacity-90 disabled:opacity-40 transition-all shadow-lg"
               >
                 تایید و ثبت در حسابداری
               </button>

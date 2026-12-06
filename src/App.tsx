@@ -5,25 +5,26 @@ import {
   BarChart3,
   Bell,
   Building2,
-  FileCheck2,
   Home,
+  Menu,
   Mic,
+  Moon,
   Plus,
-  Settings,
   ShoppingBag,
+  Sun,
 } from 'lucide-react';
 import { BanksAndSmsView } from './components/BanksAndSmsView';
 import { BankSetupModal, type BankSetupSavePayload } from './components/BankSetupModal';
 import { BusinessView } from './components/BusinessView';
 import { CategorizeModal } from './components/CategorizeModal';
 import { DashboardView } from './components/DashboardView';
+import { GlassSidebar } from './components/GlassSidebar';
 import { InvoiceAndPartyShareModal } from './components/InvoiceAndPartyShareModal';
 import { IosShortcutGuideModal } from './components/IosShortcutGuideModal';
 import { ManualTransactionModal } from './components/ManualTransactionModal';
 import { ObligationsView } from './components/ObligationsView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import type { OnboardingCompletePayload } from './components/OnboardingWizard';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuickActionSheet } from './components/QuickActionSheet';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
@@ -186,6 +187,11 @@ export default function App() {
   const [businessInitialTab, setBusinessInitialTab] = useState<'portfolio' | 'commerce'>(
     'portfolio'
   );
+  const [businessCommerceTab, setBusinessCommerceTab] = useState<
+    'trades' | 'customers' | 'products'
+  >('trades');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [selectedBankId, setSelectedBankId] = useState<string>(
     () => loadStoredData().banks[0]?.id || ''
   );
@@ -298,6 +304,10 @@ export default function App() {
       setShowIosGuideModal(false);
       return 'handled';
     }
+    if (mobileDrawerOpen) {
+      setMobileDrawerOpen(false);
+      return 'handled';
+    }
     if (showQuickSheet) {
       setShowQuickSheet(false);
       return 'handled';
@@ -338,6 +348,7 @@ export default function App() {
     showSmsImportModal,
     showPermissionModal,
     showIosGuideModal,
+    mobileDrawerOpen,
     showQuickSheet,
     activeTab,
     showToast,
@@ -2023,38 +2034,17 @@ export default function App() {
     }));
   };
 
-  const desktopNavItems: {
-    id: NavTab;
-    label: string;
-    icon: React.FC<{ className?: string }>;
-    badge?: number;
-  }[] = [
-    {
-      id: 'dashboard',
-      label: 'خانه',
-      icon: Home,
-      badge: pendingCount > 0 ? pendingCount : undefined,
-    },
-    { id: 'banks', label: 'بانک‌ها', icon: Building2 },
-    {
-      id: 'business',
-      label: 'خرید و فروش',
-      icon: ShoppingBag,
-    },
-    {
-      id: 'obligations',
-      label: 'چک، وام و ال‌سی',
-      icon: FileCheck2,
-      badge: urgentObligationsCount > 0 ? urgentObligationsCount : undefined,
-    },
-    { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
-    { id: 'settings', label: 'تنظیمات', icon: Settings },
-  ];
+  const currentBusinessSection: 'trades' | 'customers' | 'portfolio' =
+    businessInitialTab === 'portfolio'
+      ? 'portfolio'
+      : businessCommerceTab === 'customers'
+      ? 'customers'
+      : 'trades';
 
   const pageTitleMap: Record<NavTab, string> = {
     dashboard: 'داشبورد روزانه',
     banks: 'بانک‌ها و پیامک‌خوان',
-    obligations: 'چک صیادی، تسهیلات و ال‌سی (LC)',
+    obligations: 'چک صیادی، تسهیلات و ال‌سی',
     reports: 'گزارش درآمد و هزینه',
     business: 'خرید و فروش و پرتفوی طلا',
     settings: 'تنظیمات و پشتیبان‌گیری',
@@ -2062,123 +2052,145 @@ export default function App() {
 
   const mobilePageTitleMap: Record<NavTab, string> = {
     dashboard: 'حسابداری من',
-    banks: 'بانک و پیامک',
+    banks: 'بانک‌ها و پیامک',
     obligations: 'چک و تسهیلات',
     reports: 'گزارش‌ها',
-    business: 'فروش و طلا',
+    business: 'کسب‌وکار و طلا',
     settings: 'تنظیمات',
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
-      {/* Desktop Sidebar (RTL Right Side) */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-l border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 h-screen p-5 justify-between">
-        <div className="space-y-6">
-          <div className="px-1 flex items-center gap-3">
-            <img
-              src="./pwa-192x192.png"
-              alt="حسابداری کوچک من"
-              className="w-10 h-10 rounded-xl shadow-sm shrink-0 ring-1 ring-emerald-900/15"
-            />
-            <div className="min-w-0">
-              <h1 className="text-[16px] font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-                حسابداری کوچک من
-              </h1>
-              {data.profile.fullName && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                  {data.profile.fullName}
-                  {data.profile.businessName ? ` · ${data.profile.businessName}` : ''}
-                </p>
-              )}
-            </div>
-          </div>
+    <div className="relative min-h-screen w-full overflow-x-clip text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
+      {/* Rich Ambient Studio Lighting Backdrop for Frosted Glass Refraction */}
+      <div
+        aria-hidden="true"
+        className="no-print fixed inset-0 pointer-events-none -z-10 overflow-hidden"
+      >
+        <div
+          className="absolute inset-0 transition-colors duration-300"
+          style={{
+            background:
+              data.theme === 'dark'
+                ? 'radial-gradient(ellipse 85% 60% at 15% 12%, rgba(217, 130, 52, 0.32) 0%, transparent 62%), radial-gradient(ellipse 70% 55% at 88% 22%, rgba(180, 244, 52, 0.22) 0%, transparent 58%), radial-gradient(ellipse 75% 60% at 50% 88%, rgba(13, 148, 136, 0.26) 0%, transparent 62%), linear-gradient(155deg, #1b1510 0%, #0d0e11 48%, #091211 100%)'
+                : 'radial-gradient(ellipse 80% 55% at 16% 12%, rgba(245, 158, 11, 0.24) 0%, transparent 60%), radial-gradient(ellipse 70% 55% at 88% 18%, rgba(132, 204, 22, 0.24) 0%, transparent 58%), radial-gradient(ellipse 75% 65% at 48% 88%, rgba(20, 184, 166, 0.28) 0%, transparent 62%), linear-gradient(155deg, #e7f2ef 0%, #dcebe7 50%, #f1ede4 100%)',
+          }}
+        />
+        {/* Soft Luminous Studio Orbs bleeding behind the frosted glass panels */}
+        <div
+          className={`absolute -top-20 -right-12 w-[360px] h-[360px] rounded-full blur-[90px] transition-opacity duration-300 ${
+            data.theme === 'dark' ? 'bg-[#d9843b]/30' : 'bg-amber-400/30'
+          }`}
+        />
+        <div
+          className={`absolute top-[28%] -left-16 w-[340px] h-[340px] rounded-full blur-[88px] transition-opacity duration-300 ${
+            data.theme === 'dark' ? 'bg-[#b4f434]/22' : 'bg-lime-400/30'
+          }`}
+        />
+        <div
+          className={`absolute top-[42%] right-[12%] w-[260px] h-[260px] rounded-full blur-[95px] rotate-12 transition-opacity duration-300 ${
+            data.theme === 'dark' ? 'bg-lime-400/18' : 'bg-teal-400/28'
+          }`}
+        />
+        <div
+          className={`absolute -bottom-24 left-[22%] w-[420px] h-[320px] rounded-full blur-[100px] transition-opacity duration-300 ${
+            data.theme === 'dark' ? 'bg-teal-500/24' : 'bg-emerald-400/26'
+          }`}
+        />
+      </div>
 
-          <nav className="space-y-1.5">
-            {desktopNavItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full h-11 px-3.5 rounded-2xl flex items-center justify-between text-sm font-bold transition-all ${
-                    active
-                      ? 'bg-teal-600 text-white shadow-[0_6px_16px_-6px_rgba(13,148,136,0.55)]'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`text-xs font-extrabold tabular-nums px-1.5 py-0.5 rounded-lg ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
-                      }`}
-                    >
-                      {toPersianDigits(item.badge)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => setShowConverterModal({ open: true, tab: 'standard' })}
-            className="w-full h-10 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center justify-between transition-colors"
-          >
-            <span className="flex items-center gap-2">
-              <ArrowLeftRight className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-              <span>تبدیل واحدها و نخ</span>
-            </span>
-            <span className="text-[10px] text-slate-400">ابزار جانبی</span>
-          </button>
-          <PWAInstallButton />
-        </div>
-      </aside>
+      {/* Floating Frosted Glass Sidebar (Desktop) & Glass Drawer (Mobile) */}
+      <GlassSidebar
+        activeTab={activeTab}
+        selectedBankId={selectedBankId}
+        businessSection={currentBusinessSection}
+        profile={data.profile}
+        banks={data.banks}
+        theme={data.theme}
+        pendingCount={pendingCount}
+        urgentObligationsCount={urgentObligationsCount}
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileDrawerOpen}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onCloseMobile={() => setMobileDrawerOpen(false)}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        onSelectBank={(bankId) => {
+          setSelectedBankId(bankId);
+          setActiveTab('banks');
+        }}
+        onOpenAddBank={() => setBankSetupModal({ open: true, editingBank: null })}
+        onOpenBusinessSection={(section) => {
+          if (section === 'portfolio') {
+            setBusinessInitialTab('portfolio');
+          } else {
+            setBusinessInitialTab('commerce');
+            setBusinessCommerceTab(section === 'customers' ? 'customers' : 'trades');
+          }
+          setActiveTab('business');
+        }}
+        onCategorizePending={() => {
+          if (pendingTransactions[0]) setCategorizingTx(pendingTransactions[0]);
+          else setActiveTab('dashboard');
+        }}
+        onOpenVoice={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
+        onOpenReceipt={() => setVoiceReceiptModal({ open: true, tab: 'receipt' })}
+        onOpenSmsImport={() => setShowSmsImportModal(true)}
+        onOpenBankTransfer={() => {
+          setManualTxDefaultMode('transfer');
+          setShowManualTxModal(true);
+        }}
+        onOpenConverter={() => setShowConverterModal({ open: true, tab: 'standard' })}
+        onToggleTheme={() =>
+          setData((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
+        }
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
-        {/* Compact Sticky Top App Bar */}
-        <header className="no-print sticky top-0 z-30 h-[52px] lg:h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800 px-2.5 sm:px-4 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src="./pwa-192x192.png"
-              alt="حسابداری کوچک من"
-              className="lg:hidden w-8 h-8 rounded-lg shadow-sm shrink-0 ring-1 ring-emerald-900/15"
-            />
-            <span className="lg:hidden text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
+        {/* Compact Sticky Frosted Glass Top App Bar */}
+        <header className="no-print sticky top-0 z-20 h-[54px] lg:h-16 glass-header px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="lg:hidden min-h-[40px] min-w-[40px] rounded-2xl glass-subtle text-slate-800 dark:text-white flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all shrink-0"
+              aria-label="باز کردن منوی شیشه‌ای"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <span className="lg:hidden text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
               {mobilePageTitleMap[activeTab]}
             </span>
+
             <h2 className="hidden lg:block text-base font-extrabold text-slate-900 dark:text-white truncate">
               {pageTitleMap[activeTab]}
             </h2>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setShowConverterModal({ open: true, tab: 'standard' })}
-              className="min-h-[36px] sm:min-h-[40px] px-2 sm:px-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors"
-              title="تبدیل واحدهای استاندارد و نمرات نخ"
-              aria-label="تبدیل واحدها و نمرات نخ"
+              onClick={() =>
+                setData((prev) => ({
+                  ...prev,
+                  theme: prev.theme === 'dark' ? 'light' : 'dark',
+                }))
+              }
+              className="lg:hidden min-h-[38px] min-w-[38px] rounded-2xl glass-subtle text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              title={data.theme === 'dark' ? 'حالت روز' : 'حالت شب'}
+              aria-label="تغییر تم شب و روز"
             >
-              <ArrowLeftRight className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-              <span className="hidden min-[410px]:inline text-[11px] font-extrabold">تبدیل</span>
+              {data.theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-[#b4f434]" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-700" />
+              )}
             </button>
 
             <button
               type="button"
               onClick={handleTestNotification}
-              className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-2xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+              className="min-h-[38px] min-w-[38px] rounded-2xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors"
               title="ارسال نوتیف یادآور ثبت سند"
               aria-label="یادآور ثبت سند"
             >
@@ -2187,44 +2199,11 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('obligations')}
-              className={`relative lg:hidden min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
-                activeTab === 'obligations'
-                  ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-              title="چک صیادی، تسهیلات و ال‌سی"
-              aria-label="چک صیادی، تسهیلات و ال‌سی"
+              onClick={() => setShowQuickSheet(true)}
+              className="hidden sm:flex h-10 px-4 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_8px_22px_-6px_rgba(163,230,53,0.45)]"
             >
-              <FileCheck2 className="w-[18px] h-[18px]" />
-              {urgentObligationsCount > 0 && (
-                <span className="absolute top-1 left-1 text-[9px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
-                  {toPersianDigits(urgentObligationsCount)}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              className={`lg:hidden min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-2xl flex items-center justify-center transition-colors ${
-                activeTab === 'settings'
-                  ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-              title="تنظیمات"
-              aria-label="تنظیمات"
-            >
-              <Settings className="w-[18px] h-[18px]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
-              className="hidden sm:flex h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Mic className="w-4 h-4 shrink-0" />
-              <span>ثبت صوتی / اسکن رسید</span>
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>ثبت سریع سند</span>
             </button>
           </div>
         </header>
@@ -2232,14 +2211,14 @@ export default function App() {
         {/* Future Ad Banner Slot (Only when Connected Mode + Ads Enabled) */}
         {data.connection.mode === 'connected' && data.connection.adsEnabled && (
           <div className="no-print w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 pt-4">
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-center text-xs text-slate-500">
+            <div className="rounded-2xl border border-dashed border-slate-300/60 dark:border-white/15 glass-subtle px-4 py-2.5 text-center text-xs text-slate-500 dark:text-slate-300">
               جایگاه تبلیغات متصل به سایت ({data.connection.siteUrl || 'آدرس سرور تنظیم نشده'})
             </div>
           </div>
         )}
 
         {/* Smooth Page Viewport */}
-        <main className="no-print flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 py-3.5 sm:py-5 lg:py-6">
+        <main className="no-print flex-1 w-full max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-8 py-3.5 sm:py-5 lg:py-6">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeTab}
@@ -2273,7 +2252,14 @@ export default function App() {
                   onQuickCategorize={handleQuickCategorize}
                   onOpenCategorize={(tx) => setCategorizingTx(tx)}
                   onOpenSmsImport={() => setShowSmsImportModal(true)}
-                  onOpenManualTx={() => setShowManualTxModal(true)}
+                  onOpenManualTx={() => {
+                    setManualTxDefaultMode('withdrawal');
+                    setShowManualTxModal(true);
+                  }}
+                  onOpenBankTransfer={() => {
+                    setManualTxDefaultMode('transfer');
+                    setShowManualTxModal(true);
+                  }}
                   onOpenVoiceModal={() => setVoiceReceiptModal({ open: true, tab: 'voice' })}
                   onOpenReceiptModal={() => setVoiceReceiptModal({ open: true, tab: 'receipt' })}
                   onOpenAccountantModal={() =>
@@ -2372,6 +2358,7 @@ export default function App() {
               {activeTab === 'business' && (
                 <BusinessView
                   initialMainTab={businessInitialTab}
+                  initialCommerceTab={businessCommerceTab}
                   products={data.products}
                   trades={data.trades}
                   parties={data.parties}
@@ -2456,8 +2443,8 @@ export default function App() {
         </main>
       </div>
 
-      {/* Modern Mobile Bottom Dock with Raised Center "+" Action Button */}
-      <nav className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800 pb-safe">
+      {/* Modern Mobile Frosted Glass Bottom Dock with Raised Center "+" Action Button */}
+      <nav className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-30 glass-dock pb-safe">
         <div className="grid grid-cols-5 items-center h-[60px] px-1">
           {[
             { id: 'dashboard' as NavTab, label: 'خانه', icon: Home, badge: pendingCount },
@@ -2472,14 +2459,14 @@ export default function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`relative min-h-[46px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                   active
-                    ? 'text-teal-600 dark:text-teal-400'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'text-teal-600 dark:text-[#b4f434]'
+                    : 'text-slate-600 dark:text-slate-300/80'
                 }`}
               >
                 <Icon className="w-[21px] h-[21px]" />
                 <span className="text-[10px] font-bold tracking-tight">{item.label}</span>
                 {item.badge > 0 && (
-                  <span className="absolute top-1 left-1/2 translate-x-2 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                  <span className="absolute top-1 left-1/2 translate-x-2 text-[10px] font-extrabold text-amber-600 dark:text-[#b4f434] tabular-nums">
                     {toPersianDigits(item.badge)}
                   </span>
                 )}
@@ -2492,7 +2479,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowQuickSheet(true)}
-              className="w-13 h-13 rounded-2xl bg-teal-600 text-white shadow-[0_8px_22px_-4px_rgba(13,148,136,0.55)] ring-4 ring-slate-50 dark:ring-slate-950 flex items-center justify-center hover:bg-teal-700 active:scale-95 transition-all"
+              className="w-13 h-13 rounded-2xl bg-teal-600 dark:bg-gradient-to-br dark:from-[#c4f946] dark:to-[#84cc16] text-white dark:text-slate-950 shadow-[0_8px_24px_-4px_rgba(163,230,53,0.6)] ring-4 ring-white/60 dark:ring-[#121315]/80 flex items-center justify-center hover:opacity-95 active:scale-95 transition-all"
               aria-label="ثبت سریع سند صوتی، رسید یا پیامک"
             >
               <Plus className="w-6 h-6" />
@@ -2517,14 +2504,14 @@ export default function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`relative min-h-[46px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                   active
-                    ? 'text-teal-600 dark:text-teal-400'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'text-teal-600 dark:text-[#b4f434]'
+                    : 'text-slate-600 dark:text-slate-300/80'
                 }`}
               >
                 <Icon className="w-[21px] h-[21px]" />
                 <span className="text-[10px] font-bold tracking-tight">{item.label}</span>
                 {item.badge > 0 && (
-                  <span className="absolute top-1 left-1/2 translate-x-2 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                  <span className="absolute top-1 left-1/2 translate-x-2 text-[10px] font-extrabold text-amber-600 dark:text-[#b4f434] tabular-nums">
                     {toPersianDigits(item.badge)}
                   </span>
                 )}
@@ -2707,7 +2694,7 @@ export default function App() {
         onClose={() => setBankSetupModal({ open: false, editingBank: null })}
       />
 
-      {/* Sleek Floating Toast */}
+      {/* Sleek Frosted Floating Toast */}
       <AnimatePresence>
         {toastMsg && (
           <motion.div
@@ -2715,7 +2702,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.16 }}
-            className="no-print fixed top-16 lg:top-20 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] rounded-2xl bg-slate-900 dark:bg-teal-700 text-white px-4 py-3 text-xs font-semibold shadow-xl text-center"
+            className="no-print fixed top-16 lg:top-20 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] rounded-2xl glass-modal text-slate-900 dark:text-white px-4 py-3 text-xs font-semibold shadow-2xl text-center"
           >
             {toastMsg}
           </motion.div>

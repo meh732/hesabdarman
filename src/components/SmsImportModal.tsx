@@ -6,8 +6,8 @@ import {
   CheckCircle2,
   CreditCard,
   MessageSquarePlus,
+  ScanSearch,
   ShieldAlert,
-  Sparkles,
   X,
 } from 'lucide-react';
 import type { BankAccount, SmsPermissionStatus, SmsSenderRule } from '../types';
@@ -114,18 +114,18 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xl"
+        className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl glass-modal p-5 sm:p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
+        <div className="w-10 h-1.5 bg-slate-900/20 dark:bg-white/25 rounded-full mx-auto mb-4 sm:hidden" />
 
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
               خواندن و پردازش هوشمند پیامک بانکی
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -135,7 +135,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-2xl glass-subtle text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors"
             aria-label="بستن"
           >
             <X className="w-5 h-5" />
@@ -143,14 +143,14 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
         </div>
 
         {smsPermission !== 'granted' && (
-          <div className="mb-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3.5 flex items-center justify-between gap-3">
-            <div className="text-xs text-amber-900 dark:text-amber-200">
+          <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 backdrop-blur-md p-3.5 flex items-center justify-between gap-3">
+            <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
               دسترسی پیامک هنوز فعال نشده است. برای دریافت و تشخیص خودکار از صندوق پیامک، مجوز پیامک را فعال کنید.
             </div>
             <button
               type="button"
               onClick={onRequestPermission}
-              className="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-medium whitespace-nowrap shrink-0 hover:bg-amber-700"
+              className="px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold whitespace-nowrap shrink-0 hover:bg-amber-700 transition-colors"
             >
               تایید دسترسی
             </button>
@@ -158,7 +158,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
         )}
 
         <div className="mb-4">
-          <div className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
+          <div className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-2">
             نمونه پیامک‌های آماده برای تست سریع:
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -171,7 +171,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
                   setRawText(tpl.text);
                   setOverrideBankId('');
                 }}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 transition-colors"
+                className="px-2.5 py-1.5 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-500/50 dark:hover:border-[#b4f434]/50 hover:text-teal-700 dark:hover:text-[#b4f434] transition-colors"
               >
                 {tpl.title}
               </button>
@@ -181,7 +181,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               سرشماره یا نام ارسال‌کننده پیامک
             </label>
             <input
@@ -193,12 +193,12 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
                 setOverrideBankId('');
               }}
               placeholder="مثلاً RefahBank، BankMellat یا 9830009494"
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               متن پیامک بانکی
             </label>
             <textarea
@@ -206,13 +206,13 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder="متن پیامک واریز یا برداشت را اینجا وارد کنید..."
-              className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full p-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-slate-100 leading-relaxed"
             />
           </div>
 
           {/* Personal SMS Rejection Banner */}
           {parsed.isPersonal && (rawText.trim() || sender.trim()) && (
-            <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3.5 flex items-start gap-2.5">
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 backdrop-blur-md p-3.5 flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <div className="text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
                 <strong>پیامک شخصی شناسایی و رد شد:</strong> شماره‌های موبایل شخصی (۰۹...) و پیام‌های غیربانکی هرگز به عنوان تراکنش بانکی پیشنهاد یا ثبت نمی‌شوند.
@@ -222,7 +222,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
 
           {/* Account Ignored Warning */}
           {!parsed.isPersonal && parsed.isAccountIgnored && parsed.extractedAccountNumber && (
-            <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3.5 space-y-2">
+            <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 backdrop-blur-md p-3.5 space-y-2">
               <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
                 <Ban className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
@@ -240,7 +240,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
                       true
                     )
                   }
-                  className="h-8 px-3 rounded-lg bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700"
+                  className="h-8 px-3 rounded-xl bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700"
                 >
                   فعال‌سازی مجدد پایش برای حساب {toPersianDigits(parsed.extractedAccountNumber)}
                 </button>
@@ -250,32 +250,32 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
 
           {/* Live Parse Preview */}
           {!parsed.isPersonal && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+            <div className="rounded-2xl glass-subtle p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                  <ScanSearch className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
                   نتیجه تشخیص هوشمند
                 </span>
                 {isSenderAllowed ? (
-                  <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                  <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-bold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     سرشماره متصل ({parsed.matchedRule?.label})
                   </span>
                 ) : parsed.detectedBankCatalog ? (
-                  <span className="text-teal-700 dark:text-teal-300 flex items-center gap-1 font-bold">
+                  <span className="text-teal-700 dark:text-[#b4f434] flex items-center gap-1 font-bold">
                     <Building2 className="w-3.5 h-3.5" />
                     تشخیص {parsed.detectedBy === 'sender' ? 'از سرشماره' : 'از متن'}:{' '}
                     {parsed.detectedBankCatalog.name}
                   </span>
                 ) : (
-                  <span className="text-amber-700 dark:text-amber-400 flex items-center gap-1 font-medium">
+                  <span className="text-amber-700 dark:text-amber-400 flex items-center gap-1 font-bold">
                     <AlertCircle className="w-3.5 h-3.5" />
                     سرشماره جدید — بانک را انتخاب کنید
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-slate-900/10 dark:border-white/10">
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block text-[11px]">نوع</span>
                   <span
@@ -302,7 +302,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
                     dir="ltr"
                     className="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 flex items-center gap-1"
                   >
-                    <CreditCard className="w-3 h-3 text-teal-600 shrink-0" />
+                    <CreditCard className="w-3 h-3 text-teal-600 dark:text-[#b4f434] shrink-0" />
                     <span className="truncate">
                       {parsed.extractedAccountNumber
                         ? toPersianDigits(parsed.extractedAccountNumber)
@@ -319,15 +319,15 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
                 <select
                   value={effectiveBankId}
                   onChange={(e) => setOverrideBankId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-slate-100"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-slate-100"
                 >
                   {parsed.detectedBankCatalog && !parsed.bankId && (
-                    <option value="__create_detected__">
+                    <option value="__create_detected__" className="dark:bg-slate-900">
                       + ساخت خودکار «{parsed.detectedBankCatalog.name}» و اتصال این سرشماره
                     </option>
                   )}
                   {banks.map((b) => (
-                    <option key={b.id} value={b.id}>
+                    <option key={b.id} value={b.id} className="dark:bg-slate-900">
                       {b.name} {b.cardLast4 ? `(${b.cardLast4})` : ''}
                     </option>
                   ))}
@@ -340,7 +340,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
                     type="checkbox"
                     checked={saveNewSenderRule}
                     onChange={(e) => setSaveNewSenderRule(e.target.checked)}
-                    className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    className="rounded border-slate-300 text-teal-600 dark:text-[#b4f434] focus:ring-teal-500"
                   />
                   <span>
                     سرشماره <strong dir="ltr">{sender}</strong> به عنوان فرستنده رسمی{' '}
@@ -354,7 +354,7 @@ export const SmsImportModal: React.FC<SmsImportModalProps> = ({
           <button
             type="submit"
             disabled={!canSubmit}
-            className="w-full h-12 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-12 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-sm font-extrabold hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all shadow-lg"
           >
             <MessageSquarePlus className="w-4 h-4" />
             <span>ثبت در لیست بانک و تعیین «بابت چی بوده»</span>

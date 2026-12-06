@@ -318,7 +318,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
         <button
           type="button"
           onClick={() => setShowAddForm((v) => !v)}
-          className="h-11 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 shadow-[0_6px_16px_-6px_rgba(13,148,136,0.5)] whitespace-nowrap"
+          className="h-11 px-4 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-1.5 shadow-sm whitespace-nowrap"
         >
           {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           <span>{showAddForm ? 'بستن فرم' : 'ثبت چک / تسهیلات / ال‌سی'}</span>
@@ -327,7 +327,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             تعهدات پرداختنی فعال (چک، قسط و ال‌سی)
           </div>
@@ -336,7 +336,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             مطالبات و چک‌ها / ال‌سی دریافتنی
           </div>
@@ -345,7 +345,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             سررسید نزدیک (۳ روز آینده)
           </div>
@@ -369,18 +369,18 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
             return (
               <div
                 key={lg.loanGroupId}
-                className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 space-y-2.5"
+                className="rounded-3xl glass-card p-4 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-2xl bg-teal-500/15 text-teal-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
                       <Landmark className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                         {lg.loanTitle}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                         {lg.issuingBank} · {toPersianDigits(lg.paidCount)} از{' '}
                         {toPersianDigits(lg.totalInstallments)} قسط پرداخت شده
                       </div>
@@ -391,15 +391,15 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       مانده: {formatCurrency(lg.remainingAmount, displayCurrency)}
                     </div>
                     {lg.nextDueDate && (
-                      <div className="text-[10px] text-slate-500 tabular-nums mt-0.5">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
                         قسط بعدی: {formatJalaliDate(lg.nextDueDate)}
                       </div>
                     )}
                   </div>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-teal-600 rounded-full transition-all duration-300"
+                    className="h-full bg-teal-600 dark:bg-[#b4f434] rounded-full transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -418,7 +418,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
             onSubmit={handleSubmit}
-            className="rounded-3xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800/80 shadow-[0_4px_20px_-6px_rgba(13,148,136,0.12)] p-5 space-y-4"
+            className="rounded-3xl glass-panel p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
@@ -426,7 +426,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
               </h3>
 
               {/* Kind Selector */}
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto no-scrollbar max-w-full">
+              <div className="flex items-center gap-1 p-1 glass-subtle rounded-xl overflow-x-auto no-scrollbar max-w-full">
                 {(
                   ['sayadi_check', 'installment', 'lc', 'debt', 'receivable'] as ObligationKind[]
                 ).map((k) => (
@@ -436,8 +436,8 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                     onClick={() => handleKindChange(k)}
                     className={`h-8 px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                       kind === k
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
+                        ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {KIND_LABELS[k]}
@@ -447,14 +447,14 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
             </div>
 
             {(kind === 'sayadi_check' || kind === 'lc') && (
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl max-w-sm">
+              <div className="grid grid-cols-2 gap-2 p-1 glass-subtle rounded-xl max-w-sm">
                 <button
                   type="button"
                   onClick={() => setDirection('payable')}
                   className={`h-9 rounded-lg text-xs font-bold transition-all ${
                     direction === 'payable'
-                      ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
-                      : 'text-slate-500'
+                      ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {kind === 'lc' ? 'ال‌سی پرداختنی (گشایش‌شده)' : 'چک پرداختنی (بدهکارم)'}
@@ -464,8 +464,8 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                   onClick={() => setDirection('receivable')}
                   className={`h-9 rounded-lg text-xs font-bold transition-all ${
                     direction === 'receivable'
-                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
-                      : 'text-slate-500'
+                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {kind === 'lc' ? 'ال‌سی دریافتنی (ذی‌نفع)' : 'چک دریافتنی (طلبکارم)'}
@@ -475,14 +475,14 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
 
             {/* Installment Single vs Auto-Schedule Switcher */}
             {kind === 'installment' && (
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl max-w-md">
+              <div className="grid grid-cols-2 gap-2 p-1 glass-subtle rounded-xl max-w-md">
                 <button
                   type="button"
                   onClick={() => setInstallmentMode('schedule')}
                   className={`h-9 rounded-lg text-xs font-bold transition-all ${
                     installmentMode === 'schedule'
-                      ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                      : 'text-slate-500'
+                      ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   تولید خودکار جدول اقساط وام
@@ -492,8 +492,8 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                   onClick={() => setInstallmentMode('single')}
                   className={`h-9 rounded-lg text-xs font-bold transition-all ${
                     installmentMode === 'single'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500'
+                      ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   ثبت تک‌قسط
@@ -521,7 +521,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       ? 'مثلاً ال‌سی خرید مواد اولیه فولاد'
                       : 'مثلاً چک خرید جنس'
                   }
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-medium"
+                  className="w-full h-11 px-3.5 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                   required
                 />
               </div>
@@ -547,7 +547,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       ? 'مثلاً بانک ملت یا بانک سامان'
                       : 'مثلاً شرکت پخش پارس'
                   }
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-medium"
+                  className="w-full h-11 px-3.5 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -564,7 +564,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   placeholder="6500000"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-sm font-bold tabular-nums"
+                  className="w-full h-11 px-3.5 rounded-xl glass-input text-sm font-bold tabular-nums text-slate-900 dark:text-white"
                   required
                 />
               </div>
@@ -589,10 +589,10 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                 <select
                   value={bankId}
                   onChange={(e) => setBankId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-medium"
+                  className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                 >
                   {banks.map((b) => (
-                    <option key={b.id} value={b.id}>
+                    <option key={b.id} value={b.id} className="dark:bg-slate-900">
                       {b.name}
                     </option>
                   ))}
@@ -603,14 +603,14 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
                   حوزه حسابداری
                 </label>
-                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl h-11 items-center">
+                <div className="grid grid-cols-2 gap-1.5 p-1 glass-subtle rounded-xl h-11 items-center">
                   <button
                     type="button"
                     onClick={() => setScope('personal')}
                     className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1 ${
                       scope === 'personal'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500'
+                        ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <User className="w-3.5 h-3.5" />
@@ -621,8 +621,8 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                     onClick={() => setScope('company')}
                     className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1 ${
                       scope === 'company'
-                        ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                        : 'text-slate-500'
+                        ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <Briefcase className="w-3.5 h-3.5" />
@@ -634,7 +634,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
 
             {/* Auto-Schedule Fields for Bank Facilities */}
             {kind === 'installment' && installmentMode === 'schedule' && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl glass-subtle p-3.5">
                 <div>
                   <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
                     تعداد اقساط باقی‌مانده (ماهانه)
@@ -646,14 +646,14 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       dir="ltr"
                       value={installmentCountInput}
                       onChange={(e) => setInstallmentCountInput(e.target.value)}
-                      className="w-20 h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold tabular-nums"
+                      className="w-20 h-9 px-2.5 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                     />
                     {[6, 12, 24].map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         onClick={() => setInstallmentCountInput(String(preset))}
-                        className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:border-teal-500 tabular-nums"
+                        className="h-9 px-2.5 rounded-xl glass-subtle text-xs font-bold hover:border-teal-500 tabular-nums text-slate-800 dark:text-slate-100"
                       >
                         {toPersianDigits(preset)}
                       </button>
@@ -671,7 +671,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                     dir="ltr"
                     value={installmentStartIndexInput}
                     onChange={(e) => setInstallmentStartIndexInput(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold tabular-nums"
+                    className="w-full h-9 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                   />
                 </div>
 
@@ -696,7 +696,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                     value={sayadiCode}
                     onChange={(e) => setSayadiCode(e.target.value)}
                     placeholder="4829104857392014"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-bold tabular-nums tracking-widest"
+                    className="w-full h-11 px-3.5 rounded-xl glass-input text-xs font-bold tabular-nums tracking-widest text-slate-900 dark:text-white"
                   />
                 </div>
               )}
@@ -713,7 +713,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       value={lcNumber}
                       onChange={(e) => setLcNumber(e.target.value)}
                       placeholder="LC-1404-8821"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                      className="w-full h-11 px-3.5 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
@@ -725,7 +725,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       value={issuingBank}
                       onChange={(e) => setIssuingBank(e.target.value)}
                       placeholder="مثلاً بانک تجارت — شعبه مرکزی"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-medium"
+                      className="w-full h-11 px-3.5 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                     />
                   </div>
                 </>
@@ -740,7 +740,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="مثلاً ثبت در سامانه صیاد انجام شد یا شرایط تسویه ال‌سی..."
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs"
+                  className="w-full h-11 px-3.5 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                 />
               </div>
             </div>
@@ -749,13 +749,13 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                className="h-10 px-4 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 انصراف
               </button>
               <button
                 type="submit"
-                className="h-10 px-6 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold hover:bg-slate-800 dark:hover:bg-teal-700 transition-colors"
+                className="h-10 px-6 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 transition-all"
               >
                 {kind === 'installment' && installmentMode === 'schedule'
                   ? `تولید خودکار ${toPersianDigits(installmentCountInput || '12')} قسط`
@@ -790,8 +790,8 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
             onClick={() => setFilterTab(tab.id)}
             className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
               filterTab === tab.id
-                ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-teal-500/50'
+                ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                : 'glass-card text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
             }`}
           >
             {tab.label}
@@ -801,12 +801,12 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
 
       {/* Obligations List */}
       {filteredList.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-10 text-center space-y-2">
-          <FileCheck2 className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+        <div className="rounded-3xl glass-card p-10 text-center space-y-2">
+          <FileCheck2 className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
             موردی در این بخش ثبت نشده است
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             چک‌های صیادی، اقساط تسهیلات و ال‌سی‌ها را ثبت کنید تا ۳ روز قبل روی گوشی یادآوری شوند.
           </p>
         </div>
@@ -823,10 +823,10 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
             return (
               <div
                 key={obl.id}
-                className={`rounded-3xl bg-white dark:bg-slate-900 border p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] transition-all ${
+                className={`rounded-3xl glass-card p-4 sm:p-5 transition-all ${
                   isUrgent
-                    ? 'border-amber-300/90 dark:border-amber-700/80'
-                    : 'border-slate-200/80 dark:border-slate-800'
+                    ? 'ring-1 ring-amber-400/70 dark:ring-amber-500/60'
+                    : ''
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -834,12 +834,12 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                     <div
                       className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                         isSettled
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                          ? 'glass-subtle text-slate-500'
                           : obl.kind === 'lc'
-                          ? 'bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-400'
+                          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
                           : isReceivable
-                          ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
                       }`}
                     >
                       {isSettled ? (
@@ -911,7 +911,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 shrink-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 pt-3 sm:pt-0">
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 shrink-0 border-t sm:border-t-0 border-slate-900/10 dark:border-white/10 pt-3 sm:pt-0">
                     <div
                       className={`text-base font-extrabold tabular-nums ${
                         isSettled
@@ -929,7 +929,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSettleObligation(obl.id, true)}
-                          className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.97] transition-all whitespace-nowrap flex items-center gap-1.5"
+                          className="h-9 px-3.5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.97] transition-all whitespace-nowrap flex items-center gap-1.5"
                           title="تسویه شود و تراکنش آن در حساب بانکی ثبت گردد"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -939,7 +939,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteObligation(obl.id)}
-                        className="min-h-[36px] min-w-[36px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-colors"
+                        className="min-h-[36px] min-w-[36px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
                         title="حذف"
                         aria-label="حذف"
                       >

@@ -494,7 +494,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
         onClick={onClose}
       >
         <motion.div
@@ -502,13 +502,13 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 36, opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="w-full sm:max-w-4xl max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden"
+          className="w-full sm:max-w-4xl max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl glass-modal shadow-2xl overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Sleek Header */}
-          <div className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 py-4 flex items-center justify-between gap-3 shrink-0">
+          <div className="glass-header px-4 sm:px-6 py-4 flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-slate-900 dark:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <div className="w-10 h-10 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
                 <ArrowLeftRight className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -516,7 +516,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                   <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
                     تبدیل
                   </h2>
-                  <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800 px-2 py-0.5 rounded-lg">
+                  <span className="text-[11px] font-bold text-teal-700 dark:text-[#b4f434] bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/25 dark:border-[#b4f434]/25 px-2 py-0.5 rounded-lg">
                     محاسبه خودکار و لحظه‌ای
                   </span>
                 </div>
@@ -529,7 +529,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0"
+              className="min-h-[40px] min-w-[40px] rounded-2xl glass-subtle text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 flex items-center justify-center shrink-0 transition-colors"
               aria-label="بستن"
             >
               <X className="w-5 h-5" />
@@ -537,18 +537,18 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
           </div>
 
           {/* Sub-Sections Switcher */}
-          <div className="bg-white dark:bg-slate-900 border-b border-slate-200/70 dark:border-slate-800 px-4 sm:px-6 py-3 shrink-0">
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl max-w-2xl">
+          <div className="glass-subtle border-b border-slate-900/10 dark:border-white/10 px-4 sm:px-6 py-3 shrink-0">
+            <div className="grid grid-cols-3 gap-1.5 p-1 glass-subtle rounded-2xl max-w-2xl">
               <button
                 type="button"
                 onClick={() => setActiveSubTab('standard')}
                 className={`h-10 px-2 sm:px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
                   activeSubTab === 'standard'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    ? 'glass-card text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Scale className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                <Scale className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
                 <span className="truncate">واحدها و وزن</span>
               </button>
               <button
@@ -556,7 +556,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                 onClick={() => setActiveSubTab('yarn')}
                 className={`h-10 px-2 sm:px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
                   activeSubTab === 'yarn'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    ? 'glass-card text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -568,7 +568,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                 onClick={() => setActiveSubTab('date')}
                 className={`h-10 px-2 sm:px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
                   activeSubTab === 'date'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    ? 'glass-card text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -599,8 +599,8 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                         onClick={() => setStdCategory(cat.id)}
                         className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                           stdCategory === cat.id
-                            ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                            ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold'
+                            : 'glass-subtle text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {cat.label}
@@ -611,7 +611,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                   <button
                     type="button"
                     onClick={handleResetStandard}
-                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1.5 shrink-0"
+                    className="h-9 px-3 rounded-xl glass-subtle text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 flex items-center gap-1.5 shrink-0 transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>مقادیر پیش‌فرض</span>
@@ -625,7 +625,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                     return (
                       <div
                         key={pair.id}
-                        className="rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] space-y-3"
+                        className="rounded-2xl glass-card p-4 space-y-3"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-extrabold text-slate-900 dark:text-white">
@@ -633,7 +633,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           </span>
                           <span
                             dir="ltr"
-                            className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md tabular-nums"
+                            className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 glass-subtle px-2 py-0.5 rounded-md tabular-nums"
                           >
                             {pair.formulaText}
                           </span>
@@ -644,7 +644,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           <div>
                             <label className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                               <span>{pair.unitA.labelFa}</span>
-                              <span dir="ltr" className="text-[10px] text-teal-700 dark:text-teal-400">
+                              <span dir="ltr" className="text-[10px] text-teal-700 dark:text-[#b4f434]">
                                 {pair.unitA.code}
                               </span>
                             </label>
@@ -655,10 +655,10 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                               value={state.a}
                               onChange={(e) => handleStdChange(pair, 'a', e.target.value)}
                               placeholder="0"
-                              className={`w-full h-11 px-3 rounded-xl border text-sm font-extrabold tabular-nums transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/40 ${
+                              className={`w-full h-11 px-3 rounded-xl glass-input text-sm font-extrabold tabular-nums transition-all text-slate-900 dark:text-white ${
                                 state.activeSide === 'a'
-                                  ? 'border-teal-500 bg-teal-50/40 dark:bg-teal-950/30 text-slate-900 dark:text-white'
-                                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100'
+                                  ? '!border-teal-500 dark:!border-[#b4f434]'
+                                  : ''
                               }`}
                             />
                           </div>
@@ -682,10 +682,10 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                               value={state.b}
                               onChange={(e) => handleStdChange(pair, 'b', e.target.value)}
                               placeholder="0"
-                              className={`w-full h-11 px-3 rounded-xl border text-sm font-extrabold tabular-nums transition-all focus:outline-none focus:ring-2 focus:ring-amber-500/40 ${
+                              className={`w-full h-11 px-3 rounded-xl glass-input text-sm font-extrabold tabular-nums transition-all text-slate-900 dark:text-white ${
                                 state.activeSide === 'b'
-                                  ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/30 text-slate-900 dark:text-white'
-                                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100'
+                                  ? '!border-amber-500'
+                                  : ''
                               }`}
                             />
                           </div>
@@ -699,10 +699,10 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
               /* Yarn Count Converter Sub-Section */
               <div className="space-y-4">
                 {/* Slide-Rule Visual Ruler Bar + TEX Hairline Control */}
-                <div className="rounded-2xl bg-gradient-to-l from-slate-900 via-slate-800 to-slate-900 text-white p-4 sm:p-5 border border-slate-700/80 shadow-lg space-y-3.5">
+                <div className="rounded-2xl bg-gradient-to-l from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-xl text-white p-4 sm:p-5 border border-white/15 shadow-lg space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Ruler className="w-4 h-4 text-amber-400 shrink-0" />
+                      <Ruler className="w-4 h-4 text-[#b4f434] shrink-0" />
                       <span className="text-xs sm:text-sm font-extrabold">
                         خط‌کش لغزنده نمره نخ (تغییر هر کادر = محاسبه خودکار ۸ سیستم دیگر)
                       </span>
@@ -721,7 +721,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5 text-amber-300" />
+                          <Copy className="w-3.5 h-3.5 text-[#b4f434]" />
                           <span>کپی همه معادل‌ها</span>
                         </>
                       )}
@@ -729,10 +729,10 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                   </div>
 
                   {/* Interactive Ruler Slider */}
-                  <div className="bg-slate-950/60 border border-slate-700/80 rounded-xl p-3 space-y-2">
+                  <div className="bg-black/35 border border-white/10 rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between text-[11px] text-slate-300">
                       <span>خط مبنا (TEX):</span>
-                      <span dir="ltr" className="font-extrabold text-amber-300 tabular-nums text-xs">
+                      <span dir="ltr" className="font-extrabold text-[#b4f434] tabular-nums text-xs">
                         {yarnTexPivot > 0 ? `${formatConvertedNumber(yarnTexPivot)} TEX` : '—'}
                         {yarnTexPivot > 0
                           ? `  ·  ${formatConvertedNumber(yarnTexPivot * 9)} DEN  ·  NE ${formatConvertedNumber(
@@ -748,7 +748,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                       value={texToSliderVal(yarnTexPivot || 30)}
                       onChange={(e) => handleSelectYarnPreset(sliderValToTex(Number(e.target.value)))}
                       aria-label="تنظیم لغزنده تکس نخ"
-                      className="w-full accent-amber-400 cursor-pointer"
+                      className="w-full accent-[#b4f434] cursor-pointer"
                     />
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       <span className="text-[10px] text-slate-400 ml-1">نمره‌های پرکاربرد:</span>
@@ -767,7 +767,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           onClick={() => handleSelectYarnPreset(preset.tex)}
                           className={`h-7 px-2.5 rounded-lg text-[10px] font-bold tabular-nums transition-all ${
                             Math.abs(yarnTexPivot - preset.tex) < 0.2
-                              ? 'bg-amber-400 text-slate-950'
+                              ? 'bg-[#b4f434] text-slate-950 font-extrabold'
                               : 'bg-white/10 text-slate-200 hover:bg-white/20'
                           }`}
                         >
@@ -791,10 +791,10 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                     return (
                       <div
                         key={sys.id}
-                        className={`rounded-2xl border p-3.5 transition-all space-y-2 ${
+                        className={`rounded-2xl p-3.5 transition-all space-y-2 ${
                           isActive
-                            ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-400 dark:border-amber-600 shadow-sm'
-                            : 'bg-white dark:bg-slate-950/60 border-slate-200/90 dark:border-slate-800'
+                            ? 'bg-amber-500/15 border border-amber-500/40 backdrop-blur-md shadow-sm'
+                            : 'glass-card'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -802,7 +802,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                             <div className="flex items-center gap-1.5">
                               <span
                                 dir="ltr"
-                                className="text-xs font-black tracking-wide text-rose-700 dark:text-rose-400"
+                                className="text-xs font-black tracking-wide text-rose-600 dark:text-rose-400"
                               >
                                 {sys.id}
                               </span>
@@ -821,8 +821,8 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
                               sys.kind === 'direct'
-                                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                ? 'bg-teal-500/15 text-teal-700 dark:text-[#b4f434] border border-teal-500/25 dark:border-[#b4f434]/25'
+                                : 'glass-subtle text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {sys.kind === 'direct' ? 'مستقیم' : 'غیرمستقیم'}
@@ -836,10 +836,10 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           value={displayValue}
                           onChange={(e) => handleYarnFieldChange(sys, e.target.value)}
                           placeholder="مقدار..."
-                          className={`w-full h-11 px-3 rounded-xl border text-base font-extrabold tabular-nums focus:outline-none focus:ring-2 ${
+                          className={`w-full h-11 px-3 rounded-xl glass-input text-base font-extrabold tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
                             isActive
-                              ? 'border-amber-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-amber-500/40'
-                              : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-teal-500/40'
+                              ? 'ring-2 ring-amber-500/40 border-amber-500/50'
+                              : 'focus:ring-teal-500/40 dark:focus:ring-[#b4f434]/40'
                           }`}
                         />
 
@@ -852,13 +852,13 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                 </div>
 
                 {/* Crisp Legend Explaining Direct vs Indirect Yarn Systems */}
-                <div className="rounded-2xl bg-white dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 p-3.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-2xl glass-card p-3.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed flex flex-wrap items-center justify-between gap-2">
                   <span>
                     <strong className="text-slate-900 dark:text-white">سیستم غیرمستقیم (NE, NM, YSW, NK, LEA):</strong>{' '}
                     عدد بزرگ‌تر یعنی نخ <strong>ظریف‌تر و نازک‌تر</strong> است.
                   </span>
                   <span>
-                    <strong className="text-teal-700 dark:text-teal-400">سیستم مستقیم (TEX, DTEX, DEN, LBS):</strong>{' '}
+                    <strong className="text-teal-700 dark:text-[#b4f434]">سیستم مستقیم (TEX, DTEX, DEN, LBS):</strong>{' '}
                     عدد بزرگ‌تر یعنی نخ <strong>ضخیم‌تر و سنگین‌تر</strong> است.
                   </span>
                 </div>
@@ -873,7 +873,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                   <button
                     type="button"
                     onClick={handleSetTodayDates}
-                    className="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 flex items-center gap-1.5"
+                    className="h-9 px-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-500/25 backdrop-blur-sm flex items-center gap-1.5 transition-colors"
                   >
                     <Calendar className="w-3.5 h-3.5" />
                     <span>تاریخ امروز</span>
@@ -882,7 +882,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Gregorian to Jalali Box */}
-                  <div className="rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-xs">
+                  <div className="rounded-2xl glass-card p-4 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-blue-500"></span>
@@ -895,7 +895,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
 
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">سال میلادی</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 block">سال میلادی</label>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -903,11 +903,11 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           value={gYear}
                           onChange={(e) => setGYear(sanitizeNumericInput(e.target.value))}
                           placeholder="2026"
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                          className="w-full h-10 px-3 rounded-xl glass-input text-sm font-extrabold text-center tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">ماه (1-12)</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 block">ماه (1-12)</label>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -915,11 +915,11 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           value={gMonth}
                           onChange={(e) => setGMonth(sanitizeNumericInput(e.target.value))}
                           placeholder="12"
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                          className="w-full h-10 px-3 rounded-xl glass-input text-sm font-extrabold text-center tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">روز (1-31)</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 block">روز (1-31)</label>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -927,13 +927,13 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           value={gDay}
                           onChange={(e) => setGDay(sanitizeNumericInput(e.target.value))}
                           placeholder="31"
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                          className="w-full h-10 px-3 rounded-xl glass-input text-sm font-extrabold text-center tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                         />
                       </div>
                     </div>
 
                     {computedJalali ? (
-                      <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3 space-y-2">
+                      <div className="rounded-xl bg-blue-500/10 border border-blue-500/30 backdrop-blur-md p-3 space-y-2">
                         <div className="flex items-center justify-between text-xs font-bold text-blue-900 dark:text-blue-200">
                           <span>نتیجه تبدیل به شمسی:</span>
                           <button
@@ -947,11 +947,11 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                                 'g2j'
                               )
                             }
-                            className="h-7 px-2.5 rounded-lg bg-white dark:bg-blue-900 text-[11px] font-bold text-blue-700 dark:text-blue-200 border border-blue-200 dark:border-blue-700 flex items-center gap-1 shadow-xs"
+                            className="h-7 px-2.5 rounded-lg glass-card text-[11px] font-bold text-blue-700 dark:text-blue-200 flex items-center gap-1"
                           >
                             {copiedDate === 'g2j' ? (
                               <>
-                                <Check className="w-3 h-3 text-emerald-600" />
+                                <Check className="w-3 h-3 text-emerald-500" />
                                 <span>کپی شد</span>
                               </>
                             ) : (
@@ -981,14 +981,14 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3 text-center text-xs text-slate-400">
+                      <div className="rounded-xl glass-subtle p-3 text-center text-xs text-slate-500 dark:text-slate-400">
                         تاریخ میلادی نامعتبر است
                       </div>
                     )}
                   </div>
 
                   {/* Jalali to Gregorian Box */}
-                  <div className="rounded-2xl bg-white dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-xs">
+                  <div className="rounded-2xl glass-card p-4 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-rose-500"></span>
@@ -1001,7 +1001,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
 
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">سال شمسی</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 block">سال شمسی</label>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -1009,25 +1009,25 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           value={jYear}
                           onChange={(e) => setJYear(sanitizeNumericInput(e.target.value))}
                           placeholder="1405"
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                          className="w-full h-10 px-3 rounded-xl glass-input text-sm font-extrabold text-center tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">ماه (۱ تا ۱۲)</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 block">ماه (۱ تا ۱۲)</label>
                         <select
                           value={jMonth}
                           onChange={(e) => setJMonth(e.target.value)}
-                          className="w-full h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                          className="w-full h-10 px-2 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
                         >
                           {JALALI_MONTHS.map((mName, idx) => (
-                            <option key={idx + 1} value={idx + 1}>
+                            <option key={idx + 1} value={idx + 1} className="dark:bg-slate-900">
                               {idx + 1}. {mName}
                             </option>
                           ))}
                         </select>
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-1 block">روز (1-31)</label>
+                        <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1 block">روز (1-31)</label>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -1035,13 +1035,13 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                           value={jDay}
                           onChange={(e) => setJDay(sanitizeNumericInput(e.target.value))}
                           placeholder="10"
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                          className="w-full h-10 px-3 rounded-xl glass-input text-sm font-extrabold text-center tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
                         />
                       </div>
                     </div>
 
                     {computedGregorian ? (
-                      <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-3 space-y-2">
+                      <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 backdrop-blur-md p-3 space-y-2">
                         <div className="flex items-center justify-between text-xs font-bold text-rose-900 dark:text-rose-200">
                           <span>نتیجه تبدیل به میلادی:</span>
                           <button
@@ -1055,11 +1055,11 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                                 'j2g'
                               )
                             }
-                            className="h-7 px-2.5 rounded-lg bg-white dark:bg-rose-900 text-[11px] font-bold text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-700 flex items-center gap-1 shadow-xs"
+                            className="h-7 px-2.5 rounded-lg glass-card text-[11px] font-bold text-rose-700 dark:text-rose-200 flex items-center gap-1"
                           >
                             {copiedDate === 'j2g' ? (
                               <>
-                                <Check className="w-3 h-3 text-emerald-600" />
+                                <Check className="w-3 h-3 text-emerald-500" />
                                 <span>کپی شد</span>
                               </>
                             ) : (
@@ -1079,7 +1079,7 @@ export const UnitAndYarnConverterModal: React.FC<UnitAndYarnConverterModalProps>
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3 text-center text-xs text-slate-400">
+                      <div className="rounded-xl glass-subtle p-3 text-center text-xs text-slate-500 dark:text-slate-400">
                         تاریخ شمسی نامعتبر است
                       </div>
                     )}

@@ -34,18 +34,18 @@ export const IosShortcutGuideModal: React.FC<IosShortcutGuideModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl space-y-4"
+        className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl glass-modal p-5 sm:p-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto sm:hidden" />
+        <div className="w-10 h-1 bg-slate-400/40 dark:bg-white/20 rounded-full mx-auto sm:hidden" />
 
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-slate-900 dark:bg-teal-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
@@ -61,7 +61,7 @@ export const IosShortcutGuideModal: React.FC<IosShortcutGuideModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+            className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors"
             aria-label="بستن"
           >
             <X className="w-5 h-5" />
@@ -69,7 +69,7 @@ export const IosShortcutGuideModal: React.FC<IosShortcutGuideModalProps> = ({
         </div>
 
         {/* Method 1: Instant Clipboard Paste */}
-        <div className="rounded-2xl border border-teal-200 dark:border-teal-800/80 bg-teal-50/60 dark:bg-teal-950/30 p-4 space-y-2.5">
+        <div className="rounded-2xl glass-subtle border-teal-500/25 p-4 space-y-2.5">
           <div className="text-xs font-extrabold text-slate-900 dark:text-white">
             روش سریع ۱: تشخیص هوشمند کلیپ‌بورد
           </div>
@@ -82,7 +82,7 @@ export const IosShortcutGuideModal: React.FC<IosShortcutGuideModalProps> = ({
               onClose();
               onReadClipboardSms();
             }}
-            className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 flex items-center gap-1.5"
+            className="h-10 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold hover:opacity-95 flex items-center gap-1.5 transition-opacity"
           >
             <ClipboardPaste className="w-4 h-4" />
             <span>خواندن پیامک کپی‌شده از کلیپ‌بورد</span>
@@ -90,7 +90,7 @@ export const IosShortcutGuideModal: React.FC<IosShortcutGuideModalProps> = ({
         </div>
 
         {/* Method 2: iOS Shortcuts Automation */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+        <div className="rounded-2xl glass-subtle p-4 space-y-3">
           <div className="text-xs font-extrabold text-slate-900 dark:text-white">
             روش حرفه‌ای ۲: اتصال خودکار با Apple Shortcuts (فقط یک‌بار تنظیم کنید)
           </div>
@@ -115,14 +115,14 @@ export const IosShortcutGuideModal: React.FC<IosShortcutGuideModalProps> = ({
           <div className="flex items-center gap-2 pt-1">
             <code
               dir="ltr"
-              className="flex-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-x-auto whitespace-nowrap"
+              className="flex-1 px-3 py-2.5 rounded-xl glass-input text-[11px] font-mono text-slate-700 dark:text-slate-200 overflow-x-auto whitespace-nowrap"
             >
               {shortcutTemplateUrl}[Shortcut Input]
             </code>
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="h-10 px-3.5 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+              className="h-10 px-3.5 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold flex items-center gap-1.5 shrink-0"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'کپی شد' : 'کپی لینک'}</span>

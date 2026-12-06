@@ -11,9 +11,9 @@ import {
   FileText,
   MessageSquarePlus,
   Plus,
+  ScanSearch,
   Search,
   ShieldCheck,
-  Sparkles,
   Tag,
   Trash2,
   Wallet,
@@ -205,14 +205,14 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
     <div className="space-y-5">
       {/* Sub-navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-2xl">
+        <div className="flex items-center gap-1 p-1 glass-card rounded-2xl">
           <button
             type="button"
             onClick={() => setSubTab('ledger')}
             className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
               subTab === 'ledger'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             گردش واریز و برداشت بانک‌ها
@@ -222,8 +222,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
             onClick={() => setSubTab('senders')}
             className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
               subTab === 'senders'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             فرستنده‌های پیامک ({toPersianDigits(senderRules.length)})
@@ -234,16 +234,16 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
           <button
             type="button"
             onClick={onOpenSmsDiscovery}
-            className="h-10 px-4 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+            className="h-10 px-4 rounded-2xl glass-card text-slate-800 dark:text-white text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Sparkles className="w-4 h-4 text-amber-400" />
+            <ScanSearch className="w-4 h-4 text-amber-500 dark:text-[#b4f434]" />
             <span>اسکن هوشمند بانک‌ها و شماره‌حساب‌ها</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSmsImport}
-            className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+            className="h-10 px-4 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-sm"
           >
             <MessageSquarePlus className="w-4 h-4" />
             <span>خواندن پیامک بانکی</span>
@@ -262,15 +262,15 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   key={bank.id}
                   type="button"
                   onClick={() => onSelectBank(bank.id)}
-                  className={`snap-start min-w-[196px] p-4 rounded-3xl border text-right transition-all shrink-0 active:scale-[0.98] ${
+                  className={`snap-start min-w-[196px] p-4 rounded-3xl text-right transition-all shrink-0 active:scale-[0.98] ${
                     active
-                      ? 'border-teal-600 bg-teal-50/70 dark:bg-teal-950/40 ring-1 ring-teal-600 shadow-[0_6px_20px_-8px_rgba(13,148,136,0.3)]'
-                      : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                      ? 'glass-panel ring-1 ring-teal-500/70 dark:ring-[#b4f434]/70 bg-teal-500/10 dark:bg-[#b4f434]/10 shadow-md'
+                      : 'glass-card hover:bg-black/5 dark:hover:bg-white/10'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div
-                      className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0"
+                      className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0 shadow-xs"
                       style={{ backgroundColor: bank.accentColor }}
                     >
                       {bank.isCash ? (
@@ -279,7 +279,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                         <Building2 className="w-4 h-4" />
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-400 tabular-nums flex items-center gap-1" dir="ltr">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex items-center gap-1" dir="ltr">
                       {!bank.isCash && <CreditCard className="w-3 h-3" />}
                       {bank.cardLast4 ? `•••• ${bank.cardLast4}` : 'حساب'}
                     </span>
@@ -288,7 +288,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     {bank.name}
                   </div>
                   {bank.accountHolderName && (
-                    <div className="text-[10px] text-teal-700 dark:text-teal-400 font-semibold truncate mt-0.5">
+                    <div className="text-[10px] text-teal-700 dark:text-[#b4f434] font-semibold truncate mt-0.5">
                       به نام: {bank.accountHolderName}
                     </div>
                   )}
@@ -302,7 +302,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
             <button
               type="button"
               onClick={() => (onOpenAddBank ? onOpenAddBank() : setShowAddBank(!showAddBank))}
-              className="snap-start min-w-[140px] p-4 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 flex flex-col items-center justify-center gap-2 text-xs font-bold shrink-0 transition-colors"
+              className="snap-start min-w-[140px] p-4 rounded-3xl border border-dashed border-slate-400/50 dark:border-white/25 glass-subtle text-slate-700 dark:text-slate-200 hover:border-teal-500 dark:hover:border-[#b4f434] hover:text-teal-700 dark:hover:text-[#b4f434] flex flex-col items-center justify-center gap-2 text-xs font-bold shrink-0 transition-colors"
             >
               <Plus className="w-5 h-5" />
               <span>افزودن بانک</span>
@@ -312,13 +312,13 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
           {showAddBank && (
             <form
               onSubmit={handleCreateBank}
-              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-4"
+              className="rounded-3xl glass-panel p-5 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                   تعریف حساب بانکی یا صندوق نقدی جدید
                 </div>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   انتخاب سریع بانک‌های پرتکرار یا ثبت دلخواه:
                 </span>
               </div>
@@ -332,10 +332,10 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       setNewBankName(preset.name);
                       setNewBankColor(preset.accentColor);
                     }}
-                    className={`h-8 px-3 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    className={`h-8 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                       newBankName === preset.name
-                        ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200'
-                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:border-teal-400'
+                        ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                        : 'glass-subtle text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10'
                     }`}
                   >
                     <span
@@ -352,7 +352,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   value={newBankName}
                   onChange={(e) => setNewBankName(e.target.value)}
                   placeholder="نام بانک (مثلاً بانک صادرات)"
-                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-white"
                   required
                 />
                 <input
@@ -360,7 +360,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   value={newAccountHolderName}
                   onChange={(e) => setNewAccountHolderName(e.target.value)}
                   placeholder="نام صاحب حساب (مثلاً علی رضایی)"
-                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
@@ -369,7 +369,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   value={newCardLast4}
                   onChange={(e) => setNewCardLast4(e.target.value)}
                   placeholder="۴ رقم آخر کارت (اختیاری)"
-                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+                  className="h-11 px-3.5 rounded-2xl glass-input text-sm tabular-nums text-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
@@ -378,19 +378,19 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   value={newInitialBalance}
                   onChange={(e) => setNewInitialBalance(e.target.value)}
                   placeholder={`موجودی اولیه (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
-                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+                  className="h-11 px-3.5 rounded-2xl glass-input text-sm tabular-nums text-slate-900 dark:text-white"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">رنگ کارت:</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">رنگ کارت:</span>
                   {BANK_COLORS.map((c) => (
                     <button
                       key={c}
                       type="button"
                       onClick={() => setNewBankColor(c)}
                       className={`w-7 h-7 rounded-xl transition-transform ${
-                        newBankColor === c ? 'ring-2 ring-offset-2 ring-teal-600 scale-105' : ''
+                        newBankColor === c ? 'ring-2 ring-offset-2 ring-teal-600 dark:ring-[#b4f434] scale-105' : ''
                       }`}
                       style={{ backgroundColor: c }}
                       aria-label="انتخاب رنگ"
@@ -401,13 +401,13 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddBank(false)}
-                    className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                    className="h-10 px-4 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
                     انصراف
                   </button>
                   <button
                     type="submit"
-                    className="h-10 px-5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700"
+                    className="h-10 px-5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95"
                   >
                     ذخیره بانک
                   </button>
@@ -418,8 +418,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
 
           {/* Selected Bank Ledger Card */}
           {activeBank && (
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-3xl glass-card overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-900/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div
                     className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0"
@@ -458,7 +458,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       + {formatCurrency(bankStats.deposits, displayCurrency)}
                     </span>
                   </div>
-                  <div className="h-7 w-px bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-7 w-px bg-slate-900/10 dark:bg-white/10" />
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 block">کل برداشت‌ها</span>
                     <span className="font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">
@@ -469,7 +469,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenBankStatement(activeBank, bankTransactions)}
-                    className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
+                    className="h-9 px-3.5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>خروجی پی‌دی‌اف و ارسال</span>
@@ -479,9 +479,9 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onEditBank(activeBank)}
-                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500 flex items-center gap-1.5 whitespace-nowrap"
+                      className="h-9 px-3 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1.5 whitespace-nowrap"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-teal-600" />
+                      <Edit3 className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
                       <span>ویرایش / سرشماره</span>
                     </button>
                   )}
@@ -490,7 +490,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onDeleteBank(activeBank.id)}
-                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10"
                       title="حذف این بانک"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -501,7 +501,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
 
               {/* Per-Account Monitoring Section (e.g. monitor 2 of 3 accounts of Refah Bank and ignore 1) */}
               {!activeBank.isCash && (
-                <div className="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
+                <div className="px-4 sm:px-5 py-3.5 bg-slate-900/[0.025] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                       <CreditCard className="w-3.5 h-3.5 text-teal-600" />
@@ -522,11 +522,11 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                         value={newSubAccountInput}
                         onChange={(e) => setNewSubAccountInput(e.target.value)}
                         placeholder="افزودن شماره حساب..."
-                        className="h-8 w-40 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-mono"
+                        className="h-8 w-40 px-2.5 rounded-lg glass-input text-[11px] font-mono text-slate-900 dark:text-white"
                       />
                       <button
                         type="submit"
-                        className="h-8 px-2.5 rounded-lg bg-slate-900 dark:bg-teal-600 text-white text-[11px] font-bold"
+                        className="h-8 px-2.5 rounded-lg bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-[11px] font-extrabold"
                       >
                         + افزودن
                       </button>
@@ -544,8 +544,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                           }
                           className={`h-8 px-3 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-all ${
                             sub.monitored
-                              ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200'
-                              : 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                              ? 'border-teal-500/50 bg-teal-500/15 text-teal-800 dark:text-teal-200'
+                              : 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
                           }`}
                           title="برای تغییر وضعیت پایش این شماره حساب کلیک کنید"
                         >
@@ -568,7 +568,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       با «اسکن هوشمند بانک‌ها و شماره‌حساب‌ها» یا افزودن شماره حساب در کادر بالا، می‌توانید پایش پیامک را برای هر شماره حساب این بانک جداگانه فعال یا متوقف کنید.
                     </p>
                   )}
@@ -576,7 +576,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
               )}
 
               {/* Filter & Search Bar */}
-              <div className="p-3.5 sm:px-5 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="p-3.5 sm:px-5 bg-slate-900/[0.02] dark:bg-white/[0.025] border-b border-slate-900/10 dark:border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                   {[
                     { id: 'all', label: 'همه' },
@@ -590,8 +590,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       onClick={() => setTxFilter(tab.id as typeof txFilter)}
                       className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
                         txFilter === tab.id
-                          ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                          ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10'
                       }`}
                     >
                       {tab.label}
@@ -607,7 +607,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="جستجو در شرح یا دسته..."
-                      className="w-full h-9 pr-9 pl-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      className="w-full h-9 pr-9 pl-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -615,7 +615,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       <button
                         type="button"
                         onClick={onOpenBankTransfer}
-                        className="h-9 px-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-xs font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 whitespace-nowrap flex items-center gap-1"
+                        className="h-9 px-3 rounded-xl border border-teal-500/35 bg-teal-500/10 text-xs font-bold text-teal-700 dark:text-[#b4f434] hover:bg-teal-500/20 whitespace-nowrap flex items-center gap-1"
                       >
                         <ArrowLeftRight className="w-3.5 h-3.5" />
                         <span>انتقال بین بانک‌ها</span>
@@ -624,7 +624,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     <button
                       type="button"
                       onClick={onOpenManualTx}
-                      className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                      className="h-9 px-3.5 rounded-xl glass-subtle text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 whitespace-nowrap"
                     >
                       + ثبت تراکنش
                     </button>
@@ -632,7 +632,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-slate-900/10 dark:divide-white/10">
                 {bankTransactions.length === 0 ? (
                   <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
                     هیچ تراکنشی در این فیلتر یافت نشد.
@@ -646,7 +646,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                     return (
                       <div
                         key={tx.id}
-                        className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                        className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
                           <div
@@ -709,8 +709,8 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                             onClick={() => onOpenCategorize(tx)}
                             className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 ${
                               isPending
-                                ? 'bg-amber-600 text-white hover:bg-amber-700'
-                                : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                                : 'glass-subtle text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10'
                             }`}
                           >
                             <Tag className="w-3.5 h-3.5" />
@@ -722,7 +722,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteTransaction(tx.id)}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10"
                             title="حذف تراکنش"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -740,10 +740,10 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
         /* Sms Sender Rules Manager */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5">
+            <div className="rounded-3xl glass-card p-5">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                     وضعیت مجوز خواندن پیامک
                   </h3>
@@ -768,7 +768,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
               <button
                 type="button"
                 onClick={onRequestSmsPermission}
-                className="w-full h-11 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="w-full h-11 rounded-2xl glass-subtle text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10"
               >
                 {smsPermission === 'granted' ? 'مدیریت مجوز پیامک' : 'درخواست اجازه دسترسی پیامک'}
               </button>
@@ -776,7 +776,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
 
             <form
               onSubmit={handleCreateSenderRule}
-              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-3.5"
+              className="rounded-3xl glass-card p-5 space-y-3.5"
             >
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 افزودن شماره یا نام ارسال‌کننده خاص
@@ -792,7 +792,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   value={senderIdentifier}
                   onChange={(e) => setSenderIdentifier(e.target.value)}
                   placeholder="مثلاً BankMellat یا +983000700"
-                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="w-full h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-white"
                   required
                 />
               </div>
@@ -806,7 +806,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   value={senderLabel}
                   onChange={(e) => setSenderLabel(e.target.value)}
                   placeholder="مثلاً پیامک کارت حقوق ملت"
-                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="w-full h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -818,10 +818,10 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   <select
                     value={ruleBankId}
                     onChange={(e) => setRuleBankId(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
                   >
                     {banks.map((b) => (
-                      <option key={b.id} value={b.id}>
+                      <option key={b.id} value={b.id} className="dark:bg-slate-900">
                         {b.name}
                       </option>
                     ))}
@@ -835,10 +835,10 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                   <select
                     value={smsUnit}
                     onChange={(e) => setSmsUnit(e.target.value as 'rial' | 'toman')}
-                    className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
                   >
-                    <option value="rial">ریال (تبدیل به تومان)</option>
-                    <option value="toman">تومان</option>
+                    <option value="rial" className="dark:bg-slate-900">ریال (تبدیل به تومان)</option>
+                    <option value="toman" className="dark:bg-slate-900">تومان</option>
                   </select>
                 </div>
               </div>
@@ -850,16 +850,16 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                 <select
                   value={matchMode}
                   onChange={(e) => setMatchMode(e.target.value as 'contains' | 'exact')}
-                  className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                  className="w-full h-10 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
                 >
-                  <option value="contains">شامل این عبارت باشد</option>
-                  <option value="exact">دقیقاً برابر باشد</option>
+                  <option value="contains" className="dark:bg-slate-900">شامل این عبارت باشد</option>
+                  <option value="exact" className="dark:bg-slate-900">دقیقاً برابر باشد</option>
                 </select>
               </div>
 
               <button
                 type="submit"
-                className="w-full h-11 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all"
+                className="w-full h-11 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all"
               >
                 ثبت فرستنده مجاز
               </button>
@@ -867,17 +867,17 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
           </div>
 
           <div className="lg:col-span-7">
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div className="rounded-3xl glass-card overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                   لیست ارسال‌کننده‌های مجاز پیامک
                 </h3>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {toPersianDigits(senderRules.length)} قانون ثبت‌شده
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-slate-900/10 dark:divide-white/10">
                 {senderRules.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">
                     هنوز شماره یا نام ارسال‌کننده‌ای تعریف نشده است.
@@ -916,7 +916,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                             aria-checked={rule.enabled}
                             onClick={() => onToggleSenderRule(rule.id)}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                              rule.enabled ? 'bg-teal-600' : 'bg-slate-200 dark:bg-slate-700'
+                              rule.enabled ? 'bg-teal-600 dark:bg-[#b4f434]' : 'bg-slate-300 dark:bg-white/20'
                             }`}
                             title={rule.enabled ? 'فعال' : 'غیرفعال'}
                           >
@@ -929,7 +929,7 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteSenderRule(rule.id)}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10"
                             title="حذف فرستنده"
                           >
                             <Trash2 className="w-4 h-4" />

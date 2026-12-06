@@ -175,14 +175,14 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xl"
+        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl glass-modal p-5 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
+        <div className="w-10 h-1.5 bg-slate-400/40 dark:bg-white/20 rounded-full mx-auto mb-4 sm:hidden" />
 
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -191,7 +191,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
             aria-label="بستن"
           >
             <X className="w-5 h-5" />
@@ -200,13 +200,13 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* 3-way Type Switcher: Withdrawal / Deposit / Transfer */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+          <div className="grid grid-cols-3 gap-1 p-1 glass-subtle rounded-xl">
             <button
               type="button"
               onClick={() => setMode('withdrawal')}
-              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors ${
+              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition-all ${
                 mode === 'withdrawal'
-                  ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-sm'
+                  ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -215,9 +215,9 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
             <button
               type="button"
               onClick={() => setMode('deposit')}
-              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors ${
+              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition-all ${
                 mode === 'deposit'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -226,9 +226,9 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
             <button
               type="button"
               onClick={() => setMode('transfer')}
-              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors flex items-center justify-center gap-1 ${
+              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center justify-center gap-1 ${
                 mode === 'transfer'
-                  ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm'
+                  ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -238,14 +238,14 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
           </div>
 
           {!isTransfer && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <div className="grid grid-cols-2 gap-1.5 p-1 glass-subtle rounded-xl">
               <button
                 type="button"
                 onClick={() => setScope('personal')}
                 className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                   scope === 'personal'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500'
+                    ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
@@ -256,8 +256,8 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                 onClick={() => setScope('company')}
                 className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                   scope === 'company'
-                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                    : 'text-slate-500'
+                    ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 <Briefcase className="w-3.5 h-3.5" />
@@ -277,7 +277,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="مثلاً 250000"
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-base font-bold tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full h-11 px-3.5 rounded-xl glass-input text-base font-bold tabular-nums text-slate-900 dark:text-white"
               required
             />
           </div>
@@ -285,7 +285,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
           {isTransfer ? (
             <div className="space-y-3">
               {banks.length < 2 ? (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
                   برای جابجایی وجه بین حساب‌های خودتان باید حداقل دو بانک یا صندوق نقدی تعریف کرده باشید.
                 </div>
               ) : (
@@ -305,10 +305,10 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                             if (alt) setToBankId(alt.id);
                           }
                         }}
-                        className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+                        className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                       >
                         {banks.map((b) => (
-                          <option key={b.id} value={b.id}>
+                          <option key={b.id} value={b.id} className="dark:bg-slate-900">
                             {b.name}
                           </option>
                         ))}
@@ -321,17 +321,17 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                       <select
                         value={toBankId}
                         onChange={(e) => setToBankId(e.target.value)}
-                        className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+                        className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                       >
                         {banks.map((b) => (
-                          <option key={b.id} value={b.id} disabled={b.id === bankId}>
+                          <option key={b.id} value={b.id} disabled={b.id === bankId} className="dark:bg-slate-900">
                             {b.name}
                           </option>
                         ))}
                       </select>
                     </div>
                   </div>
-                  <div className="rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800 px-3 py-2 text-[11px] text-teal-800 dark:text-teal-200 leading-relaxed">
+                  <div className="rounded-xl glass-subtle border-teal-500/25 px-3 py-2 text-[11px] text-teal-800 dark:text-teal-200 leading-relaxed">
                     موجودی بانک مبدا کاهش و موجودی بانک مقصد افزایش می‌یابد، اما این جابجایی در جمع «هزینه» یا «درآمد» ماهانه محاسبه نمی‌شود.
                   </div>
                 </>
@@ -347,10 +347,10 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   <select
                     value={bankId}
                     onChange={(e) => setBankId(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+                    className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                   >
                     {banks.map((b) => (
-                      <option key={b.id} value={b.id}>
+                      <option key={b.id} value={b.id} className="dark:bg-slate-900">
                         {b.name}
                       </option>
                     ))}
@@ -364,7 +364,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowNewCat((v) => !v)}
-                      className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                      className="text-[11px] font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
                     >
                       <Plus className="w-3 h-3" />
                       <span>سرفصل جدید</span>
@@ -373,10 +373,10 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   <select
                     value={filteredCats.some((c) => c.id === categoryId) ? categoryId : filteredCats[0]?.id}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+                    className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                   >
                     {filteredCats.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <option key={c.id} value={c.id} className="dark:bg-slate-900">
                         {c.name}
                       </option>
                     ))}
@@ -385,8 +385,8 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               </div>
 
               {showNewCat && (
-                <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
-                  <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                <div className="rounded-xl glass-subtle border-teal-500/25 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
                     افزودن سرفصل {txType === 'deposit' ? 'درآمد' : 'هزینه'} جدید
                   </div>
                   <div className="flex items-center gap-2">
@@ -401,13 +401,13 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                         }
                       }}
                       placeholder="مثلاً کرایه بار، شارژ ساختمان..."
-                      className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="flex-1 h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
                       onClick={handleCreateInlineCategory}
                       disabled={!newCatName.trim()}
-                      className="h-9 px-3 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
+                      className="h-9 px-3 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>ثبت</span>
@@ -427,7 +427,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowNewParty((v) => !v)}
-                    className="text-[11px] font-bold text-teal-600 dark:text-teal-400 flex items-center gap-0.5 hover:underline"
+                    className="text-[11px] font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
                   >
                     <UserPlus className="w-3 h-3" />
                     <span>افزودن شخص جدید</span>
@@ -436,26 +436,26 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                 <select
                   value={partyId}
                   onChange={(e) => setPartyId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
+                  className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                 >
-                  <option value="">بدون شخص خاص (عمومی)</option>
+                  <option value="" className="dark:bg-slate-900">بدون شخص خاص (عمومی)</option>
                   {parties.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <option key={p.id} value={p.id} className="dark:bg-slate-900">
                       {p.name}
                       {p.phone ? ` (${p.phone})` : ''}
                     </option>
                   ))}
                 </select>
                 {partyId && (
-                  <p className="text-[11px] text-teal-700 dark:text-teal-400 mt-1">
+                  <p className="text-[11px] text-teal-700 dark:text-[#b4f434] mt-1">
                     این {txType === 'withdrawal' ? 'پرداخت' : 'دریافت'} همزمان در حساب بانک و دفتر حساب شخص ثبت می‌شود.
                   </p>
                 )}
               </div>
 
               {showNewParty && (
-                <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-3 space-y-2">
-                  <div className="text-[11px] font-bold text-teal-800 dark:text-teal-200">
+                <div className="rounded-xl glass-subtle border-teal-500/25 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
                     تعریف فوری شخص / طرف‌حساب
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -470,7 +470,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                         }
                       }}
                       placeholder="نام شخص یا شرکت..."
-                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                     />
                     <input
                       type="text"
@@ -479,14 +479,14 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                       value={newPartyPhone}
                       onChange={(e) => setNewPartyPhone(e.target.value)}
                       placeholder="شماره تماس (اختیاری)"
-                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowNewParty(false)}
-                      className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300"
+                      className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
                     >
                       انصراف
                     </button>
@@ -494,7 +494,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                       type="button"
                       onClick={handleCreateInlineParty}
                       disabled={!newPartyName.trim()}
-                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1"
+                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold disabled:opacity-40 flex items-center gap-1"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>ذخیره شخص</span>
@@ -523,14 +523,14 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={isTransfer ? 'مثلاً کارت به کارت جهت موجودی...' : 'توضیحات بیشتر...'}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+              className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <button
             type="submit"
             disabled={isTransfer ? !canSubmitTransfer : !canSubmitStandard}
-            className="w-full h-12 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-sm font-semibold hover:bg-slate-800 dark:hover:bg-teal-700 disabled:opacity-40 transition-colors"
+            className="w-full h-12 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-sm font-extrabold hover:opacity-95 disabled:opacity-40 transition-opacity"
           >
             {isTransfer ? 'ثبت انتقال بین بانک‌ها' : 'ثبت تراکنش'}
           </button>

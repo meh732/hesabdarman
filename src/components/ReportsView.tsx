@@ -295,9 +295,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Period Selector & Filters */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-4 sm:p-5 space-y-4">
+      <div className="rounded-3xl glass-panel p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
+          <div className="flex items-center gap-1 p-1 glass-subtle rounded-2xl">
             {[
               { id: 'monthly', label: 'ماهانه' },
               { id: 'custom', label: 'بازه سفارشی' },
@@ -312,8 +312,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 }}
                 className={`h-9 px-4 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                   mode === item.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {item.label}
@@ -322,7 +322,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <div className="flex items-center gap-1 p-1 glass-subtle rounded-xl">
               {(
                 [
                   { id: 'all', label: 'همه' },
@@ -336,8 +336,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   onClick={() => setScopeFilter(s.id)}
                   className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all ${
                     scopeFilter === s.id
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500'
+                      ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {s.label}
@@ -350,11 +350,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={selectedBankId}
                 onChange={(e) => setSelectedBankId(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                className="h-9 px-3 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
               >
-                <option value="all">همه بانک‌ها و صندوق</option>
+                <option value="all" className="dark:bg-slate-900">همه بانک‌ها و صندوق</option>
                 {banks.map((b) => (
-                  <option key={b.id} value={b.id}>
+                  <option key={b.id} value={b.id} className="dark:bg-slate-900">
                     {b.name}
                   </option>
                 ))}
@@ -371,7 +371,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   selectedBankId !== 'all' ? selectedBankId : undefined
                 )
               }
-              className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+              className="h-9 px-3.5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>خروجی پی‌دی‌اف و ارسال</span>
@@ -387,18 +387,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   selectedBankId !== 'all' ? selectedBankId : undefined
                 )
               }
-              className="h-9 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+              className="h-9 px-3.5 rounded-xl glass-subtle text-slate-800 dark:text-white text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Briefcase className="w-3.5 h-3.5 text-teal-400" />
+              <Briefcase className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
               <span>ارسال برای حسابدار شرکت</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
+              className="h-9 px-3 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              <Download className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
               <span>اکسل</span>
             </button>
           </div>
@@ -406,11 +406,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         {/* One-Tap Month Stepper */}
         {mode === 'monthly' && (
-          <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-900/10 dark:border-white/10">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
+              className="min-h-[40px] px-3 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1"
             >
               <ChevronRight className="w-4 h-4" />
               <span>ماه قبل</span>
@@ -420,10 +420,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-bold"
+                className="h-10 px-3 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
               >
                 {JALALI_MONTHS.map((m, idx) => (
-                  <option key={m} value={idx + 1}>
+                  <option key={m} value={idx + 1} className="dark:bg-slate-900">
                     {m}
                   </option>
                 ))}
@@ -431,10 +431,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                className="h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
               >
                 {availableYears.map((y) => (
-                  <option key={y} value={y}>
+                  <option key={y} value={y} className="dark:bg-slate-900">
                     {toPersianDigits(y)}
                   </option>
                 ))}
@@ -444,7 +444,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={() => stepMonth(1)}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
+              className="min-h-[40px] px-3 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1"
             >
               <span>ماه بعد</span>
               <ChevronLeft className="w-4 h-4" />
@@ -453,17 +453,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         )}
 
         {mode === 'yearly' && (
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between pt-3 border-t border-slate-900/10 dark:border-white/10">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               انتخاب سال شمسی:
             </span>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-bold tabular-nums"
+              className="h-10 px-4 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
             >
               {availableYears.map((y) => (
-                <option key={y} value={y}>
+                <option key={y} value={y} className="dark:bg-slate-900">
                   {toPersianDigits(y)}
                 </option>
               ))}
@@ -472,7 +472,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         )}
 
         {mode === 'custom' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-900/10 dark:border-white/10">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold text-slate-600 dark:text-slate-300 w-16">
                 از تاریخ:
@@ -480,13 +480,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={startJ.jd}
                 onChange={(e) => setStartJ({ ...startJ, jd: Number(e.target.value) })}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="h-9 px-2.5 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               >
                 {Array.from(
                   { length: getJalaliMonthDays(startJ.jy, startJ.jm) },
                   (_, i) => i + 1
                 ).map((d) => (
-                  <option key={d} value={d}>
+                  <option key={d} value={d} className="dark:bg-slate-900">
                     {toPersianDigits(d)}
                   </option>
                 ))}
@@ -494,10 +494,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={startJ.jm}
                 onChange={(e) => setStartJ({ ...startJ, jm: Number(e.target.value) })}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="h-9 px-2.5 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               >
                 {JALALI_MONTHS.map((m, idx) => (
-                  <option key={m} value={idx + 1}>
+                  <option key={m} value={idx + 1} className="dark:bg-slate-900">
                     {m}
                   </option>
                 ))}
@@ -505,10 +505,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={startJ.jy}
                 onChange={(e) => setStartJ({ ...startJ, jy: Number(e.target.value) })}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="h-9 px-2.5 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               >
                 {availableYears.map((y) => (
-                  <option key={y} value={y}>
+                  <option key={y} value={y} className="dark:bg-slate-900">
                     {toPersianDigits(y)}
                   </option>
                 ))}
@@ -522,13 +522,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={endJ.jd}
                 onChange={(e) => setEndJ({ ...endJ, jd: Number(e.target.value) })}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="h-9 px-2.5 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               >
                 {Array.from(
                   { length: getJalaliMonthDays(endJ.jy, endJ.jm) },
                   (_, i) => i + 1
                 ).map((d) => (
-                  <option key={d} value={d}>
+                  <option key={d} value={d} className="dark:bg-slate-900">
                     {toPersianDigits(d)}
                   </option>
                 ))}
@@ -536,10 +536,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={endJ.jm}
                 onChange={(e) => setEndJ({ ...endJ, jm: Number(e.target.value) })}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="h-9 px-2.5 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               >
                 {JALALI_MONTHS.map((m, idx) => (
-                  <option key={m} value={idx + 1}>
+                  <option key={m} value={idx + 1} className="dark:bg-slate-900">
                     {m}
                   </option>
                 ))}
@@ -547,10 +547,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={endJ.jy}
                 onChange={(e) => setEndJ({ ...endJ, jy: Number(e.target.value) })}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="h-9 px-2.5 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               >
                 {availableYears.map((y) => (
-                  <option key={y} value={y}>
+                  <option key={y} value={y} className="dark:bg-slate-900">
                     {toPersianDigits(y)}
                   </option>
                 ))}
@@ -562,19 +562,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">مجموع درآمد</div>
           <div className="text-base sm:text-lg font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1.5">
             {formatCurrency(summary.income, displayCurrency)}
           </div>
         </div>
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">مجموع هزینه</div>
           <div className="text-base sm:text-lg font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-1.5">
             {formatCurrency(summary.expense, displayCurrency)}
           </div>
         </div>
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">تراز خالص دوره</div>
           <div
             className={`text-base sm:text-lg font-extrabold tabular-nums mt-1.5 ${
@@ -586,9 +586,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {formatCurrency(summary.net, displayCurrency)}
           </div>
         </div>
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-4 sm:p-5">
+        <div className="rounded-3xl glass-card p-4 sm:p-5">
           <div className="text-xs text-slate-500 dark:text-slate-400">سود فروش کاسبی</div>
-          <div className="text-base sm:text-lg font-extrabold text-teal-700 dark:text-teal-400 tabular-nums mt-1.5">
+          <div className="text-base sm:text-lg font-extrabold text-teal-700 dark:text-[#b4f434] tabular-nums mt-1.5">
             {formatCurrency(summary.businessProfit, displayCurrency)}
           </div>
         </div>
@@ -596,7 +596,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Visual Analytics Row: Bar Chart + Interactive Donut */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-5">
+        <section className="lg:col-span-7 rounded-3xl glass-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
               روند درآمد و هزینه · {dateRange.label}
@@ -650,7 +650,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </section>
 
         {/* Interactive Expense Donut Chart */}
-        <section className="lg:col-span-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-5 flex flex-col justify-between">
+        <section className="lg:col-span-5 rounded-3xl glass-card p-5 flex flex-col justify-between">
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mb-3">
             سهم هزینه‌ها به تفکیک موضوع
           </h3>
@@ -670,7 +670,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="16"
-                    className="text-slate-100 dark:text-slate-800"
+                    className="text-slate-900/10 dark:text-white/10"
                   />
                   {donutSegments.map((seg, idx) => (
                     <circle
@@ -708,8 +708,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     onClick={() => setActiveSliceIdx(activeSliceIdx === idx ? null : idx)}
                     className={`w-full flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-xl transition-colors ${
                       activeSliceIdx === idx
-                        ? 'bg-slate-100 dark:bg-slate-800'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        ? 'glass-nav-active'
+                        : 'hover:bg-black/5 dark:hover:bg-white/10'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -734,7 +734,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Detailed Category Progress Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-5 space-y-4">
+        <section className="rounded-3xl glass-card p-5 space-y-4">
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
             ریز هزینه‌ها به تفکیک بابت
           </h3>
@@ -752,7 +752,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       {formatCurrency(row.amount, displayCurrency)} ({toPersianDigits(row.percent)}٪)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-rose-500 transition-all duration-300"
                       style={{ width: `${row.percent}%` }}
@@ -764,7 +764,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
         </section>
 
-        <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] p-5 space-y-4">
+        <section className="rounded-3xl glass-card p-5 space-y-4">
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
             ریز درآمدها به تفکیک بابت
           </h3>
@@ -782,9 +782,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       {formatCurrency(row.amount, displayCurrency)} ({toPersianDigits(row.percent)}٪)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                      className="h-full rounded-full bg-teal-600 dark:bg-[#b4f434] transition-all duration-300"
                       style={{ width: `${row.percent}%` }}
                     />
                   </div>
@@ -796,14 +796,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Detailed Ledger Table */}
-      <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+      <section className="rounded-3xl glass-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
             جدول کامل تراکنش‌های بازه ({toPersianDigits(filteredTx.length)} مورد)
           </h3>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             {internalTransferCount > 0 && (
-              <span className="text-teal-700 dark:text-teal-400 font-semibold">
+              <span className="text-teal-700 dark:text-[#b4f434] font-semibold">
                 {toPersianDigits(internalTransferCount)} انتقال بین‌حسابی (خارج از جمع درآمد/هزینه)
               </span>
             )}
@@ -817,7 +817,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
+            <thead className="bg-slate-900/[0.03] dark:bg-white/[0.04] text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="py-3 px-4 font-semibold">تاریخ</th>
                 <th className="py-3 px-4 font-semibold">بانک</th>
@@ -826,7 +826,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <th className="py-3 px-4 font-semibold text-left">مبلغ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {filteredTx.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-500">
@@ -842,7 +842,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : categories.find((c) => c.id === tx.categoryId)?.name || 'سایر';
                   const isDeposit = tx.type === 'deposit';
                   return (
-                    <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                    <tr key={tx.id} className="hover:bg-black/[0.025] dark:hover:bg-white/[0.04]">
                       <td className="py-3.5 px-4 tabular-nums whitespace-nowrap text-slate-600 dark:text-slate-300">
                         {formatJalaliNumeric(tx.date)}
                       </td>

@@ -47,6 +47,7 @@ import { GoldPortfolioSection } from './GoldPortfolioSection';
 
 interface BusinessViewProps {
   initialMainTab?: 'portfolio' | 'commerce';
+  initialCommerceTab?: 'trades' | 'customers' | 'products';
   products: Product[];
   trades: TradeRecord[];
   parties: PartyAccount[];
@@ -86,6 +87,7 @@ interface BusinessViewProps {
 
 export const BusinessView: React.FC<BusinessViewProps> = ({
   initialMainTab = 'portfolio',
+  initialCommerceTab = 'trades',
   products,
   trades,
   parties,
@@ -108,7 +110,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
   onSharePartyStatement,
 }) => {
   const [mainTab, setMainTab] = useState<'portfolio' | 'commerce'>(initialMainTab);
-  const [commerceTab, setCommerceTab] = useState<'trades' | 'customers' | 'products'>('trades');
+  const [commerceTab, setCommerceTab] = useState<'trades' | 'customers' | 'products'>(
+    initialCommerceTab
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerStatusFilter, setCustomerStatusFilter] = useState<
@@ -118,6 +122,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
   React.useEffect(() => {
     setMainTab(initialMainTab);
   }, [initialMainTab]);
+
+  React.useEffect(() => {
+    setCommerceTab(initialCommerceTab);
+  }, [initialCommerceTab]);
 
   // Product Form State
   const [showProductForm, setShowProductForm] = useState(false);
@@ -487,14 +495,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
     <div className="space-y-5">
       {/* Primary Top Sub-Tab Switcher: Gold Portfolio | Goods & Customers */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-200/75 dark:bg-slate-800 rounded-2xl w-full sm:w-auto">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 glass-subtle rounded-2xl w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setMainTab('portfolio')}
             className={`h-10 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               mainTab === 'portfolio'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'glass-nav-active text-slate-900 dark:text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -505,11 +513,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
             onClick={() => setMainTab('commerce')}
             className={`h-10 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               mainTab === 'commerce'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'glass-nav-active text-slate-900 dark:text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <ShoppingBag className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+            <ShoppingBag className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
             <span>کالا، فاکتور و مشتریان</span>
           </button>
         </div>
@@ -535,8 +543,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 onClick={() => setCommerceTab(tab.id)}
                 className={`h-9 px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                   commerceTab === tab.id
-                    ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 font-extrabold'
+                    : 'glass-subtle text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
               >
                 {tab.label}
@@ -561,7 +569,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={handleSubmitTrade}
-            className="lg:col-span-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-5 space-y-4 h-fit"
+            className="lg:col-span-5 rounded-3xl glass-panel p-5 space-y-4 h-fit"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
@@ -573,19 +581,19 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   setCommerceTab('products');
                   setShowProductForm(true);
                 }}
-                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline"
+                className="text-xs font-bold text-teal-700 dark:text-[#b4f434] hover:underline"
               >
                 + کالای جدید
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
+            <div className="grid grid-cols-2 gap-1.5 p-1 glass-subtle rounded-2xl">
               <button
                 type="button"
                 onClick={() => handleSwitchTradeType('sale')}
                 className={`h-10 rounded-xl text-xs font-bold transition-all ${
                   tradeType === 'sale'
-                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                    ? 'glass-nav-active text-emerald-700 dark:text-[#b4f434]'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -596,7 +604,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 onClick={() => handleSwitchTradeType('purchase')}
                 className={`h-10 rounded-xl text-xs font-bold transition-all ${
                   tradeType === 'purchase'
-                    ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
+                    ? 'glass-nav-active text-rose-700 dark:text-rose-300'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -615,14 +623,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCustomItemBox((v) => !v)}
-                  className="text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors"
+                  className="text-[11px] font-bold text-slate-700 dark:text-slate-200 glass-subtle hover:bg-black/5 dark:hover:bg-white/10 px-2.5 py-1 rounded-lg transition-colors"
                 >
                   {showCustomItemBox ? 'بستن آیتم دستی' : '+ ردیف / خدمات دستی'}
                 </button>
               </div>
 
               {showCustomItemBox && (
-                <div className="rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/50 dark:bg-teal-950/20 p-3 space-y-2">
+                <div className="rounded-2xl border border-teal-500/30 bg-teal-500/10 p-3 space-y-2">
                   <div className="text-[11px] font-bold text-teal-900 dark:text-teal-200">
                     افزودن کالا یا خدمات آزاد (بدون نیاز به تعریف در انبار)
                   </div>
@@ -632,14 +640,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       value={customItemName}
                       onChange={(e) => setCustomItemName(e.target.value)}
                       placeholder="نام کالا یا شرح خدمات"
-                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="h-9 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                     />
                     <input
                       type="text"
                       value={customItemUnit}
                       onChange={(e) => setCustomItemUnit(e.target.value)}
                       placeholder="واحد (عدد / متر / کیلو)"
-                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      className="h-9 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -650,7 +658,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       value={customItemQty}
                       onChange={(e) => setCustomItemQty(e.target.value)}
                       placeholder="تعداد"
-                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                      className="h-9 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                     />
                     <input
                       type="text"
@@ -659,13 +667,13 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       value={customItemPrice}
                       onChange={(e) => setCustomItemPrice(e.target.value)}
                       placeholder={`فی واحد (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
-                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                      className="h-9 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomLineItem}
                       disabled={!customItemName.trim() || parseMoney(customItemPrice) <= 0}
-                      className="col-span-2 sm:col-span-1 h-9 px-3 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-40"
+                      className="col-span-2 sm:col-span-1 h-9 px-3 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 disabled:opacity-40"
                     >
                       افزودن به فاکتور
                     </button>
@@ -674,7 +682,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               )}
 
               {products.length === 0 ? (
-                <div className="rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
                   <span>
                     هنوز کالایی در انبار تعریف نشده است. می‌توانید ردیف دستی بزنید یا کالا به انبار اضافه کنید.
                   </span>
@@ -683,7 +691,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowCustomItemBox(true)}
-                        className="h-8 px-2.5 rounded-lg bg-teal-600 text-white font-bold"
+                        className="h-8 px-2.5 rounded-lg bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 font-extrabold"
                       >
                         + ردیف دستی
                       </button>
@@ -694,7 +702,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         setCommerceTab('products');
                         setShowProductForm(true);
                       }}
-                      className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 font-bold"
+                      className="h-8 px-2.5 rounded-lg glass-subtle border-amber-500/40 font-bold text-amber-900 dark:text-amber-100"
                     >
                       تعریف کالا در انبار
                     </button>
@@ -713,8 +721,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         onClick={() => handleQuickAddProduct(p)}
                         className={`p-3 rounded-2xl border text-right transition-all active:scale-[0.97] ${
                           inCartQty > 0
-                            ? 'border-teal-600 bg-teal-50/70 dark:bg-teal-950/40'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                            ? 'border-teal-500/60 bg-teal-500/15 dark:border-[#b4f434]/60 dark:bg-[#b4f434]/12'
+                            : 'glass-subtle hover:border-slate-900/20 dark:hover:border-white/25'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-1">
@@ -722,7 +730,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                             {p.name}
                           </span>
                           {inCartQty > 0 && (
-                            <span className="text-[11px] font-extrabold text-teal-700 dark:text-teal-300 tabular-nums shrink-0">
+                            <span className="text-[11px] font-extrabold text-teal-700 dark:text-[#b4f434] tabular-nums shrink-0">
                               ×{toPersianDigits(inCartQty)}
                             </span>
                           )}
@@ -742,7 +750,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
 
             {/* Cart Items */}
             {cartItems.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-slate-50/40 dark:bg-slate-950/30">
+              <div className="rounded-2xl glass-subtle divide-y divide-slate-900/10 dark:divide-white/10">
                 {cartItems.map((item, idx) => (
                   <div
                     key={`${item.productId}-${idx}`}
@@ -752,7 +760,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       <div className="font-bold text-slate-900 dark:text-white truncate">
                         {item.productName}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
                         فی: {formatCurrency(item.unitPrice, displayCurrency)} · جمع:{' '}
                         <strong className="text-slate-800 dark:text-slate-200">
                           {formatCurrency(item.lineTotal, displayCurrency)}
@@ -763,7 +771,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleAdjustCartQty(idx, -1)}
-                        className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300"
+                        className="w-8 h-8 rounded-xl glass-subtle flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
                         aria-label="کاهش تعداد"
                       >
                         <Minus className="w-3.5 h-3.5" />
@@ -774,7 +782,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleAdjustCartQty(idx, 1)}
-                        className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-slate-300"
+                        className="w-8 h-8 rounded-xl glass-subtle flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
                         aria-label="افزایش تعداد"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -794,11 +802,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 <select
                   value={selectedPartyId}
                   onChange={(e) => setSelectedPartyId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
                 >
-                  <option value="custom">+ مشتری / طرف‌حساب جدید (تایپ دستی)</option>
+                  <option value="custom" className="dark:bg-slate-900">+ مشتری / طرف‌حساب جدید (تایپ دستی)</option>
                   {parties.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <option key={p.id} value={p.id} className="dark:bg-slate-900">
                       {p.name}
                       {p.phone ? ` (${toPersianDigits(p.phone)})` : ''}
                     </option>
@@ -813,7 +821,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={partyName}
                     onChange={(e) => setPartyName(e.target.value)}
                     placeholder={tradeType === 'sale' ? 'نام مشتری (مثلاً آقای حسینی)' : 'نام فروشنده'}
-                    className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    className="h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                   />
                   <input
                     type="tel"
@@ -821,7 +829,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={partyPhone}
                     onChange={(e) => setPartyPhone(e.target.value)}
                     placeholder="شماره تماس (اختیاری)"
-                    className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                    className="h-10 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   />
                 </div>
               )}
@@ -832,7 +840,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               <label className="block text-xs text-slate-600 dark:text-slate-400">
                 نحوه تسویه فاکتور
               </label>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+              <div className="grid grid-cols-3 gap-1 p-1 glass-subtle rounded-xl">
                 {(
                   [
                     { id: 'cash', label: 'نقدی کامل' },
@@ -846,8 +854,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     onClick={() => setPaymentMode(m.id)}
                     className={`h-9 rounded-lg text-xs font-bold transition-all ${
                       paymentMode === m.id
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500'
+                        ? 'glass-nav-active text-slate-900 dark:text-white'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     {m.label}
@@ -867,7 +875,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={paidAmountInput}
                     onChange={(e) => setPaidAmountInput(e.target.value)}
                     placeholder="مثلاً 500000"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold tabular-nums"
+                    className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                     required
                   />
                 </div>
@@ -881,10 +889,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   <select
                     value={bankId}
                     onChange={(e) => setBankId(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
                   >
                     {banks.map((b) => (
-                      <option key={b.id} value={b.id}>
+                      <option key={b.id} value={b.id} className="dark:bg-slate-900">
                         {b.name}
                       </option>
                     ))}
@@ -905,7 +913,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={discountInput}
                   onChange={(e) => setDiscountInput(e.target.value)}
                   placeholder="0"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                 />
               </div>
               <div className="w-full">
@@ -923,19 +931,19 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               value={tradeNote}
               onChange={(e) => setTradeNote(e.target.value)}
               placeholder="توضیحات فاکتور (اختیاری)"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              className="w-full h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
             />
 
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+            <div className="pt-2.5 border-t border-slate-900/10 dark:border-white/10 space-y-1.5 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">جمع کل فاکتور:</span>
+                <span className="text-slate-500 dark:text-slate-400">جمع کل فاکتور:</span>
                 <span className="font-extrabold text-base text-slate-900 dark:text-white tabular-nums">
                   {formatCurrency(cartTotal, displayCurrency)}
                 </span>
               </div>
               {remainingCredit > 0 && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">مانده نسیه (در حساب مشتری):</span>
+                  <span className="text-slate-500 dark:text-slate-400">مانده نسیه (در حساب مشتری):</span>
                   <span className="font-bold text-amber-700 dark:text-amber-400 tabular-nums">
                     {formatCurrency(remainingCredit, displayCurrency)}
                   </span>
@@ -943,8 +951,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               )}
               {tradeType === 'sale' && cartItems.length > 0 && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500">سود ناخالص این فروش:</span>
-                  <span className="font-bold text-teal-700 dark:text-teal-400 tabular-nums">
+                  <span className="text-slate-500 dark:text-slate-400">سود ناخالص این فروش:</span>
+                  <span className="font-bold text-teal-700 dark:text-[#b4f434] tabular-nums">
                     {formatCurrency(expectedProfit, displayCurrency)}
                   </span>
                 </div>
@@ -954,7 +962,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
             <button
               type="submit"
               disabled={cartItems.length === 0}
-              className="w-full h-12 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-40 active:scale-[0.98] transition-all"
+              className="w-full h-12 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 disabled:opacity-40 active:scale-[0.98] transition-all"
             >
               {paymentMode === 'credit'
                 ? 'ثبت فاکتور نسیه در حساب مشتری'
@@ -965,17 +973,17 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
           </form>
 
           {/* Trade History with 1-Tap Send Invoice */}
-          <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="lg:col-span-7 rounded-3xl glass-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 تاریخچه فاکتورهای خرید و فروش
               </h3>
-              <span className="text-xs text-slate-500">{toPersianDigits(trades.length)} فاکتور</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{toPersianDigits(trades.length)} فاکتور</span>
             </div>
 
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-900/10 dark:divide-white/10">
               {trades.length === 0 ? (
-                <div className="p-10 text-center text-sm text-slate-500">
+                <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
                   هنوز فاکتور خرید یا فروشی ثبت نشده است.
                 </div>
               ) : (
@@ -996,14 +1004,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     );
 
                     return (
-                      <div key={tr.id} className="p-4 sm:px-5 space-y-2.5">
+                      <div key={tr.id} className="p-4 sm:px-5 space-y-2.5 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div
                               className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                                 isSale
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400'
-                                  : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
                               }`}
                             >
                               <ShoppingBag className="w-4 h-4" />
@@ -1043,14 +1051,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                               {formatCurrency(tr.totalAmount, displayCurrency)}
                             </div>
                             {isSale && (
-                              <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 tabular-nums mt-0.5">
+                              <div className="text-[11px] font-semibold text-teal-700 dark:text-[#b4f434] tabular-nums mt-0.5">
                                 سود: {formatCurrency(tr.grossProfit, displayCurrency)}
                               </div>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-800/40 rounded-2xl px-3.5 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 glass-subtle rounded-2xl px-3.5 py-2">
                           <span className="text-xs text-slate-600 dark:text-slate-300">
                             {tr.items
                               .map(
@@ -1063,9 +1071,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onShareInvoice(tr, matchedParty)}
-                            className="h-8 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-100 hover:border-teal-500 flex items-center gap-1.5 shrink-0"
+                            className="h-8 px-3 rounded-xl glass-subtle text-[11px] font-bold text-slate-800 dark:text-slate-100 hover:border-teal-500/50 flex items-center gap-1.5 shrink-0"
                           >
-                            <Share2 className="w-3.5 h-3.5 text-teal-600" />
+                            <Share2 className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
                             <span>مشاهده و PDF فاکتور</span>
                           </button>
                         </div>
@@ -1081,7 +1089,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
         <div className="space-y-4">
           {/* Customer KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
+            <div className="rounded-3xl glass-card p-4 sm:p-5">
               <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 طلب شما از مشتریان
               </div>
@@ -1092,7 +1100,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 مبلغی که مشتریان باید به شما بپردازند
               </div>
             </div>
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
+            <div className="rounded-3xl glass-card p-4 sm:p-5">
               <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 بدهی شما به طرف‌حساب‌ها
               </div>
@@ -1103,9 +1111,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 مبلغی که باید به فروشنده/طرف‌حساب بدهید
               </div>
             </div>
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex items-center justify-between gap-2">
+            <div className="rounded-3xl glass-card p-4 sm:p-5 flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs text-slate-500">دفتر طرف‌حساب‌ها</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">دفتر طرف‌حساب‌ها</div>
                 <div className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums mt-1">
                   {toPersianDigits(customerKpis.count)} نفر / مجموعه
                 </div>
@@ -1113,7 +1121,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPartyForm((v) => !v)}
-                className="h-10 px-3.5 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 flex items-center gap-1.5 shrink-0"
+                className="h-10 px-3.5 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 flex items-center gap-1.5 shrink-0"
               >
                 {showPartyForm ? <X className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
                 <span>{showPartyForm ? 'بستن' : 'مشتری جدید'}</span>
@@ -1121,10 +1129,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+          <div className="rounded-2xl glass-subtle px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
             <strong className="text-slate-900 dark:text-white">راهنمای حساب مشتری: </strong>
             با ثبت فاکتور نسیه یا دریافت/پرداخت وجه، مانده هر مشتری خودکار بروز می‌شود. برای مشاهده و ارسال صورت‌حساب رسمی، روی{' '}
-            <strong className="text-teal-700 dark:text-teal-400">«صورت‌حساب و PDF»</strong> بزنید.
+            <strong className="text-teal-700 dark:text-[#b4f434]">«صورت‌حساب و PDF»</strong> بزنید.
           </div>
 
           {/* Add Customer Form */}
@@ -1136,7 +1144,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.16 }}
                 onSubmit={handleAddPartySubmit}
-                className="rounded-3xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 p-5 space-y-4"
+                className="rounded-3xl glass-panel border-teal-500/30 p-5 space-y-4"
               >
                 <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                   افزودن مشتری یا طرف‌حساب جدید
@@ -1147,7 +1155,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={newPartyName}
                     onChange={(e) => setNewPartyName(e.target.value)}
                     placeholder="نام مشتری یا فروشگاه (الزامی)"
-                    className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-medium"
+                    className="h-11 px-3.5 rounded-2xl glass-input text-xs font-medium text-slate-900 dark:text-white"
                     required
                   />
                   <input
@@ -1156,14 +1164,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={newPartyPhone}
                     onChange={(e) => setNewPartyPhone(e.target.value)}
                     placeholder="0912... (شماره تماس)"
-                    className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs tabular-nums"
+                    className="h-11 px-3.5 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   />
                   <input
                     type="text"
                     value={newPartyNote}
                     onChange={(e) => setNewPartyNote(e.target.value)}
                     placeholder="توضیحات (مثلاً خریدار عمده)"
-                    className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs"
+                    className="h-11 px-3.5 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
                   />
                 </div>
 
@@ -1175,16 +1183,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={newPartyOpening}
                     onChange={(e) => setNewPartyOpening(e.target.value)}
                     placeholder={`مانده اول دوره (${displayCurrency === 'rial' ? 'ریال' : 'تومان'} - اختیاری)`}
-                    className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs tabular-nums"
+                    className="h-11 px-3.5 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   />
-                  <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl h-11">
+                  <div className="grid grid-cols-2 gap-1 p-1 glass-subtle rounded-xl h-11">
                     <button
                       type="button"
                       onClick={() => setNewPartyOpeningType('debtor')}
                       className={`rounded-lg text-xs font-bold ${
                         newPartyOpeningType === 'debtor'
-                          ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-xs'
-                          : 'text-slate-500'
+                          ? 'glass-nav-active text-amber-700 dark:text-amber-300'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       بدهکار به ما
@@ -1194,8 +1202,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                       onClick={() => setNewPartyOpeningType('creditor')}
                       className={`rounded-lg text-xs font-bold ${
                         newPartyOpeningType === 'creditor'
-                          ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
-                          : 'text-slate-500'
+                          ? 'glass-nav-active text-rose-700 dark:text-rose-300'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       طلبکار از ما
@@ -1205,13 +1213,13 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowPartyForm(false)}
-                      className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                      className="h-10 px-4 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200"
                     >
                       انصراف
                     </button>
                     <button
                       type="submit"
-                      className="h-10 px-5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700"
+                      className="h-10 px-5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95"
                     >
                       ذخیره طرف‌حساب
                     </button>
@@ -1230,7 +1238,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="جستجوی نام یا تلفن مشتری..."
-                className="w-full h-10 pr-10 pl-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                className="w-full h-10 pr-10 pl-3.5 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
               />
             </div>
 
@@ -1249,8 +1257,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   onClick={() => setCustomerStatusFilter(f.id)}
                   className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap ${
                     customerStatusFilter === f.id
-                      ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                      : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                      ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 font-extrabold'
+                      : 'glass-subtle text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10'
                   }`}
                 >
                   {f.label}
@@ -1261,12 +1269,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
 
           {/* Customer Cards List */}
           {filteredLedgers.length === 0 ? (
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-10 text-center space-y-2">
+            <div className="rounded-3xl glass-card p-10 text-center space-y-2">
               <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                 طرف‌حسابی در این فیلتر یافت نشد
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 مشتریان خود را اضافه کنید تا مانده بدهکار/طلبکار و صورت‌حساب آن‌ها خودکار محاسبه شود.
               </p>
             </div>
@@ -1279,7 +1287,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 return (
                   <div
                     key={ledger.party.id}
-                    className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-4 sm:p-5 space-y-3.5"
+                    className="rounded-3xl glass-card p-4 sm:p-5 space-y-3.5"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0 space-y-1">
@@ -1289,8 +1297,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           </h4>
                           {ledger.party.phone && (
                             <>
-                              <span className="text-slate-300">·</span>
-                              <span dir="ltr" className="text-xs text-slate-500 tabular-nums">
+                              <span className="text-slate-300 dark:text-slate-600">·</span>
+                              <span dir="ltr" className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                                 {toPersianDigits(ledger.party.phone)}
                               </span>
                             </>
@@ -1338,10 +1346,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         <div
                           className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
                             ledger.status === 'debtor'
-                              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                               : ledger.status === 'creditor'
-                              ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300'
-                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                              ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
+                              : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                           }`}
                         >
                           {ledger.status === 'debtor'
@@ -1354,12 +1362,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     </div>
 
                     {/* Action Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-900/10 dark:border-white/10">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openSettlementForm(ledger, 'receive')}
-                          className="h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 flex items-center gap-1"
+                          className="h-9 px-3 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/25 flex items-center gap-1"
                         >
                           <ArrowDownLeft className="w-3.5 h-3.5" />
                           <span>دریافت وجه</span>
@@ -1367,7 +1375,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openSettlementForm(ledger, 'pay')}
-                          className="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/60 flex items-center gap-1"
+                          className="h-9 px-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-500/25 flex items-center gap-1"
                         >
                           <ArrowUpRight className="w-3.5 h-3.5" />
                           <span>پرداخت وجه</span>
@@ -1375,7 +1383,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleStartTradeForParty(ledger.party.id)}
-                          className="h-9 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 dark:hover:bg-teal-900/60 flex items-center gap-1"
+                          className="h-9 px-3 rounded-xl bg-teal-500/15 text-teal-700 dark:text-[#b4f434] text-xs font-bold hover:bg-teal-500/25 flex items-center gap-1"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>فاکتور جدید</span>
@@ -1383,9 +1391,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSharePartyStatement(ledger)}
-                          className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500 flex items-center gap-1.5"
+                          className="h-9 px-3 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500/50 flex items-center gap-1.5"
                         >
-                          <FileText className="w-3.5 h-3.5 text-teal-600" />
+                          <FileText className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
                           <span>صورت‌حساب و PDF</span>
                         </button>
                       </div>
@@ -1396,7 +1404,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           onClick={() =>
                             setExpandedPartyId(isExpanded ? null : ledger.party.id)
                           }
-                          className="h-9 px-3 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1"
+                          className="h-9 px-3 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1"
                         >
                           <span>ریز گردش ({toPersianDigits(ledger.entries.length)})</span>
                           {isExpanded ? (
@@ -1408,7 +1416,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteParty(ledger.party.id)}
-                          className="min-h-[36px] min-w-[36px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center"
+                          className="min-h-[36px] min-w-[36px] rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/15 flex items-center justify-center"
                           title="حذف طرف‌حساب"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1420,7 +1428,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     {isSettlingThis && settlingParty && (
                       <form
                         onSubmit={handleSaveSettlement}
-                        className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-teal-200 dark:border-teal-800 p-4 space-y-3"
+                        className="rounded-2xl glass-subtle border-teal-500/30 p-4 space-y-3"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-extrabold text-slate-900 dark:text-white">
@@ -1431,7 +1439,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSettlingParty(null)}
-                            className="text-slate-400 hover:text-slate-700"
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -1445,16 +1453,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                             value={settleAmountInput}
                             onChange={(e) => setSettleAmountInput(e.target.value)}
                             placeholder={`مبلغ (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
-                            className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold tabular-nums"
+                            className="h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                             required
                           />
                           <select
                             value={settleBankId}
                             onChange={(e) => setSettleBankId(e.target.value)}
-                            className="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                            className="h-10 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
                           >
                             {banks.map((b) => (
-                              <option key={b.id} value={b.id}>
+                              <option key={b.id} value={b.id} className="dark:bg-slate-900">
                                 {b.name}
                               </option>
                             ))}
@@ -1476,11 +1484,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                             value={settleNote}
                             onChange={(e) => setSettleNote(e.target.value)}
                             placeholder="توضیحات (مثلاً کارت به کارت بابت فاکتور)"
-                            className="flex-1 min-w-[180px] h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                            className="flex-1 min-w-[180px] h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                           />
                           <button
                             type="submit"
-                            className="h-10 px-5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 shrink-0"
+                            className="h-10 px-5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 shrink-0"
                           >
                             ثبت در حساب مشتری و بانک
                           </button>
@@ -1500,8 +1508,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         return 'text-[10.5px] min-[400px]:text-[11.5px] sm:text-xs';
                       };
                       return (
-                        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
-                          <div className="px-3 py-2 bg-slate-50/70 dark:bg-slate-800/30 border-b border-slate-200/70 dark:border-slate-800 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                        <div className="rounded-2xl glass-subtle overflow-hidden">
+                          <div className="px-3 py-2 bg-black/[0.03] dark:bg-white/[0.04] border-b border-slate-900/10 dark:border-white/10 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
                             <span>
                               بدهکار (بد) = فروش/طلب · بستانکار (بس) = پرداختی مشتری
                             </span>
@@ -1515,16 +1523,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                               <col className="w-[21%]" />
                               <col className="w-[22%]" />
                             </colgroup>
-                            <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-[10px] sm:text-[11px]">
+                            <thead className="bg-black/[0.03] dark:bg-white/[0.04] text-slate-500 dark:text-slate-400 text-[10px] sm:text-[11px]">
                               <tr>
-                                <th className="py-2 px-1 font-bold text-center border-l border-slate-200/60 dark:border-slate-800">تاریخ</th>
-                                <th className="py-2 px-1.5 font-bold border-l border-slate-200/60 dark:border-slate-800">شرح</th>
-                                <th className="py-2 px-1 font-bold text-center border-l border-slate-200/60 dark:border-slate-800">بدهکار</th>
-                                <th className="py-2 px-1 font-bold text-center border-l border-slate-200/60 dark:border-slate-800">بستانکار</th>
+                                <th className="py-2 px-1 font-bold text-center border-l border-slate-900/10 dark:border-white/10">تاریخ</th>
+                                <th className="py-2 px-1.5 font-bold border-l border-slate-900/10 dark:border-white/10">شرح</th>
+                                <th className="py-2 px-1 font-bold text-center border-l border-slate-900/10 dark:border-white/10">بدهکار</th>
+                                <th className="py-2 px-1 font-bold text-center border-l border-slate-900/10 dark:border-white/10">بستانکار</th>
                                 <th className="py-2 px-1 font-bold text-center">مانده</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                               {ledger.entries.length === 0 ? (
                                 <tr>
                                   <td colSpan={5} className="py-5 text-center text-slate-400">
@@ -1534,10 +1542,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                               ) : (
                                 ledger.entries.map((entry) => (
                                   <tr key={entry.id}>
-                                    <td className="py-2 px-0.5 sm:px-1.5 text-center tabular-nums text-[9.5px] sm:text-[11px] text-slate-500 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center tabular-nums text-[9.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                                       {entry.date ? formatJalaliNumeric(entry.date).slice(5) : 'اول دوره'}
                                     </td>
-                                    <td className="py-2 px-1 sm:px-2 border-l border-slate-100 dark:border-slate-800 overflow-hidden break-words">
+                                    <td className="py-2 px-1 sm:px-2 border-l border-slate-900/10 dark:border-white/10 overflow-hidden break-words">
                                       <div className="font-semibold text-[10px] sm:text-xs text-slate-900 dark:text-white leading-snug line-clamp-2">
                                         {entry.title}
                                       </div>
@@ -1545,14 +1553,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                                         <div className="text-[9px] sm:text-[10px] text-slate-400 truncate mt-0.5">{entry.note}</div>
                                       )}
                                     </td>
-                                    <td className="py-2 px-0.5 sm:px-1.5 text-center text-rose-700 dark:text-rose-400 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center text-rose-700 dark:text-rose-400 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                                       {entry.debit > 0 ? (
                                         <span dir="ltr" className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amtCls(entry.debit)}`}>
                                           {fmtAmt(entry.debit)}
                                         </span>
                                       ) : '—'}
                                     </td>
-                                    <td className="py-2 px-0.5 sm:px-1.5 text-center text-emerald-700 dark:text-emerald-400 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                                    <td className="py-2 px-0.5 sm:px-1.5 text-center text-emerald-700 dark:text-emerald-400 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                                       {entry.credit > 0 ? (
                                         <span dir="ltr" className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amtCls(entry.credit)}`}>
                                           {fmtAmt(entry.credit)}
@@ -1567,7 +1575,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                                           <span dir="ltr" className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amtCls(entry.runningBalance)}`}>
                                             {fmtAmt(Math.abs(entry.runningBalance))}
                                           </span>
-                                          <span className={`text-[8.5px] font-black px-1 rounded mt-0.5 ${entry.runningBalance > 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'}`}>
+                                          <span className={`text-[8.5px] font-black px-1 rounded mt-0.5 ${entry.runningBalance > 0 ? 'bg-rose-500/20 text-rose-800 dark:text-rose-300' : 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'}`}>
                                             {entry.runningBalance > 0 ? 'بد' : 'بس'}
                                           </span>
                                         </div>
@@ -1591,21 +1599,21 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
         /* Products & Inventory Management */
         <div className="space-y-5">
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4">
-              <div className="text-xs text-slate-500">تنوع کالاها</div>
+            <div className="rounded-3xl glass-card p-4">
+              <div className="text-xs text-slate-500 dark:text-slate-400">تنوع کالاها</div>
               <div className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-1">
                 {toPersianDigits(inventoryStats.totalCount)} قلم
               </div>
             </div>
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4">
-              <div className="text-xs text-slate-500">ارزش انبار</div>
+            <div className="rounded-3xl glass-card p-4">
+              <div className="text-xs text-slate-500 dark:text-slate-400">ارزش انبار</div>
               <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tabular-nums mt-1">
                 {formatCurrency(inventoryStats.totalValue, displayCurrency)}
               </div>
             </div>
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 flex items-center justify-between gap-2">
+            <div className="rounded-3xl glass-card p-4 flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs text-slate-500">کمبود موجودی</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">کمبود موجودی</div>
                 <div
                   className={`text-base font-extrabold tabular-nums mt-1 ${
                     inventoryStats.lowStock > 0
@@ -1619,7 +1627,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProductForm((v) => !v)}
-                className="h-9 px-3 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 shrink-0 flex items-center gap-1"
+                className="h-9 px-3 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 shrink-0 flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">کالای جدید</span>
@@ -1630,7 +1638,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
           {showProductForm && (
             <form
               onSubmit={handleSaveProduct}
-              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 space-y-4"
+              className="rounded-3xl glass-panel p-5 space-y-4"
             >
               <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                 {editingProductId ? 'ویرایش مشخصات کالا' : 'تعریف کالای جدید'}
@@ -1642,7 +1650,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={pName}
                   onChange={(e) => setPName(e.target.value)}
                   placeholder="نام کالا"
-                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-white"
                   required
                 />
                 <input
@@ -1651,7 +1659,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={pSku}
                   onChange={(e) => setPSku(e.target.value)}
                   placeholder="کد کالا (اختیاری)"
-                  className="h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="h-11 px-3.5 rounded-2xl glass-input text-sm text-slate-900 dark:text-white"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -1659,14 +1667,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                     value={pCategory}
                     onChange={(e) => setPCategory(e.target.value)}
                     placeholder="دسته‌بندی"
-                    className="h-11 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    className="h-11 px-3 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
                   />
                   <input
                     type="text"
                     value={pUnit}
                     onChange={(e) => setPUnit(e.target.value)}
                     placeholder="واحد (عدد)"
-                    className="h-11 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    className="h-11 px-3 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -1679,7 +1687,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={pBuyPrice}
                   onChange={(e) => setPBuyPrice(e.target.value)}
                   placeholder={`قیمت خرید (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
-                  className="h-11 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                  className="h-11 px-3 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   required
                 />
                 <input
@@ -1689,7 +1697,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={pSellPrice}
                   onChange={(e) => setPSellPrice(e.target.value)}
                   placeholder={`قیمت فروش (${displayCurrency === 'rial' ? 'ریال' : 'تومان'})`}
-                  className="h-11 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                  className="h-11 px-3 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   required
                 />
                 <input
@@ -1699,7 +1707,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={pStock}
                   onChange={(e) => setPStock(e.target.value)}
                   placeholder="موجودی فعلی"
-                  className="h-11 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                  className="h-11 px-3 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   required
                 />
                 <input
@@ -1709,7 +1717,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={pMinStock}
                   onChange={(e) => setPMinStock(e.target.value)}
                   placeholder="حداقل هشدار"
-                  className="h-11 px-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                  className="h-11 px-3 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -1717,13 +1725,13 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                 <button
                   type="button"
                   onClick={resetProductForm}
-                  className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="h-10 px-4 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
                   انصراف
                 </button>
                 <button
                   type="submit"
-                  className="h-10 px-5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700"
+                  className="h-10 px-5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95"
                 >
                   {editingProductId ? 'بروزرسانی کالا' : 'ثبت کالا در انبار'}
                 </button>
@@ -1731,8 +1739,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
             </form>
           )}
 
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
-            <div className="p-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="rounded-3xl glass-card overflow-hidden">
+            <div className="p-4 border-b border-slate-900/10 dark:border-white/10">
               <div className="relative max-w-sm">
                 <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -1740,14 +1748,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="جستجو در نام یا کد کالا..."
-                  className="w-full h-10 pr-10 pl-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  className="w-full h-10 pr-10 pl-3.5 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
                 />
               </div>
             </div>
 
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-900/10 dark:divide-white/10">
               {filteredProducts.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">کالایی یافت نشد.</div>
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">کالایی یافت نشد.</div>
               ) : (
                 filteredProducts.map((p) => {
                   const isLow = p.stock <= p.minStock;
@@ -1755,14 +1763,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                   return (
                     <div
                       key={p.id}
-                      className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div
                           className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                             isLow
-                              ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : 'glass-subtle text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           <Package className="w-5 h-5" />
@@ -1782,7 +1790,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                             {p.sku} · خرید: {formatCurrency(p.buyPrice, displayCurrency)} · فروش:{' '}
                             {formatCurrency(p.sellPrice, displayCurrency)} · سود واحد:{' '}
-                            <span className="text-teal-700 dark:text-teal-400 font-semibold">
+                            <span className="text-teal-700 dark:text-[#b4f434] font-semibold">
                               {formatCurrency(margin, displayCurrency)}
                             </span>
                           </div>
@@ -1796,14 +1804,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({
                         <button
                           type="button"
                           onClick={() => startEditProduct(p)}
-                          className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="h-9 px-3.5 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
                         >
                           ویرایش
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeleteProduct(p.id)}
-                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/15"
                           title="حذف کالا"
                         >
                           <Trash2 className="w-4 h-4" />

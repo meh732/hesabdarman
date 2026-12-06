@@ -483,31 +483,31 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-900/60 backdrop-blur-xs p-0 sm:p-3 overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950/60 backdrop-blur-sm p-0 sm:p-3 overflow-hidden"
       onClick={onClose}
     >
       <div
-        className="w-full h-full min-h-0 max-w-4xl mx-auto bg-white dark:bg-slate-900 flex flex-col overflow-hidden sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800"
+        className="w-full h-full min-h-0 max-w-4xl mx-auto glass-modal flex flex-col overflow-hidden sm:rounded-3xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Compact Header Bar: Zero Wasted Top Space */}
-        <header className="no-print bg-slate-900 text-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+        <header className="no-print glass-header px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition-colors"
+              className="w-8 h-8 rounded-xl glass-subtle hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors"
               aria-label="بستن"
             >
               <X className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <h2 className="text-xs sm:text-sm font-black truncate">
+              <h2 className="text-xs sm:text-sm font-black truncate text-slate-900 dark:text-white">
                 {mode === 'invoice'
                   ? `فاکتور رسمی — ${trade?.partyName || 'طرف‌حساب'}`
                   : `صورت‌حساب طرف‌حساب: ${ledger?.party.name || 'مشتری'}`}
               </h2>
-              <div className="text-[10px] text-slate-300 truncate">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                 {ownerTitle} · ۴ ستونی (شرح، بدهکار، بستانکار، مانده)
               </div>
             </div>
@@ -519,7 +519,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               type="button"
               disabled={busyAction !== null}
               onClick={() => void handleSharePdfFile()}
-              className="h-8 px-2.5 sm:px-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
+              className="h-8 px-2.5 sm:px-3 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-black flex items-center gap-1.5 transition-opacity hover:opacity-95 shadow-sm"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span className="hidden xs:inline">
@@ -531,10 +531,10 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               type="button"
               disabled={busyAction !== null}
               onClick={() => void handleDownloadPdf()}
-              className="h-8 px-2 sm:px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1 transition-colors"
+              className="h-8 px-2 sm:px-2.5 rounded-xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-bold flex items-center gap-1 transition-colors"
               title="دانلود فایل PDF"
             >
-              <FileDown className="w-3.5 h-3.5 text-amber-400" />
+              <FileDown className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               <span className="hidden sm:inline">دانلود</span>
             </button>
 
@@ -542,7 +542,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="h-8 px-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1 transition-colors"
+                className="h-8 px-2 rounded-xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-bold flex items-center gap-1 transition-colors"
                 title="دانلود اکسل"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -553,7 +553,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
             <button
               type="button"
               onClick={handlePrint}
-              className="h-8 w-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+              className="h-8 w-8 rounded-xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors"
               title="چاپ"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -563,12 +563,12 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 
         {/* 2. Feedback Notification */}
         {feedback && (
-          <div className="no-print bg-teal-50 dark:bg-teal-950/60 border-b border-teal-200 dark:border-teal-800 px-3 py-1.5 text-xs text-teal-800 dark:text-teal-200 flex items-center justify-between shrink-0">
-            <span className="truncate">{feedback}</span>
+          <div className="no-print bg-teal-500/10 dark:bg-[#b4f434]/10 border-b border-teal-500/25 dark:border-[#b4f434]/25 px-3 py-1.5 text-xs text-teal-800 dark:text-[#b4f434] flex items-center justify-between shrink-0 backdrop-blur-md">
+            <span className="truncate font-semibold">{feedback}</span>
             <button
               type="button"
               onClick={() => setFeedback(null)}
-              className="text-teal-700 dark:text-teal-300 hover:underline shrink-0 text-[10px] mr-2"
+              className="text-teal-700 dark:text-[#b4f434] hover:underline shrink-0 text-[10px] mr-2 font-bold"
             >
               بستن
             </button>
@@ -577,11 +577,11 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 
         {/* 3. Fast Filter Strip (For Customer Statement) */}
         {mode === 'party_statement' && (
-          <div className="no-print bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 px-3 sm:px-6 py-2 shrink-0 space-y-2">
+          <div className="no-print glass-subtle border-b border-slate-900/10 dark:border-white/10 px-3 sm:px-6 py-2 shrink-0 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 <span>بازه تاریخی:</span>
-                <span className="text-teal-600 dark:text-teal-400">
+                <span className="text-teal-600 dark:text-[#b4f434]">
                   {dateFilterMode === 'all'
                     ? 'همه گردش‌ها'
                     : dateFilterMode === 'month'
@@ -614,8 +614,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                     }}
                     className={`h-7 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
                       dateFilterMode === preset.id
-                        ? 'bg-slate-900 dark:bg-teal-600 text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-xs'
+                        : 'glass-card text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     {preset.label}
@@ -625,8 +625,10 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 <button
                   type="button"
                   onClick={() => setShowFilters((v) => !v)}
-                  className={`h-7 px-2 rounded-lg text-xs flex items-center gap-1 ${
-                    showFilters ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                  className={`h-7 px-2 rounded-lg text-xs flex items-center gap-1 transition-colors ${
+                    showFilters
+                      ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950'
+                      : 'glass-card text-slate-600 dark:text-slate-300'
                   }`}
                   title="تنظیم دقیق تاریخ با تقویم شمسی"
                 >
@@ -637,7 +639,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 
             {/* Expandable Jalali Date Filter */}
             {showFilters && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-900/10 dark:border-white/10">
                 <JalaliDateInput
                   value={startDate || todayIso}
                   onChange={setStartDate}
@@ -660,7 +662,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
           {mode === 'party_statement' && ledger && (
             <>
               {/* Document Meta Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-900/10 dark:border-white/10 pb-3">
                 <div>
                   <h1 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
                     صورت‌حساب مشتری و طرف‌حساب
@@ -678,7 +680,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 
               {/* 3 KPI Summary Cards */}
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
-                <div className="min-w-0 overflow-hidden rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-1.5 py-2 text-center flex flex-col items-center justify-center">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-rose-500/25 bg-rose-500/10 backdrop-blur-md px-1.5 py-2 text-center flex flex-col items-center justify-center">
                   <div className="text-[9.5px] sm:text-[11px] text-rose-700 dark:text-rose-300 font-bold truncate max-w-full">
                     جمع بدهکار (طلب)
                   </div>
@@ -695,7 +697,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   </div>
                 </div>
 
-                <div className="min-w-0 overflow-hidden rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-1.5 py-2 text-center flex flex-col items-center justify-center">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-emerald-500/25 bg-emerald-500/10 backdrop-blur-md px-1.5 py-2 text-center flex flex-col items-center justify-center">
                   <div className="text-[9.5px] sm:text-[11px] text-emerald-700 dark:text-emerald-300 font-bold truncate max-w-full">
                     جمع بستانکار (پرداختی)
                   </div>
@@ -712,9 +714,9 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   </div>
                 </div>
 
-                <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-1.5 py-2 text-center flex flex-col items-center justify-center">
+                <div className="min-w-0 overflow-hidden rounded-xl glass-card px-1.5 py-2 text-center flex flex-col items-center justify-center">
                   <div className="flex items-center justify-center gap-1 max-w-full">
-                    <span className="text-[9.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold truncate">
+                    <span className="text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 font-bold truncate">
                       {lastEntryBalance > 0
                         ? 'مانده (طلب ما)'
                         : lastEntryBalance < 0
@@ -725,8 +727,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                       <span
                         className={`text-[8.5px] font-black px-1 py-0.2 rounded shrink-0 ${
                           lastEntryBalance > 0
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            ? 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
+                            : 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
                         }`}
                       >
                         {lastEntryBalance > 0 ? 'بد' : 'بس'}
@@ -745,24 +747,24 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   >
                     {lastEntryBalance === 0 ? 'تسویه' : fmtAmt(Math.abs(lastEntryBalance))}
                   </div>
-                  <div className="text-[9px] text-slate-500 mt-0.5">
+                  <div className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5">
                     {lastEntryBalance === 0 ? 'کامل' : unitLabel}
                   </div>
                 </div>
               </div>
 
               {/* Quick Guide Strip */}
-              <div className="rounded-xl bg-slate-100 dark:bg-slate-800/60 px-3 py-1.5 text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1.5">
+              <div className="rounded-xl glass-subtle px-3 py-1.5 text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1.5">
                 <span>
                   ستون <strong className="text-rose-600 dark:text-rose-400">بدهکار</strong>: فاکتور و طلب ما · ستون <strong className="text-emerald-600 dark:text-emerald-400">بستانکار</strong>: دریافتی و تسویه
                 </span>
-                <span className="font-bold text-slate-500 shrink-0">
+                <span className="font-bold text-slate-500 dark:text-slate-400 shrink-0">
                   واحد: {unitLabel} · {toPersianDigits(filteredEntries.length)} ردیف
                 </span>
               </div>
 
               {/* Customer Statement Table: STRICTLY ZERO HORIZONTAL SCROLL (table-fixed w-full) */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+              <div className="rounded-2xl glass-card overflow-hidden">
                 <table className="table-fixed w-full border-collapse text-right text-xs">
                   <colgroup>
                     <col className="w-[12%]" />
@@ -772,18 +774,18 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                     <col className="w-[22%]" />
                   </colgroup>
                   <thead>
-                    <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] sm:text-[11px]">
-                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center">
+                    <tr className="bg-slate-900/95 dark:bg-slate-950/95 text-white text-[10px] sm:text-[11px]">
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-white/10 text-center">
                         تاریخ
                       </th>
-                      <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800">
+                      <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-white/10">
                         شرح گردش
                       </th>
-                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center bg-rose-950/70 text-rose-300">
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-white/10 text-center bg-rose-950/75 text-rose-300">
                         <div>بدهکار</div>
                         <div className="text-[8.5px] font-normal text-rose-300/80">طلب ({unitLabel})</div>
                       </th>
-                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center bg-emerald-950/70 text-emerald-300">
+                      <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-white/10 text-center bg-emerald-950/75 text-emerald-300">
                         <div>بستانکار</div>
                         <div className="text-[8.5px] font-normal text-emerald-300/80">دریافتی ({unitLabel})</div>
                       </th>
@@ -793,7 +795,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                     {filteredEntries.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
@@ -804,15 +806,15 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                       filteredEntries.map((e, idx) => (
                         <tr
                           key={e.id || idx}
-                          className={idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/40'}
+                          className={idx % 2 === 0 ? 'bg-transparent' : 'bg-slate-900/[0.025] dark:bg-white/[0.03]'}
                         >
                           {/* Date */}
-                          <td className="py-2 px-0.5 sm:px-1 text-center tabular-nums text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-400 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                          <td className="py-2 px-0.5 sm:px-1 text-center tabular-nums text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-400 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                             {e.date ? formatJalaliNumeric(e.date).slice(5) : 'اول دوره'}
                           </td>
 
                           {/* Description */}
-                          <td className="py-2 px-1 sm:px-2 border-l border-slate-100 dark:border-slate-800 break-words overflow-hidden">
+                          <td className="py-2 px-1 sm:px-2 border-l border-slate-900/10 dark:border-white/10 break-words overflow-hidden">
                             <div className="font-bold text-slate-900 dark:text-slate-100 text-[10px] sm:text-xs leading-snug line-clamp-2">
                               {e.title}
                             </div>
@@ -824,7 +826,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                           </td>
 
                           {/* Debit */}
-                          <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 overflow-hidden">
+                          <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-900/10 dark:border-white/10 text-rose-600 dark:text-rose-400 bg-rose-500/[0.04] overflow-hidden">
                             {e.debit > 0 ? (
                               <span
                                 dir="ltr"
@@ -840,7 +842,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                           </td>
 
                           {/* Credit */}
-                          <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 overflow-hidden">
+                          <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-900/10 dark:border-white/10 text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.04] overflow-hidden">
                             {e.credit > 0 ? (
                               <span
                                 dir="ltr"
@@ -874,8 +876,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                                 <span
                                   className={`text-[8.5px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
                                     e.runningBalance > 0
-                                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
-                                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                                      ? 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
+                                      : 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
                                   }`}
                                 >
                                   {e.runningBalance > 0 ? 'بد' : 'بس'}
@@ -889,11 +891,11 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                   </tbody>
                   {filteredEntries.length > 0 && (
                     <tfoot>
-                      <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-extrabold">
-                        <td colSpan={2} className="py-2.5 px-1.5 sm:px-2 border-l border-slate-200 dark:border-slate-700 text-[10px] sm:text-xs text-slate-900 dark:text-white overflow-hidden">
+                      <tr className="bg-slate-900/[0.05] dark:bg-white/[0.06] border-t-2 border-slate-900/15 dark:border-white/15 font-extrabold">
+                        <td colSpan={2} className="py-2.5 px-1.5 sm:px-2 border-l border-slate-900/15 dark:border-white/15 text-[10px] sm:text-xs text-slate-900 dark:text-white overflow-hidden">
                           جمع کل ({toPersianDigits(filteredEntries.length)})
                         </td>
-                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center border-l border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-300 bg-rose-100/50 dark:bg-rose-950/40 overflow-hidden">
+                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center border-l border-slate-900/15 dark:border-white/15 text-rose-700 dark:text-rose-300 bg-rose-500/10 overflow-hidden">
                           <span
                             dir="ltr"
                             className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
@@ -903,7 +905,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                             {fmtAmt(totalDebit)}
                           </span>
                         </td>
-                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center border-l border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 bg-emerald-100/50 dark:bg-emerald-950/40 overflow-hidden">
+                        <td className="py-2.5 px-0.5 sm:px-1.5 text-center border-l border-slate-900/15 dark:border-white/15 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 overflow-hidden">
                           <span
                             dir="ltr"
                             className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
@@ -929,8 +931,8 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                               <span
                                 className={`text-[8.5px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
                                   lastEntryBalance > 0
-                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
-                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                                    ? 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
+                                    : 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
                                 }`}
                               >
                                 {lastEntryBalance > 0 ? 'بد' : 'بس'}
@@ -945,7 +947,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
               </div>
 
               {/* Signatures */}
-              <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500">
+              <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-900/10 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400">
                 <div>تنظیم‌کننده: {profile.fullName || '...........................'}</div>
                 <div className="text-left">تایید طرف‌حساب ({ledger.party.name}): ...........................</div>
               </div>
@@ -966,14 +968,14 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
             return (
               <>
                 {/* Invoice Meta Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-900/10 dark:border-white/10 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`text-[11px] font-black px-2 py-0.5 rounded-lg ${
+                        className={`text-[11px] font-black px-2.5 py-0.5 rounded-lg border ${
                           isSale
-                            ? 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-200'
-                            : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200'
+                            ? 'bg-teal-500/15 border-teal-500/25 text-teal-800 dark:text-[#b4f434]'
+                            : 'bg-indigo-500/15 border-indigo-500/25 text-indigo-800 dark:text-indigo-200'
                         }`}
                       >
                         {isSale ? 'فاکتور فروش کالا' : 'فاکتور خرید کالا'}
@@ -995,7 +997,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 </div>
 
                 {/* Items Table: ZERO Horizontal Scroll (table-fixed w-full) */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+                <div className="rounded-2xl glass-card overflow-hidden">
                   <table className="table-fixed w-full border-collapse text-right text-xs">
                     <colgroup>
                       <col className="w-[7%]" />
@@ -1005,11 +1007,11 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                       <col className="w-[22%]" />
                     </colgroup>
                     <thead>
-                      <tr className="bg-slate-900 dark:bg-slate-950 text-white text-[10px] sm:text-[11px]">
-                        <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">#</th>
-                        <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800">شرح کالا</th>
-                        <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">تعداد</th>
-                        <th className="py-2.5 px-1 font-bold border-l border-slate-800 text-center">
+                      <tr className="bg-slate-900/90 dark:bg-slate-950/90 text-white text-[10px] sm:text-[11px]">
+                        <th className="py-2.5 px-1 font-bold border-l border-white/10 text-center">#</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-white/10">شرح کالا</th>
+                        <th className="py-2.5 px-1 font-bold border-l border-white/10 text-center">تعداد</th>
+                        <th className="py-2.5 px-1 font-bold border-l border-white/10 text-center">
                           <div>فی واحد</div>
                           <div className="text-[8.5px] font-normal text-slate-400">{unitLabel}</div>
                         </th>
@@ -1019,22 +1021,26 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                       {trade.items.map((it, idx) => (
                         <tr
                           key={`${it.productId}-${idx}`}
-                          className={idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/40'}
+                          className={
+                            idx % 2 === 0
+                              ? 'bg-white/40 dark:bg-white/[0.02]'
+                              : 'bg-slate-900/[0.03] dark:bg-white/[0.05]'
+                          }
                         >
-                          <td className="py-2 px-0.5 text-center tabular-nums text-[10px] sm:text-[11px] text-slate-500 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                          <td className="py-2 px-0.5 text-center tabular-nums text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                             {toPersianDigits(idx + 1)}
                           </td>
-                          <td className="py-2 px-1.5 sm:px-2 border-l border-slate-100 dark:border-slate-800 font-bold text-slate-900 dark:text-slate-100 text-[10px] sm:text-[11px] break-words overflow-hidden">
+                          <td className="py-2 px-1.5 sm:px-2 border-l border-slate-900/10 dark:border-white/10 font-bold text-slate-900 dark:text-slate-100 text-[10px] sm:text-[11px] break-words overflow-hidden">
                             {it.productName}
                           </td>
-                          <td className="py-2 px-0.5 sm:px-1 text-center tabular-nums text-[10px] sm:text-[11px] text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                          <td className="py-2 px-0.5 sm:px-1 text-center tabular-nums text-[10px] sm:text-[11px] text-slate-700 dark:text-slate-300 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                             {toPersianDigits(it.quantity)} {it.unit}
                           </td>
-                          <td className="py-2 px-0.5 sm:px-1 text-center text-slate-700 dark:text-slate-300 border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                          <td className="py-2 px-0.5 sm:px-1 text-center text-slate-700 dark:text-slate-300 border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                             <span
                               dir="ltr"
                               className={`inline-block max-w-full font-bold tabular-nums leading-tight ${amountTextClass(
@@ -1061,7 +1067,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 </div>
 
                 {/* Standard 4-Column Accounting Settlement Table (شرح، بدهکار، بستانکار، مانده) */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+                <div className="rounded-2xl glass-card overflow-hidden">
                   <table className="table-fixed w-full border-collapse text-right text-xs">
                     <colgroup>
                       <col className="w-[34%]" />
@@ -1070,69 +1076,69 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                       <col className="w-[22%]" />
                     </colgroup>
                     <thead>
-                      <tr className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 text-[10px] sm:text-[11px]">
-                        <th className="py-2 px-1.5 sm:px-2 font-bold border-l border-slate-200 dark:border-slate-700">شرح تسویه فاکتور</th>
-                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center border-l border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-300 bg-rose-50/50 dark:bg-rose-950/30">
+                      <tr className="glass-subtle text-slate-800 dark:text-slate-200 border-b border-slate-900/10 dark:border-white/10 text-[10px] sm:text-[11px]">
+                        <th className="py-2 px-1.5 sm:px-2 font-bold border-l border-slate-900/10 dark:border-white/10">شرح تسویه فاکتور</th>
+                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center border-l border-slate-900/10 dark:border-white/10 text-rose-700 dark:text-rose-300 bg-rose-500/15">
                           <div>بدهکار</div>
                           <div className="text-[8.5px] font-normal opacity-80">{unitLabel}</div>
                         </th>
-                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center border-l border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30">
+                        <th className="py-2 px-0.5 sm:px-1 font-bold text-center border-l border-slate-900/10 dark:border-white/10 text-emerald-700 dark:text-emerald-300 bg-emerald-500/15">
                           <div>بستانکار</div>
                           <div className="text-[8.5px] font-normal opacity-80">{unitLabel}</div>
                         </th>
                         <th className="py-2 px-0.5 sm:px-1 font-bold text-center">
                           <div>مانده</div>
-                          <div className="text-[8.5px] font-normal text-slate-500">{unitLabel}</div>
+                          <div className="text-[8.5px] font-normal text-slate-500 dark:text-slate-400">{unitLabel}</div>
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                       <tr>
-                        <td className="py-2 px-1.5 sm:px-2 font-bold text-[10px] sm:text-[11px] border-l border-slate-100 dark:border-slate-800 break-words overflow-hidden">
+                        <td className="py-2 px-1.5 sm:px-2 font-bold text-[10px] sm:text-[11px] border-l border-slate-900/10 dark:border-white/10 break-words overflow-hidden text-slate-900 dark:text-slate-100">
                           مبلغ فاکتور {trade.discount > 0 ? `(تخفیف: ${formatCurrency(trade.discount, displayCurrency)})` : ''}
                         </td>
-                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/10 overflow-hidden">
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-900/10 dark:border-white/10 text-rose-600 dark:text-rose-400 bg-rose-500/[0.06] overflow-hidden">
                           {isSale ? (
                             <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(trade.totalAmount)}`}>
                               {fmtAmt(trade.totalAmount)}
                             </span>
                           ) : '—'}
                         </td>
-                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10 overflow-hidden">
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-900/10 dark:border-white/10 text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.06] overflow-hidden">
                           {!isSale ? (
                             <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(trade.totalAmount)}`}>
                               {fmtAmt(trade.totalAmount)}
                             </span>
                           ) : '—'}
                         </td>
-                        <td className="py-2 px-0.5 sm:px-1 text-center overflow-hidden">
+                        <td className="py-2 px-0.5 sm:px-1 text-center overflow-hidden text-slate-900 dark:text-slate-100">
                           <div className="flex flex-col items-center justify-center">
                             <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(trade.totalAmount)}`}>
                               {fmtAmt(trade.totalAmount)}
                             </span>
-                            <span className="text-[8.5px] font-black text-slate-500">{isSale ? 'بد' : 'بس'}</span>
+                            <span className="text-[8.5px] font-black text-slate-500 dark:text-slate-400">{isSale ? 'بد' : 'بس'}</span>
                           </div>
                         </td>
                       </tr>
                       <tr>
-                        <td className="py-2 px-1.5 sm:px-2 font-bold text-[10px] sm:text-[11px] border-l border-slate-100 dark:border-slate-800 break-words overflow-hidden">
+                        <td className="py-2 px-1.5 sm:px-2 font-bold text-[10px] sm:text-[11px] border-l border-slate-900/10 dark:border-white/10 break-words overflow-hidden text-slate-900 dark:text-slate-100">
                           {isSale ? 'دریافتی از مشتری' : 'پرداختی به فروشنده'}
                         </td>
-                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/10 overflow-hidden">
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-900/10 dark:border-white/10 text-rose-600 dark:text-rose-400 bg-rose-500/[0.06] overflow-hidden">
                           {!isSale ? (
                             <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(paid)}`}>
                               {fmtAmt(paid)}
                             </span>
                           ) : '—'}
                         </td>
-                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10 overflow-hidden">
+                        <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-900/10 dark:border-white/10 text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.06] overflow-hidden">
                           {isSale ? (
                             <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(paid)}`}>
                               {fmtAmt(paid)}
                             </span>
                           ) : '—'}
                         </td>
-                        <td className="py-2 px-0.5 sm:px-1 text-center overflow-hidden">
+                        <td className="py-2 px-0.5 sm:px-1 text-center overflow-hidden text-slate-900 dark:text-slate-100">
                           {remaining === 0 ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-black text-[10px]">تسویه</span>
                           ) : (
@@ -1140,7 +1146,7 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                               <span dir="ltr" className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(remaining)}`}>
                                 {fmtAmt(remaining)}
                               </span>
-                              <span className="text-[8.5px] font-black text-slate-500">{isSale ? 'بد' : 'بس'}</span>
+                              <span className="text-[8.5px] font-black text-slate-500 dark:text-slate-400">{isSale ? 'بد' : 'بس'}</span>
                             </div>
                           )}
                         </td>
@@ -1151,12 +1157,12 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
 
                 {/* Plain Persian Summary Box */}
                 <div
-                  className={`rounded-xl px-3 py-2 text-xs font-bold border flex items-center gap-2 ${
+                  className={`rounded-xl px-3 py-2 text-xs font-bold border backdrop-blur-md flex items-center gap-2 ${
                     remaining === 0
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'
                       : isSale
-                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1170,14 +1176,14 @@ export const InvoiceAndPartyShareModal: React.FC<InvoiceAndPartyShareModalProps>
                 </div>
 
                 {trade.note && (
-                  <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 glass-subtle rounded-xl p-2.5">
                     <strong>توضیحات: </strong>
                     {trade.note}
                   </div>
                 )}
 
                 {/* Signatures */}
-                <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500">
+                <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-900/10 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400">
                   <div>
                     مهر و امضای فروشنده ({isSale ? profile.fullName || 'ما' : trade.partyName}):
                     .................

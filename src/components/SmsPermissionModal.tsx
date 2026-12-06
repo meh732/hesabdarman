@@ -21,18 +21,18 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xl"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl glass-modal p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden" />
+        <div className="w-10 h-1.5 bg-slate-400/40 dark:bg-white/20 rounded-full mx-auto mb-4 sm:hidden" />
 
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
+            <div className="w-11 h-11 rounded-2xl glass-subtle border-teal-500/25 flex items-center justify-center text-teal-700 dark:text-[#b4f434] shrink-0">
               <MessageSquareText className="w-5 h-5" />
             </div>
             <div>
@@ -47,7 +47,7 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
             aria-label="بستن"
           >
             <X className="w-5 h-5" />
@@ -58,9 +58,9 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
           <p>
             اپلیکیشن <strong>«حسابداری کوچک من»</strong> علاوه بر <strong>پیامک‌های بانکی</strong>، <strong>اعلان (Notification) اپلیکیشن‌های بانکی مانند بلوبانک، ویپاد، بام و همراه‌بانک‌ها</strong> را نیز به‌صورت خودکار تشخیص می‌دهد.
           </p>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2 text-xs">
+          <div className="rounded-2xl glass-subtle p-3.5 space-y-2 text-xs">
             <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
-              <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
               <span>حریم خصوصی و حذف خودکار رمز پویا</span>
             </div>
             <p className="text-slate-600 dark:text-slate-300">
@@ -76,14 +76,14 @@ export const SmsPermissionModal: React.FC<SmsPermissionModalProps> = ({
           <button
             type="button"
             onClick={onDeny}
-            className="h-11 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="h-11 rounded-2xl glass-subtle text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
           >
             {currentStatus === 'denied' ? 'بستن' : 'اجازه نده'}
           </button>
           <button
             type="button"
             onClick={onAllow}
-            className="h-11 rounded-xl bg-teal-600 text-white text-sm font-medium hover:bg-teal-700 active:scale-[0.98] transition-all"
+            className="h-11 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-sm font-bold hover:opacity-95 active:scale-[0.98] transition-all"
           >
             اجازه دسترسی بده
           </button>

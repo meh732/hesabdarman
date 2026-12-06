@@ -181,10 +181,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* User Profile & Business Info */}
         <form
           onSubmit={handleProfileSave}
-          className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5"
+          className="rounded-3xl glass-card p-5 space-y-3.5"
         >
           <div className="flex items-center gap-2">
-            <User className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <User className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               مشخصات کاربر و کسب‌وکار
             </h3>
@@ -192,61 +192,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-500 mb-1">نام و نام خانوادگی</label>
+              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">نام و نام خانوادگی</label>
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="مثلاً علی رضایی"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">نام فروشگاه / کاسبی</label>
+              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">نام فروشگاه / کاسبی</label>
               <input
                 type="text"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="مثلاً موبایل پارس"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               />
             </div>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[160px]">
-              <label className="block text-xs text-slate-500 mb-1">شماره تماس</label>
+              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">شماره تماس</label>
               <input
                 type="tel"
                 dir="ltr"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="0912..."
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               />
             </div>
             <button
               type="submit"
-              className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700"
+              className="h-10 px-4 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95"
             >
               ذخیره مشخصات
             </button>
           </div>
           {profileSavedMsg && (
-            <p className="text-xs text-teal-700 dark:text-teal-400 font-medium">{profileSavedMsg}</p>
+            <p className="text-xs text-teal-700 dark:text-[#b4f434] font-medium">{profileSavedMsg}</p>
           )}
         </form>
 
         {/* Phone Notifications for Document Recording */}
-        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+        <section className="rounded-3xl glass-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <BellRing className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <BellRing className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 نوتیفیکیشن گوشی جهت ثبت سند
               </h3>
             </div>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {notifPerm === 'granted' ? 'فعال' : notifPerm === 'denied' ? 'مسدود' : 'نیاز به تایید'}
             </span>
           </div>
@@ -275,7 +275,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   onSaveReminders({ ...data.reminders, time: e.target.value })
                 }
-                className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="h-9 px-2.5 rounded-lg glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               />
             </div>
 
@@ -316,7 +316,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onRequestNotificationPermission}
-                className="h-10 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700"
+                className="h-10 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95"
               >
                 فعال‌سازی مجوز نوتیف
               </button>
@@ -324,7 +324,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onTestNotification}
-              className={`h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 ${
+              className={`h-10 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 ${
                 notifPerm === 'granted' ? 'col-span-2' : ''
               }`}
             >
@@ -334,18 +334,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* General & Permissions */}
-        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+        <section className="rounded-3xl glass-card p-5 space-y-4">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             تنظیمات عمومی و مجوز پیامک
           </h3>
 
-          <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-900/10 dark:border-white/10">
             <div>
               <div className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
                 <span>دسترسی اعلان‌های بانکی (Notification Access)</span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 وضعیت:{' '}
                 {smsPermission === 'granted'
                   ? 'اجازه داده شده'
@@ -357,27 +357,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onRequestSmsPermission}
-              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+              className="h-9 px-3.5 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 whitespace-nowrap"
             >
               تغییر مجوز
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-900/10 dark:border-white/10">
             <div>
               <div className="text-sm font-semibold text-slate-900 dark:text-white">
                 واحد نمایش مبالغ
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">تبدیل خودکار پیامک‌های ریالی</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">تبدیل خودکار پیامک‌های ریالی</div>
             </div>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <div className="flex items-center gap-1 p-1 glass-subtle rounded-xl">
               <button
                 type="button"
                 onClick={() => onChangeCurrency('toman')}
                 className={`h-8 px-3 rounded-lg text-xs font-semibold ${
                   displayCurrency === 'toman'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-500'
+                    ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 font-extrabold'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 تومان
@@ -387,8 +387,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() => onChangeCurrency('rial')}
                 className={`h-8 px-3 rounded-lg text-xs font-semibold ${
                   displayCurrency === 'rial'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-500'
+                    ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 font-extrabold'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 ریال
@@ -398,15 +398,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="flex items-center justify-between gap-3 py-2">
             <div>
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">ظاهر برنامه</div>
-              <div className="text-xs text-slate-500 mt-0.5">حالت روشن یا تاریک</div>
+              <div className="text-sm font-semibold text-slate-900 dark:text-white">ظاهر برنامه (شیشه‌ای)</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">حالت روشن یا تاریک دودی</div>
             </div>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <div className="flex items-center gap-1 p-1 glass-subtle rounded-xl">
               <button
                 type="button"
                 onClick={() => onChangeTheme('light')}
                 className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1 ${
-                  theme === 'light' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  theme === 'light'
+                    ? 'bg-teal-600 text-white font-extrabold'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" />
@@ -416,7 +418,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={() => onChangeTheme('dark')}
                 className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1 ${
-                  theme === 'dark' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500'
+                  theme === 'dark'
+                    ? 'bg-[#b4f434] text-slate-950 font-extrabold'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 <Moon className="w-3.5 h-3.5" />
@@ -429,11 +433,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Gold & USD Reference Rates */}
         <form
           onSubmit={handleRatesSave}
-          className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5"
+          className="glass-card rounded-3xl p-5 space-y-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Coins className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <Coins className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 نرخ مرجع طلا و دلار (alanchand.com)
               </h3>
@@ -464,7 +468,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setSyncingAlanchand(false);
                 }
               }}
-              className="h-8 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[11px] font-bold flex items-center gap-1.5"
+              className="h-8 px-3 rounded-xl glass-subtle text-teal-700 dark:text-[#b4f434] text-[11px] font-bold flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
             >
               <RefreshCw className={`w-3 h-3 ${syncingAlanchand ? 'animate-spin' : ''}`} />
               <span>{syncingAlanchand ? 'در حال دریافت...' : 'دریافت زنده'}</span>
@@ -472,41 +476,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-500 mb-1">هر دلار آمریکا (تومان)</label>
+              <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">هر دلار آمریکا (تومان)</label>
               <input
                 type="text"
                 inputMode="numeric"
                 dir="ltr"
                 value={usdRateInput}
                 onChange={(e) => setUsdRateInput(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold tabular-nums"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">هر گرم طلای ۱۸ عیار (تومان)</label>
+              <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">هر گرم طلای ۱۸ عیار (تومان)</label>
               <input
                 type="text"
                 inputMode="numeric"
                 dir="ltr"
                 value={goldRateInput}
                 onChange={(e) => setGoldRateInput(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold tabular-nums"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
               />
             </div>
           </div>
           <div className="flex items-center justify-between gap-2">
             {ratesSavedMsg ? (
-              <span className="text-xs text-teal-700 dark:text-teal-400 font-medium">
+              <span className="text-xs text-teal-700 dark:text-[#b4f434] font-medium">
                 {ratesSavedMsg}
               </span>
             ) : (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 همگام با alanchand.com + قابل ویرایش آفلاین
               </span>
             )}
             <button
               type="submit"
-              className="h-9 px-4 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 shrink-0"
+              className="h-9 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold hover:opacity-90 shrink-0 transition-opacity"
             >
               ذخیره نرخ‌ها
             </button>
@@ -514,30 +518,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
 
         {/* iPhone Automation & Smart Clipboard */}
-        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+        <section className="glass-card rounded-3xl p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <Smartphone className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               اتوماسیون پیامک آیفون (iOS Shortcuts) و کلیپ‌بورد
             </h3>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             برای کاربران آیفون بدون نیاز به دسترسی پیامک، با میانبر اپل یا کپی کردن پیامک بانکی تراکنش را در یک لحظه ثبت کنید.
           </p>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={onOpenIosGuide}
-              className="h-10 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold hover:bg-slate-800"
+              className="h-10 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold hover:opacity-90 transition-opacity"
             >
               راهنمای ۳ مرحله‌ای آیفون
             </button>
             <button
               type="button"
               onClick={onReadClipboardSms}
-              className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="h-10 rounded-xl glass-subtle text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
             >
-              <ClipboardPaste className="w-4 h-4 text-teal-600" />
+              <ClipboardPaste className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <span>خواندن از کلیپ‌بورد</span>
             </button>
           </div>
@@ -554,29 +558,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         />
 
         {/* Future Site & Ads Connection Config */}
-        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
+        <section className="glass-card rounded-3xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <Globe className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 حالت اجرا و اتصال آینده به سایت / تبلیغات
               </h3>
             </div>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {isNativeApk ? 'اپ اندروید' : 'وب / PWA'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+          <div className="grid grid-cols-2 gap-1.5 p-1 glass-subtle rounded-xl">
             <button
               type="button"
               onClick={() =>
                 onSaveConnection({ ...data.connection, mode: 'standalone' })
               }
-              className={`h-9 rounded-lg text-xs font-semibold ${
+              className={`h-9 rounded-lg text-xs font-semibold transition-all ${
                 data.connection.mode === 'standalone'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500'
+                  ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300'
               }`}
             >
               مستقل و آفلاین (فعلی)
@@ -586,10 +590,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() =>
                 onSaveConnection({ ...data.connection, mode: 'connected' })
               }
-              className={`h-9 rounded-lg text-xs font-semibold ${
+              className={`h-9 rounded-lg text-xs font-semibold transition-all ${
                 data.connection.mode === 'connected'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500'
+                  ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300'
               }`}
             >
               متصل به سایت
@@ -604,7 +608,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={siteUrl}
                 onChange={(e) => setSiteUrl(e.target.value)}
                 placeholder="https://your-domain.com"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               />
               <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                 <span>نمایش جایگاه تبلیغات در نسخه متصل</span>
@@ -626,7 +630,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() =>
                   onSaveConnection({ ...data.connection, siteUrl: siteUrl.trim() })
                 }
-                className="h-9 px-4 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-semibold"
+                className="h-9 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold"
               >
                 ذخیره آدرس سرور
               </button>
@@ -635,9 +639,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* PWA Install & Backup */}
-        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+        <section className="glass-card rounded-3xl p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <Smartphone className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               نصب PWA و بکاپ‌گیری اطلاعات
             </h3>
@@ -650,17 +654,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onDownloadBackup();
                 setBackupMessage('فایل پشتیبان با موفقیت دانلود شد.');
               }}
-              className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="h-10 rounded-xl glass-subtle text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
             >
-              <Download className="w-4 h-4 text-teal-600" />
+              <Download className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <span>دانلود بکاپ (JSON)</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="h-10 rounded-xl glass-subtle text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
             >
-              <Upload className="w-4 h-4 text-teal-600" />
+              <Upload className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <span>بازیابی بکاپ</span>
             </button>
             <input
@@ -672,10 +676,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
           {backupMessage && (
-            <p className="text-xs text-teal-700 dark:text-teal-400 font-medium">{backupMessage}</p>
+            <p className="text-xs text-teal-700 dark:text-[#b4f434] font-medium">{backupMessage}</p>
           )}
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <div className="pt-2.5 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
             {!confirmReset ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
@@ -694,14 +698,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onLoadSampleData();
                       setBackupMessage('داده‌های نمونه آزمایشی بارگذاری شد.');
                     }}
-                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 font-medium hover:underline"
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-[#b4f434] font-medium hover:underline"
                   >
                     بارگذاری داده‌های نمونه آزمایشی
                   </button>
                 )}
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 p-3 rounded-xl">
+              <div className="flex items-center justify-between gap-2 bg-rose-500/15 border border-rose-500/30 p-3 rounded-xl">
                 <span className="text-xs text-rose-800 dark:text-rose-200">
                   مطمئن هستید؟ تمام اطلاعات فعلی پاک شده و تنظیمات اولیه خام باز می‌شود.
                 </span>
@@ -709,7 +713,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmReset(false)}
-                    className="h-8 px-3 rounded-lg bg-white dark:bg-slate-800 text-xs"
+                    className="h-8 px-3 rounded-lg glass-subtle text-xs text-slate-800 dark:text-slate-200"
                   >
                     لغو
                   </button>
@@ -730,7 +734,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* Categories Manager */}
-        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+        <section className="glass-card rounded-3xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             مدیریت موضوعات (بابت‌های درآمد و هزینه)
           </h3>
@@ -741,28 +745,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               placeholder="نام موضوع جدید (مثلاً شهریه کلاس)"
-              className="flex-1 min-w-[160px] h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              className="flex-1 min-w-[160px] h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               required
             />
             <select
               value={newCatType}
               onChange={(e) => setNewCatType(e.target.value as typeof newCatType)}
-              className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
+              className="h-10 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-white"
             >
-              <option value="expense">هزینه</option>
-              <option value="income">درآمد</option>
-              <option value="both">هر دو</option>
+              <option value="expense" className="dark:bg-slate-900">هزینه</option>
+              <option value="income" className="dark:bg-slate-900">درآمد</option>
+              <option value="both" className="dark:bg-slate-900">هر دو</option>
             </select>
             <button
               type="submit"
-              className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 flex items-center gap-1"
+              className="h-10 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold hover:opacity-90 flex items-center gap-1 transition-opacity"
             >
               <Plus className="w-4 h-4" />
               <span>افزودن</span>
             </button>
           </form>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[300px] overflow-y-auto">
+          <div className="divide-y divide-slate-900/10 dark:divide-white/10 max-h-[300px] overflow-y-auto">
             {categories.map((cat) => (
               <div
                 key={cat.id}
@@ -770,14 +774,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <div>
                   <span className="font-semibold text-slate-900 dark:text-white">{cat.name}</span>
-                  <span className="text-slate-400 mr-2">
+                  <span className="text-slate-500 dark:text-slate-400 mr-2">
                     ({cat.type === 'income' ? 'درآمد' : cat.type === 'expense' ? 'هزینه' : 'هر دو'})
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onDeleteCategory(cat.id)}
-                  className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-500/15 transition-colors"
                   title="حذف دسته"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -788,11 +792,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* Whisper-Quiet Optional ERP Link (Only Expands When Explicitly Clicked) */}
-        <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/50 px-4 py-3 space-y-3">
+        <div className="glass-subtle rounded-2xl px-4 py-3 space-y-3">
           <button
             type="button"
             onClick={() => setShowQuietErp((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            className="w-full flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             <span>نسخه سازمانی و انبار جامع شرکتی (ERP) — اطلاعات بیشتر</span>
             {showQuietErp ? (
@@ -803,13 +807,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
 
           {showQuietErp && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <div className="pt-2.5 border-t border-slate-900/10 dark:border-white/10 space-y-3">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 در صورت نیاز به نرم‌افزار جامع چندکاربره حسابداری، انبار، خزانه‌داری و سامانه مودیان برای شرکت خود، شماره تماس را بگذارید تا دمو اختصاصی هماهنگ شود.
               </p>
 
               {erpSent ? (
-                <div className="flex items-center gap-2 text-xs text-teal-700 dark:text-teal-400 font-semibold">
+                <div className="flex items-center gap-2 text-xs text-teal-700 dark:text-[#b4f434] font-semibold">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>درخواست شما ثبت شد.</span>
                 </div>
@@ -834,7 +838,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={erpCompany}
                     onChange={(e) => setErpCompany(e.target.value)}
                     placeholder="نام مجموعه (اختیاری)"
-                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    className="h-9 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                   />
                   <input
                     type="tel"
@@ -842,7 +846,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={erpPhone}
                     onChange={(e) => setErpPhone(e.target.value)}
                     placeholder="0912... (شماره تماس)"
-                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                    className="h-9 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                     required
                   />
                   <input
@@ -850,12 +854,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     value={erpNote}
                     onChange={(e) => setErpNote(e.target.value)}
                     placeholder="نیاز اصلی (مثلاً انبار، تولید، خزانه)"
-                    className="sm:col-span-2 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    className="sm:col-span-2 h-9 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                   />
                   <div className="sm:col-span-2 flex justify-end">
                     <button
                       type="submit"
-                      className="h-9 px-4 rounded-xl bg-slate-800 dark:bg-teal-600 text-white text-xs font-semibold hover:bg-slate-900 flex items-center gap-1.5"
+                      className="h-9 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>ثبت درخواست دمو</span>

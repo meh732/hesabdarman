@@ -12,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Sun,
   Trash2,
   User,
@@ -406,9 +405,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   return (
-    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-[0_12px_40px_-12px_rgba(15,23,42,0.12)] overflow-hidden">
+    <div className="rounded-3xl glass-panel overflow-hidden">
       {/* Top Banner */}
-      <div className="bg-gradient-to-l from-emerald-950 via-teal-900 to-slate-900 text-white p-5 sm:p-6">
+      <div className="bg-gradient-to-l from-emerald-950/90 via-teal-900/90 to-slate-900/90 backdrop-blur-xl text-white p-5 sm:p-6 border-b border-white/10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
@@ -417,8 +416,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               className="w-12 h-12 rounded-2xl shadow-lg ring-2 ring-white/15 shrink-0"
             />
             <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 bg-white/10 px-2.5 py-0.5 rounded-lg mb-1">
-                <Sparkles className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#b4f434] bg-white/10 px-2.5 py-0.5 rounded-lg mb-1">
+                <Wallet className="w-3.5 h-3.5" />
                 <span>راه‌اندازی اولیه (دیتابیس خام و آماده)</span>
               </div>
               <h2 className="text-base sm:text-lg font-extrabold tracking-tight">
@@ -453,7 +452,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 onClick={() => setStep(item.num as 1 | 2 | 3 | 4)}
                 className={`h-9 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-all truncate ${
                   active
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    ? 'bg-[#b4f434] text-slate-950 font-extrabold shadow-sm'
                     : done
                     ? 'bg-teal-500/30 text-teal-100'
                     : 'bg-white/10 text-slate-300 hover:bg-white/15'
@@ -472,7 +471,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         {step === 1 && (
           <div className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-teal-500/15 dark:bg-[#b4f434]/15 text-teal-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
                 <UserCheck className="w-5 h-5" />
               </div>
               <div>
@@ -495,7 +494,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="مثلاً علی رضایی"
-                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs"
+                  className="w-full h-11 px-3.5 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
                 />
               </div>
               <div>
@@ -507,7 +506,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder="مثلاً بازرگانی پارس"
-                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs"
+                  className="w-full h-11 px-3.5 rounded-2xl glass-input text-xs text-slate-900 dark:text-white"
                 />
               </div>
               <div>
@@ -520,26 +519,26 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0912..."
-                  className="w-full h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs tabular-nums"
+                  className="w-full h-11 px-3.5 rounded-2xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 flex items-center justify-between">
+              <div className="rounded-2xl glass-card p-3.5 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white">
                     واحد نمایش مبالغ
                   </div>
-                  <div className="text-[11px] text-slate-500">تبدیل خودکار پیامک‌های ریالی</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">تبدیل خودکار پیامک‌های ریالی</div>
                 </div>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <div className="flex items-center gap-1 p-1 glass-subtle rounded-xl">
                   <button
                     type="button"
                     onClick={() => setCurrency('toman')}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold ${
+                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-all ${
                       currency === 'toman'
-                        ? 'bg-teal-600 text-white'
+                        ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -548,9 +547,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   <button
                     type="button"
                     onClick={() => setCurrency('rial')}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold ${
+                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-all ${
                       currency === 'rial'
-                        ? 'bg-teal-600 text-white'
+                        ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -559,22 +558,22 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 flex items-center justify-between">
+              <div className="rounded-2xl glass-card p-3.5 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white">پوسته برنامه</div>
-                  <div className="text-[11px] text-slate-500">حالت روز یا شب</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">حالت روز یا شب</div>
                 </div>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <div className="flex items-center gap-1 p-1 glass-subtle rounded-xl">
                   <button
                     type="button"
                     onClick={() => {
                       setTheme('light');
                       onChangeThemePreview('light');
                     }}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1 ${
+                    className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
                       theme === 'light'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500'
+                        ? 'glass-card text-slate-900'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <Sun className="w-3.5 h-3.5" />
@@ -586,10 +585,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       setTheme('dark');
                       onChangeThemePreview('dark');
                     }}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1 ${
+                    className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
                       theme === 'dark'
-                        ? 'bg-slate-900 text-white shadow-xs'
-                        : 'text-slate-500'
+                        ? 'bg-slate-900 text-[#b4f434] shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <Moon className="w-3.5 h-3.5" />
@@ -604,7 +603,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         {step === 2 && (
           <div className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-teal-500/15 dark:bg-[#b4f434]/15 text-teal-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
@@ -618,12 +617,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             </div>
 
             {/* Auto-Detect & Sample SMS Pattern Helper Bar */}
-            <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-800/70 p-3 space-y-2.5">
+            <div className="rounded-2xl bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/25 dark:border-[#b4f434]/25 backdrop-blur-md p-3 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleStep2AutoDetectFromSms}
-                  className="h-9 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  className="h-9 px-3 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-opacity hover:opacity-95"
                 >
                   <Inbox className="w-3.5 h-3.5" />
                   <span>تشخیص خودکار از پیامک گوشی</span>
@@ -631,21 +630,21 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowSampleSmsExtractor((v) => !v)}
-                  className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center gap-1.5"
+                  className="h-9 px-3 rounded-xl glass-card text-teal-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5"
                 >
-                  <Wand2 className="w-3.5 h-3.5" />
+                  <Wand2 className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
                   <span>تشخیص سرشماره و الگو از پیامک نمونه</span>
                 </button>
               </div>
 
               {step2Status && (
-                <div className="text-[11px] font-semibold text-teal-900 dark:text-teal-200">
+                <div className="text-[11px] font-semibold text-teal-900 dark:text-slate-200">
                   {step2Status}
                 </div>
               )}
 
               {showSampleSmsExtractor && (
-                <div className="space-y-2 pt-2 border-t border-teal-200/70 dark:border-teal-800/60">
+                <div className="space-y-2 pt-2 border-t border-teal-500/20 dark:border-[#b4f434]/20">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
                       type="text"
@@ -653,12 +652,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       value={sampleSender}
                       onChange={(e) => setSampleSender(e.target.value)}
                       placeholder="سرشماره پیامک (اختیاری)"
-                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      className="h-9 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
                       onClick={handleExtractFromSampleSms}
-                      className="sm:col-span-2 h-9 px-3 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                      className="sm:col-span-2 h-9 px-3 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5"
                     >
                       <MessageSquareText className="w-3.5 h-3.5" />
                       <span>افزودن خودکار بانک و الگوی پیامک زیر به لیست</span>
@@ -669,7 +668,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     value={sampleSmsText}
                     onChange={(e) => setSampleSmsText(e.target.value)}
                     placeholder="متن یک پیامک بانکی را بچسبانید تا بانک، سرشماره، شماره حساب و الگو حدودی تشخیص داده شود..."
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
+                    className="w-full p-2.5 rounded-xl glass-input text-xs leading-relaxed text-slate-900 dark:text-white"
                   />
                 </div>
               )}
@@ -686,8 +685,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     onClick={() => togglePresetBank(preset.id)}
                     className={`h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
                       selected
-                        ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-                        : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-500'
+                        ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 border-transparent font-extrabold shadow-xs'
+                        : 'glass-subtle text-slate-700 dark:text-slate-200 hover:border-teal-500/50 dark:hover:border-[#b4f434]/50'
                     }`}
                   >
                     {preset.isCash ? (
@@ -704,7 +703,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
             {/* Selected Banks List: Editable Holder Name, Sender Headcode, Unit, Account, Balance & Pattern */}
             {draftBanks.length > 0 && (
-              <div className="space-y-3 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-3 sm:p-3.5">
+              <div className="space-y-3 rounded-2xl glass-subtle p-3 sm:p-3.5">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   اصلاح مشخصات، صاحب حساب، سرشماره و الگوی پیامک بانک‌های انتخاب‌شده:
                 </div>
@@ -718,7 +717,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   return (
                     <div
                       key={b.id}
-                      className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2.5"
+                      className="glass-card p-3 rounded-xl space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -730,7 +729,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                             type="text"
                             value={b.name}
                             onChange={(e) => updateDraftBankField(b.id, 'name', e.target.value)}
-                            className="w-full h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white"
+                            className="w-full h-8 px-2 rounded-lg glass-input text-xs font-bold text-slate-900 dark:text-white"
                           />
                         </div>
                         <button
@@ -754,7 +753,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                               updateDraftBankField(b.id, 'accountHolderName', e.target.value)
                             }
                             placeholder="نام صاحب حساب"
-                            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+                            className="w-full h-9 px-2.5 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
                           />
                           <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
                         </div>
@@ -768,7 +767,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                               updateDraftBankField(b.id, 'senderIdentifier', e.target.value)
                             }
                             placeholder="سرشماره پیامک (مثلاً RefahBank)"
-                            className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
+                            className="w-full h-9 px-2.5 rounded-lg glass-input text-xs font-mono text-slate-900 dark:text-white"
                           />
                         )}
 
@@ -780,7 +779,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           value={b.isCash ? 'نقد' : b.cardLast4}
                           onChange={(e) => updateDraftBankField(b.id, 'cardLast4', e.target.value)}
                           placeholder="۴ رقم آخر کارت"
-                          className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs tabular-nums text-center"
+                          className="w-full h-9 px-2.5 rounded-lg glass-input text-xs tabular-nums text-center text-slate-900 dark:text-white"
                         />
 
                         <input
@@ -792,13 +791,13 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                             updateDraftBankField(b.id, 'initialBalance', e.target.value)
                           }
                           placeholder={`موجودی اولیه (${currency === 'rial' ? 'ریال' : 'تومان'})`}
-                          className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs tabular-nums"
+                          className="w-full h-9 px-2.5 rounded-lg glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                         />
                       </div>
 
                       {!b.isCash && (
                         <details className="text-[11px]">
-                          <summary className="cursor-pointer font-bold text-teal-700 dark:text-teal-400">
+                          <summary className="cursor-pointer font-bold text-teal-700 dark:text-[#b4f434]">
                             تنظیمات شماره حساب، واحد پیامک ({b.smsUnit === 'rial' ? 'ریال' : 'تومان'}) و الگو
                           </summary>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
@@ -810,17 +809,17 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                                 updateDraftBankField(b.id, 'accountNumber', e.target.value)
                               }
                               placeholder="شماره‌حساب (اختیاری)"
-                              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px] font-mono"
+                              className="h-8 px-2.5 rounded-lg glass-input text-[11px] font-mono text-slate-900 dark:text-white"
                             />
                             <select
                               value={b.smsUnit}
                               onChange={(e) =>
                                 updateDraftBankField(b.id, 'smsUnit', e.target.value)
                               }
-                              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px] font-bold"
+                              className="h-8 px-2 rounded-lg glass-input text-[11px] font-bold text-slate-900 dark:text-white"
                             >
-                              <option value="rial">واحد پیامک: ریال</option>
-                              <option value="toman">واحد پیامک: تومان</option>
+                              <option value="rial" className="dark:bg-slate-900">واحد پیامک: ریال</option>
+                              <option value="toman" className="dark:bg-slate-900">واحد پیامک: تومان</option>
                             </select>
                             <input
                               type="text"
@@ -829,7 +828,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                                 updateDraftBankField(b.id, 'depositKeywordsText', e.target.value)
                               }
                               placeholder="کلیدواژه واریز"
-                              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
+                              className="h-8 px-2.5 rounded-lg glass-input text-[11px] text-slate-900 dark:text-white"
                             />
                             <input
                               type="text"
@@ -838,7 +837,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                                 updateDraftBankField(b.id, 'withdrawalKeywordsText', e.target.value)
                               }
                               placeholder="کلیدواژه برداشت"
-                              className="sm:col-span-3 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[11px]"
+                              className="sm:col-span-3 h-8 px-2.5 rounded-lg glass-input text-[11px] text-slate-900 dark:text-white"
                             />
                           </div>
                         </details>
@@ -859,14 +858,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 value={customBankName}
                 onChange={(e) => setCustomBankName(e.target.value)}
                 placeholder="نام بانک دلخواه دیگر..."
-                className="sm:col-span-3 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="sm:col-span-3 h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               />
               <input
                 type="text"
                 value={customHolderName}
                 onChange={(e) => setCustomHolderName(e.target.value)}
                 placeholder="نام صاحب حساب"
-                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                className="sm:col-span-2 h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
               />
               <input
                 type="text"
@@ -874,7 +873,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 value={customSender}
                 onChange={(e) => setCustomSender(e.target.value)}
                 placeholder="سرشماره پیامک"
-                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
+                className="sm:col-span-2 h-10 px-3 rounded-xl glass-input text-xs font-mono text-slate-900 dark:text-white"
               />
               <input
                 type="text"
@@ -883,7 +882,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 value={customCard4}
                 onChange={(e) => setCustomCard4(e.target.value)}
                 placeholder="۴ رقم کارت"
-                className="sm:col-span-1 h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums text-center"
+                className="sm:col-span-1 h-10 px-2 rounded-xl glass-input text-xs tabular-nums text-center text-slate-900 dark:text-white"
               />
               <input
                 type="text"
@@ -892,11 +891,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 value={customBalance}
                 onChange={(e) => setCustomBalance(e.target.value)}
                 placeholder="موجودی اولیه"
-                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+                className="sm:col-span-2 h-10 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
               />
               <button
                 type="submit"
-                className="sm:col-span-2 h-10 px-3 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-950/40 flex items-center justify-center gap-1"
+                className="sm:col-span-2 h-10 px-3 rounded-xl border border-teal-500/40 dark:border-[#b4f434]/40 text-teal-700 dark:text-[#b4f434] glass-subtle text-xs font-bold hover:opacity-90 flex items-center justify-center gap-1"
               >
                 <Plus className="w-4 h-4" />
                 <span>افزودن</span>
@@ -909,7 +908,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                   <Coins className="w-5 h-5" />
                 </div>
                 <div>
@@ -917,7 +916,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     گام سوم: نرخ روز طلا، سکه و دلار (متصل به alanchand.com)
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    نرخ‌های زیر به صورت خودکار و مستقیم از سایت <strong className="text-teal-700 dark:text-teal-300">alanchand.com</strong> دریافت شده‌اند و هر زمان قابل بروزرسانی هستند.
+                    نرخ‌های زیر به صورت خودکار و مستقیم از سایت <strong className="text-teal-700 dark:text-[#b4f434]">alanchand.com</strong> دریافت شده‌اند و هر زمان قابل بروزرسانی هستند.
                   </p>
                 </div>
               </div>
@@ -926,7 +925,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 type="button"
                 onClick={() => void syncFromAlanchand()}
                 disabled={syncingAlanchand}
-                className="h-9 px-3.5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-60 flex items-center gap-1.5 shrink-0"
+                className="h-9 px-3.5 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-90 disabled:opacity-60 flex items-center gap-1.5 shrink-0 transition-opacity"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncingAlanchand ? 'animate-spin' : ''}`} />
                 <span>{syncingAlanchand ? 'در حال دریافت...' : 'بروزرسانی از الان‌چند'}</span>
@@ -934,7 +933,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             </div>
 
             {alanchandStatus && (
-              <div className="rounded-2xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/70 px-3.5 py-2 text-xs text-teal-800 dark:text-teal-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-2xl bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/30 dark:border-[#b4f434]/30 backdrop-blur-md px-3.5 py-2 text-xs text-teal-800 dark:text-[#b4f434] flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{alanchandStatus}</span>
                 {mesghalPreview > 0 && (
                   <span className="tabular-nums text-[11px]">
@@ -946,7 +945,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs text-slate-500 mb-1">
+                <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
                   هر گرم طلای ۱۸ عیار (تومان)
                 </label>
                 <input
@@ -955,15 +954,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   dir="ltr"
                   value={gold18kInput}
                   onChange={(e) => setGold18kInput(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                 />
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {formatCurrency(parseNum(gold18kInput, 0), 'toman')}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">
+                <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
                   هر گرم طلای آب‌شده (تومان)
                 </label>
                 <input
@@ -972,69 +971,69 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   dir="ltr"
                   value={meltedInput}
                   onChange={(e) => setMeltedInput(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                 />
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {formatCurrency(parseNum(meltedInput, 0), 'toman')}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">هر دلار آمریکا (تومان)</label>
+                <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">هر دلار آمریکا (تومان)</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   dir="ltr"
                   value={usdInput}
                   onChange={(e) => setUsdInput(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                 />
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {formatCurrency(parseNum(usdInput, 0), 'toman')}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">سکه تمام امامی (تومان)</label>
+                <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">سکه تمام امامی (تومان)</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   dir="ltr"
                   value={emamiInput}
                   onChange={(e) => setEmamiInput(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                 />
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {formatCurrency(parseNum(emamiInput, 0), 'toman')}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">نیم‌سکه (تومان)</label>
+                <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">نیم‌سکه (تومان)</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   dir="ltr"
                   value={halfInput}
                   onChange={(e) => setHalfInput(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                 />
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {formatCurrency(parseNum(halfInput, 0), 'toman')}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">ربع سکه (تومان)</label>
+                <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">ربع سکه (تومان)</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   dir="ltr"
                   value={quarterInput}
                   onChange={(e) => setQuarterInput(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold tabular-nums"
+                  className="w-full h-10 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
                 />
-                <div className="text-[11px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {formatCurrency(parseNum(quarterInput, 0), 'toman')}
                 </div>
               </div>
@@ -1045,7 +1044,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         {step === 4 && (
           <div className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-teal-500/15 dark:bg-[#b4f434]/15 border border-teal-500/25 dark:border-[#b4f434]/25 text-teal-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
                 <BellRing className="w-5 h-5" />
               </div>
               <div>
@@ -1058,7 +1057,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               </div>
             </div>
 
-            <div className="space-y-3 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-4 text-xs">
+            <div className="space-y-3 rounded-2xl glass-subtle p-4 text-xs">
               <label className="flex items-center justify-between gap-3 cursor-pointer">
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
                   یادآور شبانه ثبت هزینه‌ها و اسناد روزانه
@@ -1069,18 +1068,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     dir="ltr"
                     value={reminderTime}
                     onChange={(e) => setReminderTime(e.target.value)}
-                    className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs tabular-nums"
+                    className="h-8 px-2 rounded-lg glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   />
                   <input
                     type="checkbox"
                     checked={reminderEnabled}
                     onChange={(e) => setReminderEnabled(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-teal-600"
+                    className="w-4 h-4 rounded border-slate-400/50 text-teal-600 dark:accent-[#b4f434]"
                   />
                 </div>
               </label>
 
-              <label className="flex items-center justify-between gap-3 cursor-pointer pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <label className="flex items-center justify-between gap-3 cursor-pointer pt-2.5 border-t border-slate-900/10 dark:border-white/10">
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
                   نوتیفیکیشن هشدار ۳ روز قبل از سررسید چک صیادی، اقساط تسهیلات و ال‌سی (LC)
                 </span>
@@ -1088,11 +1087,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   type="checkbox"
                   checked={notifyOnObligations}
                   onChange={(e) => setNotifyOnObligations(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-teal-600"
+                  className="w-4 h-4 rounded border-slate-400/50 text-teal-600 dark:accent-[#b4f434]"
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-3 cursor-pointer pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <label className="flex items-center justify-between gap-3 cursor-pointer pt-2.5 border-t border-slate-900/10 dark:border-white/10">
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
                   اعلان فوری هنگام دریافت پیامک واریز و برداشت بانکی
                 </span>
@@ -1100,20 +1099,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   type="checkbox"
                   checked={notifyOnSms}
                   onChange={(e) => setNotifyOnSms(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-teal-600"
+                  className="w-4 h-4 rounded border-slate-400/50 text-teal-600 dark:accent-[#b4f434]"
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-3 cursor-pointer pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <label className="flex items-center justify-between gap-3 cursor-pointer pt-2.5 border-t border-slate-900/10 dark:border-white/10">
                 <span className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                  <ShieldCheck className="w-4 h-4 text-teal-600" />
+                  <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
                   <span>درخواست مجوز پیامک‌خوان خودکار بانکی (مخصوص اندروید)</span>
                 </span>
                 <input
                   type="checkbox"
                   checked={wantSmsPerm}
                   onChange={(e) => setWantSmsPerm(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-teal-600"
+                  className="w-4 h-4 rounded border-slate-400/50 text-teal-600 dark:accent-[#b4f434]"
                 />
               </label>
             </div>
@@ -1121,19 +1120,19 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         )}
 
         {/* Navigation Footer: Configure / Next OR Skip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-900/10 dark:border-white/10">
           <div>
             {step > 1 ? (
               <button
                 type="button"
                 onClick={() => setStep((s) => Math.max(1, s - 1) as 1 | 2 | 3 | 4)}
-                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1"
+                className="h-10 px-4 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:opacity-85 flex items-center gap-1 transition-opacity"
               >
                 <ChevronRight className="w-4 h-4" />
                 <span>مرحله قبل</span>
               </button>
             ) : (
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 گام {toPersianDigits(step)} از {toPersianDigits(4)}
               </span>
             )}
@@ -1145,14 +1144,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.min(4, s + 1) as 1 | 2 | 3 | 4)}
-                  className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="h-10 px-4 rounded-xl glass-subtle text-xs font-bold text-slate-600 dark:text-slate-300 hover:opacity-85 transition-opacity"
                 >
                   رد کردن این مرحله
                 </button>
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.min(4, s + 1) as 1 | 2 | 3 | 4)}
-                  className="h-10 px-5 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 flex items-center gap-1"
+                  className="h-10 px-5 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-90 flex items-center gap-1 shadow-md transition-opacity"
                 >
                   <span>تایید و مرحله بعد</span>
                   <ChevronLeft className="w-4 h-4" />
@@ -1163,14 +1162,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 <button
                   type="button"
                   onClick={() => finalizeOnboarding(true)}
-                  className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="h-10 px-4 rounded-xl glass-subtle text-xs font-bold text-slate-600 dark:text-slate-300 hover:opacity-85 transition-opacity"
                 >
                   رد کردن و ورود
                 </button>
                 <button
                   type="button"
                   onClick={() => finalizeOnboarding(false)}
-                  className="h-10 px-6 rounded-xl bg-teal-600 text-white text-xs font-extrabold hover:bg-teal-700 shadow-[0_6px_18px_-6px_rgba(13,148,136,0.55)] flex items-center gap-1.5"
+                  className="h-10 px-6 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-90 shadow-lg flex items-center gap-1.5 transition-opacity"
                 >
                   <Check className="w-4 h-4" />
                   <span>ذخیره تنظیمات و شروع کار</span>

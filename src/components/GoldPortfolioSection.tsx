@@ -212,60 +212,60 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
   return (
     <div className="space-y-5">
       {/* Focal Portfolio Hero Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white p-5 sm:p-6 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] space-y-5">
+      <div className="relative overflow-hidden rounded-[28px] glass-panel p-5 sm:p-6 space-y-5">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-16 w-64 h-64 rounded-full bg-teal-500/20 blur-3xl"
+          className="pointer-events-none absolute -top-24 -left-16 w-64 h-64 rounded-full bg-teal-500/20 dark:bg-[#b4f434]/15 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -right-12 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -right-12 w-56 h-56 rounded-full bg-amber-500/15 blur-3xl"
         />
 
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-xs text-slate-400 font-medium">
+            <div className="text-xs text-slate-600 dark:text-slate-300/80 font-medium">
               ارزش روز کل پرتفوی طلا، سکه و ارز
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight mt-1.5">
+            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-1.5">
               {formatCurrency(summary.totalCurrentValue, displayCurrency)}
             </div>
-            <div className="text-xs text-slate-300 mt-1.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>
                 معادل{' '}
-                <strong className="text-amber-300 font-bold">
+                <strong className="text-amber-600 dark:text-amber-300 font-bold">
                   {toPersianDigits(summary.totalGoldEquivalentGrams.toLocaleString('en-US'))} گرم
                 </strong>{' '}
                 طلای ۱۸ عیار
               </span>
-              <span className="text-slate-600">·</span>
+              <span className="opacity-40">·</span>
               <span>
                 طلای ۱۸ عیار:{' '}
                 {toPersianDigits((rates.gold18k || 0).toLocaleString('en-US'))} ت
               </span>
               {mesghalLive > 0 && (
                 <>
-                  <span className="text-slate-600">·</span>
+                  <span className="opacity-40">·</span>
                   <span>
                     مثقال آب‌شده: {toPersianDigits(mesghalLive.toLocaleString('en-US'))} ت
                   </span>
                 </>
               )}
-              <span className="text-slate-600">·</span>
-              <span className="text-emerald-300 font-bold">
+              <span className="opacity-40">·</span>
+              <span className="text-emerald-700 dark:text-emerald-300 font-bold">
                 دلار: {toPersianDigits((rates.usd || 0).toLocaleString('en-US'))} ت
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="text-blue-300 font-bold">
+              <span className="opacity-40">·</span>
+              <span className="text-blue-700 dark:text-blue-300 font-bold">
                 یورو: {toPersianDigits((rates.eur || 0).toLocaleString('en-US'))} ت
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="text-purple-300 font-bold">
+              <span className="opacity-40">·</span>
+              <span className="text-purple-700 dark:text-purple-300 font-bold">
                 درهم: {toPersianDigits((rates.aed || 0).toLocaleString('en-US'))} ت
               </span>
             </div>
             {liveStatusLabel && (
-              <div className="text-[11px] text-teal-300 font-semibold mt-1">
+              <div className="text-[11px] text-teal-700 dark:text-[#b4f434] font-semibold mt-1">
                 {liveStatusLabel}
               </div>
             )}
@@ -276,7 +276,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               type="button"
               onClick={() => void handleFetchFromAlanchand()}
               disabled={syncingLive}
-              className="h-10 px-3.5 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-sm"
+              className="h-10 px-3.5 rounded-2xl bg-teal-600 dark:bg-[#b4f434] hover:opacity-95 text-white dark:text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-all disabled:opacity-60 shadow-sm"
               title="دریافت مستقیم نرخ طلا، سکه و دلار از سایت الان‌چند (alanchand.com)"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncingLive ? 'animate-spin' : ''}`} />
@@ -286,7 +286,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             <button
               type="button"
               onClick={openRatesEditor}
-              className="h-10 px-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition-colors"
+              className="h-10 px-3.5 rounded-2xl glass-subtle hover:bg-black/5 dark:hover:bg-white/10 text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5 transition-colors"
             >
               {showRatesEditor ? <X className="w-4 h-4" /> : <Edit3 className="w-3.5 h-3.5" />}
               <span>{showRatesEditor ? 'بستن' : 'ویرایش دستی'}</span>
@@ -295,19 +295,19 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
         </div>
 
         {/* 3 Clean P&L Metrics */}
-        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-white/10">
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-900/10 dark:border-white/10">
           <div>
-            <div className="text-[11px] text-slate-400">بهای تمام‌شده (سرمایه فعلی)</div>
-            <div className="text-sm sm:text-base font-bold text-slate-100 tabular-nums mt-1">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">بهای تمام‌شده (سرمایه فعلی)</div>
+            <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
               {formatCurrency(summary.totalCostBasis, displayCurrency)}
             </div>
           </div>
 
-          <div className="sm:border-r sm:border-white/10 sm:pr-4">
-            <div className="text-[11px] text-slate-400">سود / زیان باز (نسبت به نرخ روز)</div>
+          <div className="sm:border-r sm:border-slate-900/10 sm:dark:border-white/10 sm:pr-4">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">سود / زیان باز (نسبت به نرخ روز)</div>
             <div
               className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 flex items-center gap-1.5 ${
-                isTotalPositive ? 'text-emerald-300' : 'text-rose-300'
+                isTotalPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'
               }`}
             >
               {isTotalPositive ? (
@@ -326,11 +326,11 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             </div>
           </div>
 
-          <div className="sm:border-r sm:border-white/10 sm:pr-4">
-            <div className="text-[11px] text-slate-400">سود محقق‌شده (از فروش‌های قبلی)</div>
+          <div className="sm:border-r sm:border-slate-900/10 sm:dark:border-white/10 sm:pr-4">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">سود محقق‌شده (از فروش‌های قبلی)</div>
             <div
               className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 ${
-                summary.totalRealizedPnl >= 0 ? 'text-teal-300' : 'text-rose-300'
+                summary.totalRealizedPnl >= 0 ? 'text-teal-700 dark:text-[#b4f434]' : 'text-rose-700 dark:text-rose-300'
               }`}
             >
               {summary.totalRealizedPnl >= 0 ? '+' : '−'}{' '}
@@ -348,17 +348,17 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.18 }}
               onSubmit={handleSaveRates}
-              className="relative z-10 overflow-hidden pt-4 border-t border-white/10 space-y-3"
+              className="relative z-10 overflow-hidden pt-4 border-t border-slate-900/10 dark:border-white/10 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-teal-300">
+                <span className="text-xs font-bold text-teal-700 dark:text-[#b4f434]">
                   نرخ روز بازار (تومان) — سود و زیان پرتفوی بلافاصله محاسبه می‌شود
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {PORTFOLIO_ASSETS.map((asset) => (
                   <div key={asset.id}>
-                    <label className="block text-[10px] text-slate-300 mb-1 truncate">
+                    <label className="block text-[10px] text-slate-600 dark:text-slate-300 mb-1 truncate">
                       {asset.shortLabel} ({asset.unit})
                     </label>
                     <input
@@ -369,7 +369,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                       onChange={(e) =>
                         setDraftRates((prev) => ({ ...prev, [asset.id]: e.target.value }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white tabular-nums focus:border-teal-400 focus:outline-none"
+                      className="w-full h-9 px-2.5 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white tabular-nums"
                     />
                   </div>
                 ))}
@@ -378,13 +378,13 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowRatesEditor(false)}
-                  className="h-9 px-3.5 rounded-xl bg-white/10 text-xs font-semibold text-slate-200 hover:bg-white/15"
+                  className="h-9 px-3.5 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/15"
                 >
                   انصراف
                 </button>
                 <button
                   type="submit"
-                  className="h-9 px-4 rounded-xl bg-teal-500 text-slate-950 text-xs font-extrabold hover:bg-teal-400 flex items-center gap-1.5"
+                  className="h-9 px-4 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
                   <span>اعمال نرخ‌های روز</span>
@@ -398,20 +398,20 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
       {/* Allocation Donut + Active Holdings Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Donut Allocation Card */}
-        <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-5 space-y-4">
+        <div className="lg:col-span-5 rounded-3xl glass-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
               ترکیب سبد دارایی
             </h3>
-            <span className="text-xs text-slate-500 tabular-nums">
+            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {toPersianDigits(summary.activeHoldings.length)} دارایی فعال
             </span>
           </div>
 
           {summary.activeHoldings.length === 0 ? (
             <div className="py-10 text-center space-y-2">
-              <Coins className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-              <p className="text-xs text-slate-500">
+              <Coins className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 هنوز دارایی در پرتفوی ندارید. اولین خرید طلا، سکه یا دلار را ثبت کنید.
               </p>
             </div>
@@ -426,7 +426,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="15"
-                    className="text-slate-100 dark:text-slate-800"
+                    className="text-slate-900/10 dark:text-white/10"
                   />
                   {donutSegments.map((seg) => (
                     <circle
@@ -488,20 +488,20 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
         </div>
 
         {/* Detailed Per-Asset Holdings Table */}
-        <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="lg:col-span-7 rounded-3xl glass-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
               ریز دارایی‌ها، میانگین خرید و سود/زیان
             </h3>
-            <span className="text-[11px] text-slate-500">محاسبه میانگین موزون</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">محاسبه میانگین موزون</span>
           </div>
 
           {summary.activeHoldings.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
               موجودی فعالی ثبت نشده است.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-900/10 dark:divide-white/10">
               {summary.activeHoldings.map((row) => {
                 const pos = row.unrealizedPnl >= 0;
                 return (
@@ -532,7 +532,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 pt-2.5 sm:pt-0">
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 border-t sm:border-t-0 border-slate-900/10 dark:border-white/10 pt-2.5 sm:pt-0">
                       <div className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
                         {formatCurrency(row.currentValue, displayCurrency)}
                       </div>
@@ -549,7 +549,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                         {toPersianDigits(row.unrealizedPnlPct)}٪)
                       </div>
                       {row.realizedPnl !== 0 && (
-                        <div className="text-[10px] text-slate-500 tabular-nums">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
                           سود فروش‌های قبلی: {row.realizedPnl >= 0 ? '+' : '−'}
                           {formatCurrency(Math.abs(row.realizedPnl), displayCurrency)}
                         </div>
@@ -567,26 +567,26 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <form
           onSubmit={handleSubmitTrade}
-          className="lg:col-span-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-5 space-y-4 h-fit"
+          className="lg:col-span-5 rounded-3xl glass-card p-5 space-y-4 h-fit"
         >
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
               ثبت خرید یا فروش طلا و ارز
             </h3>
             {selectedHolding && selectedHolding.quantity > 0 && (
-              <span className="text-[11px] text-slate-500 tabular-nums">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                 موجودی فعلی: {formatQty(selectedHolding.quantity, selectedMeta.unit)}
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
+          <div className="grid grid-cols-2 gap-1.5 p-1 glass-subtle rounded-2xl">
             <button
               type="button"
               onClick={() => setSide('buy')}
               className={`h-10 rounded-xl text-xs font-bold transition-all ${
                 side === 'buy'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -597,7 +597,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               onClick={() => setSide('sell')}
               className={`h-10 rounded-xl text-xs font-bold transition-all ${
                 side === 'sell'
-                  ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
+                  ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -612,10 +612,10 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             <select
               value={assetType}
               onChange={(e) => handleAssetChange(e.target.value as PortfolioAssetType)}
-              className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-xs font-bold"
+              className="w-full h-11 px-3 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
             >
               {PORTFOLIO_ASSETS.map((a) => (
-                <option key={a.id} value={a.id}>
+                <option key={a.id} value={a.id} className="dark:bg-slate-900">
                   {a.label}
                 </option>
               ))}
@@ -634,7 +634,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                 value={quantityInput}
                 onChange={(e) => setQuantityInput(e.target.value)}
                 placeholder={selectedMeta.unit === 'گرم' ? '2.5' : '1'}
-                className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-bold tabular-nums"
+                className="w-full h-11 px-3 rounded-xl glass-input text-sm font-bold tabular-nums text-slate-900 dark:text-white"
                 required
               />
             </div>
@@ -649,7 +649,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                 dir="ltr"
                 value={unitPriceInput}
                 onChange={(e) => setUnitPriceInput(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-bold tabular-nums"
+                className="w-full h-11 px-3 rounded-xl glass-input text-sm font-bold tabular-nums text-slate-900 dark:text-white"
                 required
               />
             </div>
@@ -666,7 +666,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               value={feeInput}
               onChange={(e) => setFeeInput(e.target.value)}
               placeholder="0"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
+              className="w-full h-10 px-3 rounded-xl glass-input text-xs tabular-nums text-slate-900 dark:text-white"
             />
           </div>
 
@@ -692,10 +692,10 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               <select
                 value={bankId}
                 onChange={(e) => setBankId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                className="w-full h-10 px-3 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
               >
                 {banks.map((b) => (
-                  <option key={b.id} value={b.id}>
+                  <option key={b.id} value={b.id} className="dark:bg-slate-900">
                     {side === 'buy' ? 'برداشت از: ' : 'واریز به: '}
                     {b.name}
                   </option>
@@ -709,20 +709,20 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="توضیحات (مثلاً خرید از طلافروشی یا پس‌انداز ماهانه)"
-            className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+            className="w-full h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
           />
 
           {estimatedTradeTotal > 0 && (
-            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs">
+            <div className="pt-2.5 border-t border-slate-900/10 dark:border-white/10 space-y-1 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">ارزش خالص این معامله:</span>
+                <span className="text-slate-500 dark:text-slate-400">ارزش خالص این معامله:</span>
                 <span className="font-extrabold text-sm text-slate-900 dark:text-white tabular-nums">
                   {formatCurrency(estimatedTradeTotal, displayCurrency)}
                 </span>
               </div>
               {estimatedSellPnl !== null && (
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">سود/زیان برآوردی این فروش:</span>
+                  <span className="text-slate-500 dark:text-slate-400">سود/زیان برآوردی این فروش:</span>
                   <span
                     className={`font-bold tabular-nums ${
                       estimatedSellPnl >= 0
@@ -741,7 +741,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
           <button
             type="submit"
             disabled={parsedQty <= 0 || parsedUnitPrice <= 0}
-            className="w-full h-12 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-40 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+            className="w-full h-12 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 disabled:opacity-40 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>
@@ -751,8 +751,8 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
         </form>
 
         {/* Portfolio Trade History */}
-        <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="lg:col-span-7 rounded-3xl glass-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
               تاریخچه معاملات طلا، سکه و دلار
             </h3>
@@ -761,18 +761,18 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
               onChange={(e) =>
                 setHistoryFilter(e.target.value as 'all' | PortfolioAssetType)
               }
-              className="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold"
+              className="h-8 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
             >
-              <option value="all">همه دارایی‌ها ({toPersianDigits(trades.length)})</option>
+              <option value="all" className="dark:bg-slate-900">همه دارایی‌ها ({toPersianDigits(trades.length)})</option>
               {PORTFOLIO_ASSETS.map((a) => (
-                <option key={a.id} value={a.id}>
+                <option key={a.id} value={a.id} className="dark:bg-slate-900">
                   {a.shortLabel}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-slate-900/10 dark:divide-white/10">
             {filteredHistory.length === 0 ? (
               <div className="p-10 text-center text-xs text-slate-500">
                 هنوز معامله‌ای در این بخش ثبت نشده است.
@@ -791,14 +791,14 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                 return (
                   <div
                     key={tr.id}
-                    className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3"
+                    className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                           isBuy
-                            ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400'
-                            : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
                         }`}
                       >
                         {isBuy ? (
@@ -836,7 +836,7 @@ export const GoldPortfolioSection: React.FC<GoldPortfolioSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeletePortfolioTrade(tr.id)}
-                        className="min-h-[36px] min-w-[36px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center"
+                        className="min-h-[36px] min-w-[36px] rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 flex items-center justify-center"
                         title="حذف معامله"
                         aria-label="حذف معامله"
                       >

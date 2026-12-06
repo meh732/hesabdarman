@@ -81,6 +81,7 @@ interface DashboardViewProps {
   onOpenAddBank?: () => void;
   onEditBank?: (bank: BankAccount) => void;
   onOpenManualTx: () => void;
+  onOpenBankTransfer?: () => void;
   onOpenVoiceModal: () => void;
   onOpenReceiptModal: () => void;
   onOpenAccountantModal: () => void;
@@ -125,6 +126,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAddBank,
   onEditBank,
   onOpenManualTx,
+  onOpenBankTransfer,
   onOpenVoiceModal,
   onOpenReceiptModal,
   onOpenAccountantModal,
@@ -313,7 +315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {/* Personal vs Company Scope Switcher */}
-            <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl">
+            <div className="flex items-center gap-1 p-1 glass-card rounded-2xl">
               {(
                 [
                   { id: 'all', label: 'همه' },
@@ -327,8 +329,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => setScopeFilter(item.id)}
                   className={`h-8 px-3 rounded-xl text-xs font-bold transition-all ${
                     scopeFilter === item.id
-                      ? 'bg-slate-900 dark:bg-teal-600 text-white'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -336,12 +338,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
 
+            {onOpenBankTransfer && banks.length >= 2 && (
+              <button
+                type="button"
+                onClick={onOpenBankTransfer}
+                className="hidden sm:flex h-10 px-3.5 rounded-2xl glass-card text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
+                <span>انتقال بین بانک‌ها</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onDownloadBackup}
-              className="hidden sm:flex h-10 px-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_1px_6px_-2px_rgba(15,23,42,0.05)] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="hidden md:flex h-10 px-3.5 rounded-2xl glass-card text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              <Download className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
               <span>بکاپ فوری</span>
             </button>
           </div>
@@ -349,23 +362,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Hero Balance Card (with Inflation Gold/USD Switcher) + Today Pulse & Smart Entry Tiles */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-6 relative overflow-hidden rounded-3xl bg-slate-900 text-white p-6 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] flex flex-col justify-between min-h-[232px]">
+        <div className="lg:col-span-6 relative overflow-hidden rounded-[28px] glass-panel p-6 flex flex-col justify-between min-h-[236px]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-20 -left-16 w-64 h-64 rounded-full bg-teal-500/20 blur-3xl"
+            className="pointer-events-none absolute -top-20 -left-16 w-64 h-64 rounded-full bg-teal-400/25 dark:bg-[#b4f434]/20 blur-3xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 -right-12 w-56 h-56 rounded-full bg-teal-600/10 blur-3xl"
+            className="pointer-events-none absolute -bottom-24 -right-12 w-56 h-56 rounded-full bg-amber-400/25 dark:bg-amber-500/20 blur-3xl"
           />
 
           <div className="relative z-10 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-xs text-slate-400 font-medium">
+                <div className="text-xs text-slate-600 dark:text-slate-300/80 font-medium">
                   موجودی کل دارایی (ارزش واقعی در تورم)
                 </div>
-                <div className="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-1.5">
                   {formatHeroAssetBalance()}
                 </div>
               </div>
@@ -373,7 +386,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setHideBalances((v) => !v)}
-                className="min-h-[40px] min-w-[40px] rounded-2xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-slate-200 transition-colors"
+                className="min-h-[40px] min-w-[40px] rounded-2xl glass-subtle hover:bg-black/5 dark:hover:bg-white/15 flex items-center justify-center text-slate-700 dark:text-slate-200 transition-colors"
                 aria-label={hideBalances ? 'نمایش مبالغ' : 'مخفی کردن مبالغ'}
               >
                 {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -382,7 +395,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* 1-Tap Inflation Unit Switcher (Toman | USD | Gold 18k) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/10">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl glass-subtle">
                 {(
                   [
                     { id: 'toman', label: 'تومان' },
@@ -396,8 +409,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => handleUnitChange(u.id)}
                     className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all ${
                       assetRates.displayUnit === u.id
-                        ? 'bg-teal-500 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {u.label}
@@ -418,7 +431,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         setSyncingLive(false);
                       }
                     }}
-                    className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 transition-colors disabled:opacity-50"
+                    className="text-[11px] font-bold text-teal-700 dark:text-[#b4f434] hover:opacity-80 flex items-center gap-1 transition-opacity disabled:opacity-50"
                     title="بروزرسانی نرخ زنده دلار و طلا از alanchand.com"
                   >
                     <RefreshCw className={`w-3 h-3 ${syncingLive ? 'animate-spin' : ''}`} />
@@ -433,7 +446,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     setGoldInput(String(assetRates.gold18kToman));
                     setEditingRates((v) => !v);
                   }}
-                  className="text-[11px] text-slate-300 hover:text-teal-300 flex items-center gap-1 transition-colors"
+                  className="text-[11px] text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-[#b4f434] flex items-center gap-1 transition-colors"
                 >
                   <Edit3 className="w-3 h-3" />
                   <span className="tabular-nums">
@@ -449,34 +462,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {editingRates && (
               <form
                 onSubmit={handleSaveRates}
-                className="grid grid-cols-12 gap-2 pt-2 border-t border-white/10"
+                className="grid grid-cols-12 gap-2 pt-2 border-t border-slate-900/10 dark:border-white/10"
               >
                 <div className="col-span-5">
-                  <label className="block text-[10px] text-slate-400 mb-0.5">دلار (تومان)</label>
+                  <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">دلار (تومان)</label>
                   <input
                     type="text"
                     inputMode="numeric"
                     dir="ltr"
                     value={usdInput}
                     onChange={(e) => setUsdInput(e.target.value)}
-                    className="w-full h-8 px-2 rounded-lg bg-slate-800 border border-slate-700 text-xs tabular-nums text-white"
+                    className="w-full h-8 px-2 rounded-lg glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="col-span-5">
-                  <label className="block text-[10px] text-slate-400 mb-0.5">طلای ۱۸ (تومان)</label>
+                  <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">طلای ۱۸ (تومان)</label>
                   <input
                     type="text"
                     inputMode="numeric"
                     dir="ltr"
                     value={goldInput}
                     onChange={(e) => setGoldInput(e.target.value)}
-                    className="w-full h-8 px-2 rounded-lg bg-slate-800 border border-slate-700 text-xs tabular-nums text-white"
+                    className="w-full h-8 px-2 rounded-lg glass-input text-xs tabular-nums text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="col-span-2 flex items-end">
                   <button
                     type="submit"
-                    className="w-full h-8 rounded-lg bg-teal-500 text-slate-950 flex items-center justify-center hover:bg-teal-400"
+                    className="w-full h-8 rounded-lg bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 flex items-center justify-center hover:opacity-95"
                     title="ذخیره نرخ‌ها"
                   >
                     <Check className="w-4 h-4" />
@@ -489,7 +502,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Monthly Cashflow Ratio Bar */}
           <div className="relative z-10 mt-5 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">
+              <span className="text-slate-600 dark:text-slate-300/80">
                 گردش {JALALI_MONTHS[currentJ.jm - 1]}
                 {scopeFilter === 'personal'
                   ? ' (شخصی)'
@@ -497,41 +510,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ? ' (شرکتی)'
                   : ''}
               </span>
-              <span className="tabular-nums font-semibold text-slate-200">
+              <span className="tabular-nums font-bold text-slate-900 dark:text-slate-100">
                 تراز: {formatMaybeHidden(monthIncome - monthExpense)}
               </span>
             </div>
 
-            <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden flex">
+            <div className="h-2 w-full rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden flex">
               <div
-                className="h-full bg-teal-400 transition-all duration-300"
+                className="h-full bg-teal-500 dark:bg-[#b4f434] transition-all duration-300"
                 style={{ width: `${incomeSharePct}%` }}
               />
               <div
-                className="h-full bg-rose-400/90 transition-all duration-300"
+                className="h-full bg-rose-500/85 dark:bg-rose-400/90 transition-all duration-300"
                 style={{ width: `${100 - incomeSharePct}%` }}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-300 flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
                   <ArrowDownLeft className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11px] text-slate-400">درآمد ماه</div>
-                  <div className="text-xs sm:text-sm font-bold text-emerald-300 tabular-nums truncate">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">درآمد ماه</div>
+                  <div className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-[#b4f434] tabular-nums truncate">
                     {formatMaybeHidden(monthIncome)}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-500/15 text-rose-300 flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11px] text-slate-400">هزینه ماه</div>
-                  <div className="text-xs sm:text-sm font-bold text-rose-300 tabular-nums truncate">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">هزینه ماه</div>
+                  <div className="text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300 tabular-nums truncate">
                     {formatMaybeHidden(monthExpense)}
                   </div>
                 </div>
@@ -542,7 +555,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Right Column: Today's Pulse + 4 Tactile Smart Entry Buttons */}
         <div className="lg:col-span-6 flex flex-col justify-between gap-4">
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-5">
+          <div className="rounded-[28px] glass-card p-5">
             <div className="flex items-center justify-between mb-3.5">
               <span className="text-xs font-bold text-slate-900 dark:text-white">عملکرد امروز</span>
               <span className="text-xs text-slate-500 dark:text-slate-400">{todayFormatted}</span>
@@ -550,51 +563,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">واریزی امروز</div>
-                <div className="text-base sm:text-lg font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
+                <div className="text-base sm:text-lg font-extrabold text-emerald-700 dark:text-[#b4f434] tabular-nums mt-1">
                   + {formatMaybeHidden(todayDeposits)}
                 </div>
               </div>
-              <div className="border-r border-slate-100 dark:border-slate-800 pr-4">
+              <div className="border-r border-slate-900/10 dark:border-white/10 pr-4">
                 <div className="text-xs text-slate-500 dark:text-slate-400">برداشت امروز</div>
-                <div className="text-base sm:text-lg font-extrabold text-rose-700 dark:text-rose-400 tabular-nums mt-1">
+                <div className="text-base sm:text-lg font-extrabold text-rose-700 dark:text-rose-300 tabular-nums mt-1">
                   − {formatMaybeHidden(todayWithdrawals)}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 4 Tactile Smart Entry Tiles: Voice, Receipt, SMS, Manual */}
-          <div className="grid grid-cols-4 gap-2">
+          {/* 4 Tactile Glass Smart Entry Tiles: Voice, Receipt, SMS, Manual */}
+          <div className="grid grid-cols-4 gap-2.5">
             <button
               type="button"
               onClick={onOpenVoiceModal}
-              className="min-h-[76px] p-2.5 rounded-2xl bg-teal-600 text-white hover:bg-teal-700 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5 shadow-[0_6px_18px_-6px_rgba(13,148,136,0.5)]"
+              className="min-h-[80px] p-2.5 rounded-2xl bg-teal-600 dark:bg-gradient-to-br dark:from-[#c4f946] dark:to-[#84cc16] text-white dark:text-slate-950 hover:opacity-95 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5 shadow-[0_10px_24px_-6px_rgba(163,230,53,0.45)]"
             >
               <Mic className="w-5 h-5" />
-              <span className="text-[11px] font-bold whitespace-nowrap">ثبت صوتی</span>
+              <span className="text-[11px] font-extrabold whitespace-nowrap">ثبت صوتی</span>
             </button>
             <button
               type="button"
               onClick={onOpenReceiptModal}
-              className="min-h-[76px] p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] text-slate-800 dark:text-slate-100 hover:border-teal-500/50 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5"
+              className="min-h-[80px] p-2.5 rounded-2xl glass-card text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5"
             >
-              <Camera className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+              <Camera className="w-5 h-5 text-teal-600 dark:text-[#b4f434]" />
               <span className="text-[11px] font-bold whitespace-nowrap">اسکن رسید</span>
             </button>
             <button
               type="button"
               onClick={onOpenSmsImport}
-              className="min-h-[76px] p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] text-slate-800 dark:text-slate-100 hover:border-teal-500/50 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5"
+              className="min-h-[80px] p-2.5 rounded-2xl glass-card text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5"
             >
-              <MessageSquarePlus className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+              <MessageSquarePlus className="w-5 h-5 text-teal-600 dark:text-[#b4f434]" />
               <span className="text-[11px] font-bold whitespace-nowrap">پیامک بانک</span>
             </button>
             <button
               type="button"
               onClick={onOpenManualTx}
-              className="min-h-[76px] p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] text-slate-800 dark:text-slate-100 hover:border-teal-500/50 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5"
+              className="min-h-[80px] p-2.5 rounded-2xl glass-card text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.97] transition-all flex flex-col items-center justify-center gap-1.5"
             >
-              <Plus className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+              <Plus className="w-5 h-5 text-teal-600 dark:text-[#b4f434]" />
               <span className="text-[11px] font-bold whitespace-nowrap">ثبت دستی</span>
             </button>
           </div>
@@ -604,9 +617,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* CEO Petty Cash Reconciliation & Upcoming Sayadi Check Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
         {unreimbursedPetty.total > 0 && (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-4 sm:px-5 flex items-center justify-between gap-3">
+          <div className="rounded-[26px] glass-card p-4 sm:px-5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-teal-500/15 dark:bg-[#b4f434]/15 text-teal-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
                 <Briefcase className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -621,7 +634,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onOpenAccountantModal}
-              className="h-9 px-3.5 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold hover:bg-slate-800 dark:hover:bg-teal-700 transition-colors whitespace-nowrap shrink-0"
+              className="h-9 px-3.5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
             >
               ارسال برای حسابدار
             </button>
@@ -629,9 +642,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
 
         {urgentObligations.length > 0 && (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-amber-200/90 dark:border-amber-800/70 shadow-[0_2px_12px_-4px_rgba(217,119,6,0.07)] p-4 sm:px-5 flex items-center justify-between gap-3">
+          <div className="rounded-[26px] glass-card border-amber-400/35 p-4 sm:px-5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <CalendarClock className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -648,14 +661,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSettleObligation(urgentObligations[0].id, true)}
-                className="h-9 px-3 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 whitespace-nowrap"
+                className="h-9 px-3 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-bold hover:opacity-95 whitespace-nowrap"
               >
                 پاس شد
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('obligations')}
-                className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                className="h-9 px-2.5 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 همه
               </button>
@@ -667,10 +680,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={onOpenGoldPortfolio}
-            className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] p-4 sm:px-5 flex items-center justify-between gap-3 text-right hover:border-teal-500/60 active:scale-[0.99] transition-all"
+            className="rounded-[26px] glass-card p-4 sm:px-5 flex items-center justify-between gap-3 text-right hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.99] transition-all"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <Coins className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -683,7 +696,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span
                     className={`text-xs font-bold ${
                       portfolioSummary.totalUnrealizedPnl >= 0
-                        ? 'text-emerald-700 dark:text-emerald-400'
+                        ? 'text-emerald-700 dark:text-[#b4f434]'
                         : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
@@ -700,28 +713,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* SMS Permission Soft Prompt + iOS Shortcut Option */}
       {smsPermission !== 'granted' && (
-        <div className="rounded-3xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800/70 p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-[26px] glass-card border-teal-500/25 dark:border-[#b4f434]/25 p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              ثبت خودکار پیامک بانکی (اندروید و آیفون)
+              ثبت خودکار پیامک و نوتیف بانکی (اندروید و آیفون)
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              در اندروید با مجوز پیامک و در آیفون با میانبر Apple Shortcuts و کلیپ‌بورد هوشمند، پیامک‌های بانکی خودکار ثبت می‌شوند.
+              در اندروید با مجوز پیامک/اعلان و در آیفون با میانبر Apple Shortcuts، تراکنش‌ها خودکار ثبت می‌شوند.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenIosGuide}
-              className="h-10 px-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500 flex items-center gap-1.5 whitespace-nowrap"
+              className="h-10 px-3.5 rounded-2xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Smartphone className="w-3.5 h-3.5 text-teal-600" />
+              <Smartphone className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
               <span>راهنمای آیفون</span>
             </button>
             <button
               type="button"
               onClick={onRequestSmsPermission}
-              className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="h-10 px-4 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               مجوز اندروید
             </button>
@@ -754,7 +767,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => {
                     pendingTransactions.forEach((tx) => onDeleteTransaction(tx.id));
                   }}
-                  className="h-8 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 flex items-center gap-1.5 transition-colors"
+                  className="h-8 px-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 flex items-center gap-1.5 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>حذف همه ثبت‌نشده‌ها</span>
@@ -781,15 +794,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.96 }}
                     transition={{ duration: 0.18 }}
-                    className="rounded-3xl bg-white dark:bg-slate-900 border border-amber-200/90 dark:border-amber-800/70 shadow-[0_2px_12px_-4px_rgba(217,119,6,0.08)] p-4 space-y-3.5"
+                    className="rounded-[26px] glass-card border-amber-400/35 p-4 space-y-3.5"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                             isDeposit
-                              ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#b4f434]'
+                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                           }`}
                         >
                           {isDeposit ? (
@@ -815,7 +828,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteTransaction(tx.id)}
-                            className="min-h-[36px] min-w-[36px] rounded-xl border border-rose-200 dark:border-rose-800/80 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center shrink-0 transition-colors"
+                            className="min-h-[36px] min-w-[36px] rounded-xl glass-subtle text-rose-500 hover:text-rose-700 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition-colors"
                             title="حذف و رد این پیامک (ثبت نشود)"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -824,7 +837,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenCategorize(tx)}
-                          className="min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-teal-700 dark:hover:text-teal-300 hover:border-teal-400 flex items-center justify-center shrink-0 transition-colors"
+                          className="min-h-[36px] min-w-[36px] rounded-xl glass-subtle text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-[#b4f434] flex items-center justify-center shrink-0 transition-colors"
                           title="انتخاب همه دسته‌ها، شخصی/شرکتی و یادداشت"
                         >
                           <SlidersHorizontal className="w-4 h-4" />
@@ -838,7 +851,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           key={cat.id}
                           type="button"
                           onClick={() => onQuickCategorize(tx.id, cat.id)}
-                          className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-teal-600 hover:text-white hover:border-teal-600 active:scale-[0.96] transition-all whitespace-nowrap"
+                          className="h-9 px-3 rounded-xl glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-teal-600 dark:hover:bg-[#b4f434] hover:text-white dark:hover:text-slate-950 active:scale-[0.96] transition-all whitespace-nowrap"
                         >
                           {cat.name}
                         </button>
@@ -846,7 +859,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenCategorize(tx)}
-                        className="h-9 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/50 transition-colors whitespace-nowrap"
+                        className="h-9 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-[#b4f434] hover:bg-black/5 dark:hover:bg-white/10 transition-colors whitespace-nowrap"
                       >
                         شخصی / شرکتی / یادداشت…
                       </button>
@@ -854,7 +867,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteTransaction(tx.id)}
-                          className="h-9 px-2.5 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/50 dark:bg-rose-950/30 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100 active:scale-[0.96] transition-all whitespace-nowrap flex items-center gap-1 mr-auto"
+                          className="h-9 px-2.5 rounded-xl bg-rose-500/10 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 active:scale-[0.96] transition-all whitespace-nowrap flex items-center gap-1 mr-auto"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>حذف و رد</span>
@@ -880,7 +893,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddBank}
-                className="h-7 px-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-100 flex items-center gap-1"
+                className="h-7 px-2.5 rounded-xl glass-subtle text-[11px] font-bold text-teal-700 dark:text-[#b4f434] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1"
               >
                 <Plus className="w-3 h-3" />
                 <span>بانک و سرشماره</span>
@@ -889,7 +902,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('banks')}
-              className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-0.5"
+              className="text-xs font-semibold text-teal-600 dark:text-[#b4f434] hover:underline flex items-center gap-0.5"
             >
               <span>مدیریت همه</span>
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -898,7 +911,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {banks.length === 0 ? (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-[26px] glass-card border-dashed p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="text-sm font-bold text-slate-900 dark:text-white">
                 هنوز حساب بانکی یا صندوق نقدی ثبت نشده است
@@ -912,7 +925,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenSmsDiscovery}
-                  className="h-10 px-3.5 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap"
+                  className="h-10 px-3.5 rounded-2xl glass-subtle text-slate-800 dark:text-white text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <span>تشخیص خودکار از پیامک</span>
                 </button>
@@ -920,7 +933,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => (onOpenAddBank ? onOpenAddBank() : onNavigate('banks'))}
-                className="h-10 px-4 rounded-2xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="h-10 px-4 rounded-2xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>تعریف بانک و سرشماره</span>
@@ -946,12 +959,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onNavigate('banks', bank.id);
                     }
                   }}
-                  className="snap-start min-w-[224px] sm:min-w-[240px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] p-4 text-right flex flex-col justify-between gap-3.5 hover:border-teal-500/60 active:scale-[0.98] transition-all shrink-0 cursor-pointer"
+                  className="snap-start min-w-[224px] sm:min-w-[240px] rounded-[26px] glass-card p-4 text-right flex flex-col justify-between gap-3.5 hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all shrink-0 cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className="w-9 h-9 rounded-2xl flex items-center justify-center text-white shrink-0"
+                        className="w-9 h-9 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
                         style={{ backgroundColor: bank.accentColor }}
                       >
                         {bank.isCash ? (
@@ -965,11 +978,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {bank.name}
                         </div>
                         {bank.accountHolderName && (
-                          <div className="text-[10px] font-semibold text-teal-700 dark:text-teal-400 truncate">
+                          <div className="text-[10px] font-semibold text-teal-700 dark:text-[#b4f434] truncate">
                             {bank.accountHolderName}
                           </div>
                         )}
-                        <div className="text-[11px] text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 flex items-center gap-1">
                           {!bank.isCash && <CreditCard className="w-3 h-3" />}
                           <span dir="ltr">
                             {bank.isCash
@@ -989,7 +1002,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           e.stopPropagation();
                           onEditBank(bank);
                         }}
-                        className="h-7 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-700 shrink-0"
+                        className="h-7 px-2 rounded-xl glass-subtle text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-[#b4f434] shrink-0"
                         title="ویرایش بانک، سرشماره و الگوی پیامک"
                       >
                         سرشماره
@@ -1031,7 +1044,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('reports')}
-            className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-0.5"
+            className="text-xs font-semibold text-teal-600 dark:text-[#b4f434] hover:underline flex items-center gap-0.5"
           >
             <span>گزارش کامل</span>
             <ChevronLeft className="w-3.5 h-3.5" />
@@ -1039,22 +1052,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {groupedRecent.length === 0 ? (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-10 text-center space-y-2">
+          <div className="rounded-[26px] glass-card p-10 text-center space-y-2">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               تراکنشی در این نما ثبت نشده است
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               با دکمه «ثبت صوتی»، «اسکن رسید» یا «پیامک بانک» اولین سند را ثبت کنید.
             </p>
           </div>
         ) : (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="rounded-[26px] glass-card overflow-hidden divide-y divide-slate-900/8 dark:divide-white/10">
             {groupedRecent.map((group) => (
               <div key={group.key}>
-                <div className="px-4 sm:px-5 py-2 bg-slate-50/80 dark:bg-slate-800/40 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <div className="px-4 sm:px-5 py-2 bg-slate-900/5 dark:bg-white/5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                   {group.label}
                 </div>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <div className="divide-y divide-slate-900/8 dark:divide-white/8">
                   {group.items.map((tx) => {
                     const bank = banks.find((b) => b.id === tx.bankId);
                     const isDeposit = tx.type === 'deposit';
@@ -1064,14 +1077,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         key={tx.id}
                         type="button"
                         onClick={() => onOpenCategorize(tx)}
-                        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-right hover:bg-slate-50/80 dark:hover:bg-slate-800/40 active:bg-slate-100/70 transition-colors"
+                        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-right hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] active:bg-slate-900/[0.07] dark:active:bg-white/[0.09] transition-colors"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
                           <div
                             className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                               isDeposit
-                                ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400'
-                                : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#b4f434]'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                             }`}
                           >
                             {isDeposit ? (

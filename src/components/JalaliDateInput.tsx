@@ -92,11 +92,11 @@ export const JalaliDateInput: React.FC<JalaliDateInputProps> = ({
             setJd(val);
             updateParent(jy, jm, val, hh, mm);
           }}
-          className="w-full min-w-0 h-11 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-center text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+          className="w-full min-w-0 h-11 px-2 rounded-xl glass-input text-xs font-bold text-center text-slate-900 dark:text-white"
           aria-label="روز"
         >
           {Array.from({ length: maxDays }, (_, i) => i + 1).map((d) => (
-            <option key={d} value={d}>
+            <option key={d} value={d} className="dark:bg-slate-900">
               {toPersianDigits(d)}
             </option>
           ))}
@@ -113,11 +113,11 @@ export const JalaliDateInput: React.FC<JalaliDateInputProps> = ({
             setJd(validD);
             updateParent(jy, mVal, validD, hh, mm);
           }}
-          className="w-full min-w-0 h-11 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+          className="w-full min-w-0 h-11 px-2.5 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
           aria-label="ماه"
         >
           {JALALI_MONTHS.map((name, idx) => (
-            <option key={idx + 1} value={idx + 1}>
+            <option key={idx + 1} value={idx + 1} className="dark:bg-slate-900">
               {name}
             </option>
           ))}
@@ -134,11 +134,11 @@ export const JalaliDateInput: React.FC<JalaliDateInputProps> = ({
             setJd(validD);
             updateParent(yVal, jm, validD, hh, mm);
           }}
-          className="w-full min-w-0 h-11 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-center tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+          className="w-full min-w-0 h-11 px-2 rounded-xl glass-input text-xs font-extrabold text-center tabular-nums text-slate-900 dark:text-white"
           aria-label="سال"
         >
           {yearOptions.map((y) => (
-            <option key={y} value={y}>
+            <option key={y} value={y} className="dark:bg-slate-900">
               {toPersianDigits(y)}
             </option>
           ))}
@@ -147,9 +147,9 @@ export const JalaliDateInput: React.FC<JalaliDateInputProps> = ({
 
       {/* Time Row — Contained cleanly inside the card width */}
       {withTime && (
-        <div className="flex items-center justify-between gap-2 w-full min-w-0 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/70">
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-            <Clock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+        <div className="flex items-center justify-between gap-2 w-full min-w-0 h-10 px-3 rounded-xl glass-subtle">
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5 shrink-0">
+            <Clock className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434]" />
             <span>ساعت ثبت</span>
           </span>
           <div dir="ltr" className="flex items-center gap-1 shrink-0">
@@ -170,7 +170,7 @@ export const JalaliDateInput: React.FC<JalaliDateInputProps> = ({
               }}
               placeholder="12"
               aria-label="ساعت"
-              className="w-11 h-7 px-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-center tabular-nums font-bold text-slate-900 dark:text-white"
+              className="w-11 h-7 px-1 rounded-lg glass-input text-xs text-center tabular-nums font-bold text-slate-900 dark:text-white"
             />
             <span className="text-xs font-bold text-slate-400">:</span>
             <input
@@ -190,7 +190,7 @@ export const JalaliDateInput: React.FC<JalaliDateInputProps> = ({
               }}
               placeholder="00"
               aria-label="دقیقه"
-              className="w-11 h-7 px-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-center tabular-nums font-bold text-slate-900 dark:text-white"
+              className="w-11 h-7 px-1 rounded-lg glass-input text-xs text-center tabular-nums font-bold text-slate-900 dark:text-white"
             />
           </div>
         </div>

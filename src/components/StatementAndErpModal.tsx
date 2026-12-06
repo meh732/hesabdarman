@@ -399,23 +399,23 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-white overflow-hidden">
+    <div className="fixed inset-0 z-50 flex flex-col bg-slate-100/95 dark:bg-[#0b0c0e]/95 backdrop-blur-xl text-slate-900 dark:text-white overflow-hidden">
       {/* 1. Ultra-Compact Top Header Bar */}
-      <header className="no-print bg-slate-900 text-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+      <header className="no-print glass-header px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 transition-colors"
+            className="w-9 h-9 rounded-xl glass-subtle hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors"
             aria-label="بستن"
           >
-            <X className="w-5 h-5 text-white" />
+            <X className="w-5 h-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-xs sm:text-sm font-extrabold truncate">
+            <h1 className="text-xs sm:text-sm font-extrabold truncate text-slate-900 dark:text-white">
               {mode === 'accountant' ? 'صورت اسناد تنخواه' : 'صورت‌حساب بانکی'}
             </h1>
-            <p className="text-[10px] text-slate-400 truncate">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
               {docFullPeriodLabel}
             </p>
           </div>
@@ -427,7 +427,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleSharePdfFile()}
-            className="h-9 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
+            className="h-9 px-3 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-black flex items-center gap-1.5 transition-opacity hover:opacity-95 shadow-sm"
           >
             <Share2 className="w-3.5 h-3.5" />
             <span className="hidden xs:inline">{busyAction === 'share' ? 'آماده‌سازی…' : 'ارسال PDF'}</span>
@@ -437,17 +437,17 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleDownloadPdf()}
-            className="h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+            className="h-9 px-2.5 sm:px-3 rounded-xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-bold flex items-center gap-1.5 transition-colors"
             title="دانلود فایل PDF"
           >
-            <FileDown className="w-3.5 h-3.5 text-amber-400" />
+            <FileDown className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
             <span className="hidden sm:inline">دانلود</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportAccountantCsv}
-            className="h-9 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1 transition-colors"
+            className="h-9 px-2.5 rounded-xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-bold flex items-center gap-1 transition-colors"
             title="دانلود فایل اکسل (CSV)"
           >
             <Download className="w-3.5 h-3.5" />
@@ -457,7 +457,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
           <button
             type="button"
             onClick={handlePrintPage}
-            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            className="h-9 w-9 rounded-xl glass-subtle text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors"
             title="چاپ صورت‌حساب"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -466,7 +466,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       </header>
 
       {/* 2. Fast Filter Bar: Which Bank? What Date Range? */}
-      <div className="no-print bg-slate-100 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 px-3 sm:px-6 py-2 shrink-0 space-y-2">
+      <div className="no-print glass-subtle border-b border-slate-900/10 dark:border-white/10 px-3 sm:px-6 py-2 shrink-0 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Bank Selector */}
           <div className="flex items-center gap-1.5 flex-1 min-w-[170px] max-w-sm">
@@ -474,11 +474,11 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             <select
               value={selectedBankId}
               onChange={(e) => setSelectedBankId(e.target.value)}
-              className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full h-8 px-2 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
             >
-              <option value="all">همه حساب‌ها و بانک‌ها</option>
+              <option value="all" className="dark:bg-slate-900">همه حساب‌ها و بانک‌ها</option>
               {banks.map((b) => (
-                <option key={b.id} value={b.id}>
+                <option key={b.id} value={b.id} className="dark:bg-slate-900">
                   {b.name} {b.accountHolderName ? `(${b.accountHolderName})` : ''} {b.cardLast4 ? `• ${b.cardLast4}` : ''}
                 </option>
               ))}
@@ -505,8 +505,8 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                 }}
                 className={`h-7 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
                   dateFilterMode === preset.id
-                    ? 'bg-slate-900 dark:bg-teal-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 font-extrabold shadow-xs'
+                    : 'glass-card text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {preset.label}
@@ -516,8 +516,10 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
-              className={`h-7 px-2 rounded-lg text-xs flex items-center gap-1 ${
-                showFilters ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              className={`h-7 px-2 rounded-lg text-xs flex items-center gap-1 transition-colors ${
+                showFilters
+                  ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950'
+                  : 'glass-card text-slate-600 dark:text-slate-300'
               }`}
               title="تنظیم دقیق تاریخ با تقویم شمسی"
             >
@@ -528,7 +530,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
 
         {/* Expandable Custom Jalali Date Picker Strip */}
         {showFilters && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-900/10 dark:border-white/10">
             <JalaliDateInput
               value={startDate || todayIso}
               onChange={setStartDate}
@@ -545,15 +547,15 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         )}
 
         {shareFeedback && (
-          <div className="text-xs text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 p-2 rounded-lg">
+          <div className="text-xs text-teal-800 dark:text-[#b4f434] font-bold bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/25 dark:border-[#b4f434]/25 p-2 rounded-xl backdrop-blur-md">
             {shareFeedback}
           </div>
         )}
       </div>
 
       {/* 3. Three-Column Summary Bar: بدهکار (واریز) | بستانکار (برداشت) | مانده نهایی */}
-      <div className="bg-slate-100/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 px-2 sm:px-6 py-2 shrink-0 grid grid-cols-3 gap-1.5 sm:gap-2.5 text-center">
-        <div className="min-w-0 overflow-hidden px-1.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 flex flex-col items-center justify-center">
+      <div className="border-b border-slate-900/10 dark:border-white/10 px-2 sm:px-6 py-2 shrink-0 grid grid-cols-3 gap-1.5 sm:gap-2.5 text-center">
+        <div className="min-w-0 overflow-hidden px-1.5 py-2 rounded-xl bg-emerald-500/10 backdrop-blur-md border border-emerald-500/25 flex flex-col items-center justify-center">
           <div className="text-[9.5px] sm:text-[11px] text-emerald-700 dark:text-emerald-400 font-bold truncate max-w-full">
             بدهکار (واریز)
           </div>
@@ -570,7 +572,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
           </div>
         </div>
 
-        <div className="min-w-0 overflow-hidden px-1.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 flex flex-col items-center justify-center">
+        <div className="min-w-0 overflow-hidden px-1.5 py-2 rounded-xl bg-rose-500/10 backdrop-blur-md border border-rose-500/25 flex flex-col items-center justify-center">
           <div className="text-[9.5px] sm:text-[11px] text-rose-700 dark:text-rose-400 font-bold truncate max-w-full">
             بستانکار (برداشت)
           </div>
@@ -587,17 +589,17 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
           </div>
         </div>
 
-        <div className="min-w-0 overflow-hidden px-1.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+        <div className="min-w-0 overflow-hidden px-1.5 py-2 rounded-xl glass-card flex flex-col items-center justify-center">
           <div className="flex items-center justify-center gap-1 max-w-full">
-            <span className="text-[9.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold truncate">
+            <span className="text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 font-bold truncate">
               مانده تراز
             </span>
             {totals.net !== 0 && (
               <span
                 className={`text-[8.5px] font-black px-1 py-0.2 rounded shrink-0 ${
                   totals.net > 0
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                    ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
                 }`}
               >
                 {totals.net > 0 ? 'بد' : 'بس'}
@@ -612,23 +614,23 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
           >
             {fmtAmt(Math.abs(totals.net))}
           </div>
-          <div className="text-[9px] font-medium text-slate-500 mt-0.5">{unitLabel}</div>
+          <div className="text-[9px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">{unitLabel}</div>
         </div>
       </div>
 
       {/* Accounting Nature Helper Note */}
-      <div className="no-print bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-6 py-1.5 text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1">
+      <div className="no-print glass-subtle border-b border-slate-900/10 dark:border-white/10 px-2.5 sm:px-6 py-1.5 text-[9.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-1">
         <span>
           دفاتر حسابداری: واریز = <strong className="text-emerald-600 dark:text-emerald-400">بدهکار</strong> · برداشت = <strong className="text-rose-600 dark:text-rose-400">بستانکار</strong> · موجودی مثبت = <strong className="text-emerald-600 dark:text-emerald-400">بد</strong>
         </span>
-        <span className="font-bold text-slate-500 shrink-0">
+        <span className="font-bold text-slate-500 dark:text-slate-400 shrink-0">
           واحد: {unitLabel} · {toPersianDigits(ledgerRows.length)} تراکنش
         </span>
       </div>
 
       {/* 4. Full-Screen Responsive Ledger Table: 100% Width, Zero Horizontal Scroll */}
       <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-1.5 sm:p-4">
-        <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <div className="w-full rounded-2xl glass-card overflow-hidden">
           <table className="w-full table-fixed text-right border-collapse text-xs">
             <colgroup>
               <col className="w-[12%]" />
@@ -638,18 +640,18 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
               <col className="w-[22%]" />
             </colgroup>
             <thead>
-              <tr className="bg-slate-900 text-white text-[10px] sm:text-[11px] select-none">
-                <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-slate-800 text-center">
+              <tr className="bg-slate-900/95 dark:bg-slate-950/95 text-white text-[10px] sm:text-[11px] select-none">
+                <th className="py-2.5 px-0.5 sm:px-1 font-bold border-l border-white/10 text-center">
                   تاریخ
                 </th>
-                <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-slate-800">
+                <th className="py-2.5 px-1.5 sm:px-2 font-bold border-l border-white/10">
                   شرح و بابت
                 </th>
-                <th className="py-2.5 px-0.5 sm:px-1 text-center font-bold bg-emerald-950/70 border-l border-slate-800 text-emerald-300">
+                <th className="py-2.5 px-0.5 sm:px-1 text-center font-bold bg-emerald-950/75 border-l border-white/10 text-emerald-300">
                   <div>بدهکار</div>
                   <div className="text-[8.5px] font-normal text-emerald-400/80">واریز ({unitLabel})</div>
                 </th>
-                <th className="py-2.5 px-0.5 sm:px-1 text-center font-bold bg-rose-950/70 border-l border-slate-800 text-rose-300">
+                <th className="py-2.5 px-0.5 sm:px-1 text-center font-bold bg-rose-950/75 border-l border-white/10 text-rose-300">
                   <div>بستانکار</div>
                   <div className="text-[8.5px] font-normal text-rose-400/80">برداشت ({unitLabel})</div>
                 </th>
@@ -659,7 +661,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {ledgerRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
@@ -672,12 +674,12 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                     key={r.tx.id}
                     className={`transition-colors ${
                       idx % 2 === 0
-                        ? 'bg-white dark:bg-slate-900'
-                        : 'bg-slate-50/70 dark:bg-slate-950/40'
+                        ? 'bg-transparent'
+                        : 'bg-slate-900/[0.025] dark:bg-white/[0.03]'
                     }`}
                   >
                     {/* Date */}
-                    <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-100 dark:border-slate-800 overflow-hidden">
+                    <td className="py-2 px-0.5 sm:px-1 text-center border-l border-slate-900/10 dark:border-white/10 overflow-hidden">
                       <div className="flex flex-col items-center justify-center leading-tight">
                         <span className="text-[10px] sm:text-xs font-bold tabular-nums text-slate-800 dark:text-slate-200">
                           {formatJalaliNumeric(r.tx.date).slice(5)}
@@ -689,12 +691,12 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                     </td>
 
                     {/* Description / Bank */}
-                    <td className="py-2 px-1 sm:px-2 border-l border-slate-100 dark:border-slate-800 min-w-0 overflow-hidden">
+                    <td className="py-2 px-1 sm:px-2 border-l border-slate-900/10 dark:border-white/10 min-w-0 overflow-hidden">
                       <div className="font-extrabold text-slate-900 dark:text-white text-[10px] sm:text-xs leading-snug line-clamp-2 break-words">
                         {r.catName}
                       </div>
                       {r.tx.partyName && (
-                        <div className="text-[9px] font-bold text-teal-700 dark:text-teal-400 truncate mt-0.5">
+                        <div className="text-[9px] font-bold text-teal-700 dark:text-[#b4f434] truncate mt-0.5">
                           طرف‌حساب: {r.tx.partyName}
                         </div>
                       )}
@@ -705,7 +707,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                     </td>
 
                     {/* Debit (Deposit / واریز) */}
-                    <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-100 dark:border-slate-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 overflow-hidden">
+                    <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-900/10 dark:border-white/10 text-emerald-700 dark:text-emerald-400 bg-emerald-500/[0.04] overflow-hidden">
                       {r.debit > 0 ? (
                         <span
                           dir="ltr"
@@ -721,7 +723,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                     </td>
 
                     {/* Credit (Withdrawal / برداشت) */}
-                    <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-100 dark:border-slate-800 text-rose-700 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 overflow-hidden">
+                    <td className="py-2 px-0.5 sm:px-1.5 text-center border-l border-slate-900/10 dark:border-white/10 text-rose-700 dark:text-rose-400 bg-rose-500/[0.04] overflow-hidden">
                       {r.credit > 0 ? (
                         <span
                           dir="ltr"
@@ -753,8 +755,8 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                           <span
                             className={`text-[8.5px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
                               r.running > 0
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                                ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                                : 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
                             }`}
                           >
                             {r.running > 0 ? 'بد' : 'بس'}
@@ -768,11 +770,11 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
             </tbody>
             {ledgerRows.length > 0 && (
               <tfoot>
-                <tr className="bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-black">
-                  <td colSpan={2} className="py-2.5 px-1.5 sm:px-2 text-[10px] sm:text-xs text-slate-900 dark:text-white border-l border-slate-300 dark:border-slate-700 overflow-hidden">
+                <tr className="bg-slate-900/[0.05] dark:bg-white/[0.06] border-t-2 border-slate-900/15 dark:border-white/15 font-black">
+                  <td colSpan={2} className="py-2.5 px-1.5 sm:px-2 text-[10px] sm:text-xs text-slate-900 dark:text-white border-l border-slate-900/15 dark:border-white/15 overflow-hidden">
                     جمع کل ({toPersianDigits(ledgerRows.length)})
                   </td>
-                  <td className="py-2.5 px-0.5 sm:px-1.5 text-center text-emerald-700 dark:text-emerald-400 bg-emerald-100/50 dark:bg-emerald-950/40 border-l border-slate-300 dark:border-slate-700 overflow-hidden">
+                  <td className="py-2.5 px-0.5 sm:px-1.5 text-center text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-l border-slate-900/15 dark:border-white/15 overflow-hidden">
                     <span
                       dir="ltr"
                       className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
@@ -782,7 +784,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                       {fmtAmt(totals.totalDebit)}
                     </span>
                   </td>
-                  <td className="py-2.5 px-0.5 sm:px-1.5 text-center text-rose-700 dark:text-rose-400 bg-rose-100/50 dark:bg-rose-950/40 border-l border-slate-300 dark:border-slate-700 overflow-hidden">
+                  <td className="py-2.5 px-0.5 sm:px-1.5 text-center text-rose-700 dark:text-rose-400 bg-rose-500/10 border-l border-slate-900/15 dark:border-white/15 overflow-hidden">
                     <span
                       dir="ltr"
                       className={`inline-block max-w-full font-black tabular-nums leading-tight ${amountTextClass(
@@ -808,8 +810,8 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                         <span
                           className={`text-[8.5px] font-black px-1.5 py-0.2 rounded mt-0.5 ${
                             totals.net > 0
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                              ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-rose-500/20 text-rose-800 dark:text-rose-300'
                           }`}
                         >
                           {totals.net > 0 ? 'بد' : 'بس'}

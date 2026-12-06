@@ -7,8 +7,8 @@ import {
   Eye,
   EyeOff,
   Inbox,
+  ScanSearch,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import type { BankAccount, SmsPermissionStatus, SmsSenderRule } from '../types';
@@ -260,19 +260,19 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl space-y-4"
+        className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl glass-modal p-5 sm:p-6 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto sm:hidden" />
+        <div className="w-10 h-1.5 bg-slate-900/20 dark:bg-white/25 rounded-full mx-auto sm:hidden" />
 
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-teal-600" />
+              <ScanSearch className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
               <span>اسکن هوشمند بانک‌ها، سرشماره‌ها و شماره‌حساب‌ها</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -282,7 +282,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] rounded-2xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0"
+            className="min-h-[40px] min-w-[40px] rounded-2xl glass-subtle text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 flex items-center justify-center shrink-0 transition-colors"
             aria-label="بستن"
           >
             <X className="w-5 h-5" />
@@ -295,7 +295,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
             <button
               type="button"
               onClick={runDeviceInboxScan}
-              className="h-10 px-4 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 flex items-center gap-1.5"
+              className="h-10 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-95 flex items-center gap-1.5 transition-all"
             >
               <Inbox className="w-4 h-4" />
               <span>
@@ -308,14 +308,14 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
           <button
             type="button"
             onClick={handleLoadSampleInbox}
-            className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500"
+            className="h-10 px-3.5 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-500/50 dark:hover:border-[#b4f434]/50 transition-colors"
           >
             تست با نمونه چندحسابی (۳ حساب رفاه + پیام شخصی)
           </button>
         </div>
 
         {/* Optional Paste Multiple SMS Box */}
-        <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
+        <details className="rounded-2xl glass-subtle p-3">
           <summary className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
             چسباندن دسته‌ای پیامک‌های بانکی (برای وب، آیفون یا تست متن دلخواه)
           </summary>
@@ -325,12 +325,12 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
               placeholder={`پیامک‌ها را با یک خط خالی بینشان وارد کنید (می‌توانید سرشماره را هم بنویسید: RefahBank | متن پیامک)`}
-              className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
+              className="w-full p-3 rounded-xl glass-input text-xs leading-relaxed text-slate-900 dark:text-slate-100"
             />
             <button
               type="button"
               onClick={handleScanPasted}
-              className="h-9 px-4 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-bold"
+              className="h-9 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-95 transition-opacity"
             >
               تحلیل پیامک‌های واردشده
             </button>
@@ -338,9 +338,9 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
         </details>
 
         {/* Scan Summary Strip */}
-        <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-teal-900 dark:text-teal-200 font-semibold">
-            <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" />
+        <div className="rounded-2xl bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/25 dark:border-[#b4f434]/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs backdrop-blur-md">
+          <div className="flex items-center gap-2 text-teal-900 dark:text-slate-100 font-semibold">
+            <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
             <span>{scanSourceLabel || 'آماده تشخیص خودکار بانک‌ها'}</span>
           </div>
           <div className="flex items-center gap-3 text-[11px] font-bold">
@@ -358,7 +358,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
 
         {/* Discovered Banks & Accounts List */}
         {discovery.groups.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs text-slate-500">
+          <div className="rounded-2xl border border-dashed border-slate-900/20 dark:border-white/20 glass-subtle p-8 text-center text-xs text-slate-500 dark:text-slate-400">
             پیامک بانکی معتبری یافت نشد. توجه کنید که پیام‌های اشخاص (۰۹...) خودکار حذف می‌شوند.
           </div>
         ) : (
@@ -368,14 +368,14 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
               return (
                 <div
                   key={group.key}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 p-4 space-y-3"
+                  className="rounded-2xl glass-card p-4 space-y-3"
                 >
                   {/* Sender Headcode -> Bank Mapping Header */}
-                  <div className="space-y-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="space-y-3 pb-3 border-b border-slate-900/10 dark:border-white/10">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
                           style={{ backgroundColor: group.accentColor }}
                         >
                           <Building2 className="w-5 h-5" />
@@ -384,7 +384,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                           <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                             {customBankNameMap[group.key] ?? group.detectedBankName}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                             تشخیص {group.matchedBy === 'sender' ? 'از سرشماره' : 'از متن پیامک'} ·{' '}
                             {toPersianDigits(group.messages.length)} پیامک ·{' '}
                             {toPersianDigits(group.accounts.length)} شماره حساب
@@ -393,7 +393,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                       </div>
 
                       <div className="sm:w-56 shrink-0">
-                        <label className="block text-[10px] text-slate-500 mb-1">
+                        <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
                           اتصال سرشماره به کدام بانک شما؟
                         </label>
                         <select
@@ -404,13 +404,13 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                               [group.key]: e.target.value,
                             }))
                           }
-                          className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                          className="w-full h-9 px-2.5 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
                         >
-                          <option value="">
+                          <option value="" className="dark:bg-slate-900">
                             + ساخت خودکار «{customBankNameMap[group.key] ?? group.detectedBankName}»
                           </option>
                           {banks.map((b) => (
-                            <option key={b.id} value={b.id}>
+                            <option key={b.id} value={b.id} className="dark:bg-slate-900">
                               {b.name} {b.cardLast4 ? `(${b.cardLast4})` : ''}
                             </option>
                           ))}
@@ -420,18 +420,18 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[10px] text-slate-500 mb-1">نام بانک (قابل اصلاح)</label>
+                        <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">نام بانک (قابل اصلاح)</label>
                         <input
                           type="text"
                           value={customBankNameMap[group.key] ?? group.detectedBankName}
                           onChange={(e) =>
                             setCustomBankNameMap((prev) => ({ ...prev, [group.key]: e.target.value }))
                           }
-                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold"
+                          className="w-full h-8 px-2.5 rounded-lg glass-input text-xs font-bold text-slate-900 dark:text-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500 mb-1">سرشماره پیامک (قابل اصلاح)</label>
+                        <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">سرشماره پیامک (قابل اصلاح)</label>
                         <input
                           type="text"
                           dir="ltr"
@@ -439,11 +439,11 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                           onChange={(e) =>
                             setCustomSenderMap((prev) => ({ ...prev, [group.key]: e.target.value }))
                           }
-                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono"
+                          className="w-full h-8 px-2.5 rounded-lg glass-input text-xs font-mono text-slate-900 dark:text-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500 mb-1">واحد پیامک</label>
+                        <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">واحد پیامک</label>
                         <select
                           value={customUnitMap[group.key] ?? group.detectedUnit}
                           onChange={(e) =>
@@ -452,10 +452,10 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                               [group.key]: e.target.value === 'toman' ? 'toman' : 'rial',
                             }))
                           }
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold"
+                          className="w-full h-8 px-2 rounded-lg glass-input text-xs font-bold text-slate-900 dark:text-white"
                         >
-                          <option value="rial">ریال</option>
-                          <option value="toman">تومان</option>
+                          <option value="rial" className="dark:bg-slate-900">ریال</option>
+                          <option value="toman" className="dark:bg-slate-900">تومان</option>
                         </select>
                       </div>
                     </div>
@@ -477,18 +477,18 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                             onClick={() => toggleAccountMonitor(group.key, acc.accountNumber)}
                             className={`p-3 rounded-xl border text-right transition-all flex items-center justify-between gap-2 ${
                               monitored
-                                ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-950/40'
-                                : 'border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-950/20 opacity-85'
+                                ? 'glass-nav-active border-teal-500/40 dark:border-[#b4f434]/40'
+                                : 'border-rose-500/30 bg-rose-500/10 opacity-85'
                             }`}
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
-                                <CreditCard className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-[#b4f434] shrink-0" />
                                 <span dir="ltr" className="tabular-nums font-mono">
                                   {toPersianDigits(acc.accountNumber)}
                                 </span>
                               </div>
-                              <div className="text-[10px] text-slate-500 mt-1 tabular-nums">
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
                                 {toPersianDigits(acc.messageCount)} پیامک
                                 {acc.sampleBalanceToman !== undefined
                                   ? ` · مانده: ${formatCurrency(acc.sampleBalanceToman, 'toman')}`
@@ -499,7 +499,7 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
                             <span
                               className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold flex items-center gap-1 shrink-0 ${
                                 monitored
-                                  ? 'bg-teal-600 text-white'
+                                  ? 'bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950'
                                   : 'bg-rose-600 text-white'
                               }`}
                             >
@@ -528,13 +528,13 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
 
         {/* Footer Confirm */}
         {discovery.groups.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-3">
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={alsoImportTransactions}
                 onChange={(e) => setAlsoImportTransactions(e.target.checked)}
-                className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                className="rounded border-slate-300 text-teal-600 dark:text-[#b4f434] focus:ring-teal-500"
               />
               <span>
                 تراکنش‌های جدید مربوط به شماره‌حساب‌های <strong>«پایش فعال»</strong> هم همین الان ثبت شوند (حساب‌های غیرفعال نادیده گرفته می‌شوند)
@@ -545,14 +545,14 @@ export const SmsDiscoveryModal: React.FC<SmsDiscoveryModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                className="h-11 px-4 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors"
               >
                 انصراف
               </button>
               <button
                 type="button"
                 onClick={handleConfirmApply}
-                className="h-11 px-5 rounded-xl bg-teal-600 text-white text-xs font-extrabold hover:bg-teal-700 flex items-center gap-1.5"
+                className="h-11 px-5 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-95 flex items-center gap-1.5 transition-opacity shadow-md"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>ثبت بانک‌ها، سرشماره‌ها و تنظیمات پایش حساب</span>
