@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Coins,
   FileCheck2,
+  FileSpreadsheet,
   Home,
   Layers,
   MessageSquarePlus,
@@ -54,6 +55,7 @@ export interface GlassSidebarProps {
   onOpenSmsImport: () => void;
   onOpenBankTransfer: () => void;
   onOpenConverter: () => void;
+  onOpenRecordedDocuments: () => void;
   onToggleTheme: () => void;
 }
 
@@ -80,6 +82,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
   onOpenSmsImport,
   onOpenBankTransfer,
   onOpenConverter,
+  onOpenRecordedDocuments,
   onToggleTheme,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -160,6 +163,13 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
         onRun: () => onSelectTab('reports'),
       },
       {
+        id: 'nav-documents',
+        label: 'اسناد ثبت‌شده (ویرایش / حذف)',
+        subLabel: 'جستجو، ویرایش و حذف تراکنش‌ها',
+        icon: FileSpreadsheet,
+        onRun: onOpenRecordedDocuments,
+      },
+      {
         id: 'act-voice',
         label: 'ثبت صوتی فارسی',
         subLabel: 'ثبت سریع با صدا',
@@ -227,6 +237,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
     onOpenSmsImport,
     onOpenBankTransfer,
     onOpenConverter,
+    onOpenRecordedDocuments,
   ]);
 
   const runAndCloseMobile = (fn: () => void) => {
@@ -612,6 +623,20 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                       }`}
                     />
                     {!compact && <span className="truncate">گزارش‌ها و تراز</span>}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => runAndCloseMobile(onOpenRecordedDocuments)}
+                  title="اسناد ثبت‌شده (ویرایش و حذف)"
+                  className={`w-full h-11 px-3 rounded-full flex items-center ${
+                    compact ? 'justify-center' : 'justify-between'
+                  } text-xs sm:text-[13px] font-bold text-slate-700 dark:text-slate-200/85 hover:bg-slate-900/5 dark:hover:bg-white/8 transition-all whitespace-nowrap`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <FileSpreadsheet className="w-[18px] h-[18px] shrink-0 text-teal-600 dark:text-[#b4f434]" />
+                    {!compact && <span className="truncate">اسناد ثبت‌شده (ویرایش/حذف)</span>}
                   </span>
                 </button>
 

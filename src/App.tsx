@@ -33,6 +33,11 @@ import { SmsImportModal } from './components/SmsImportModal';
 import { SmsPermissionModal } from './components/SmsPermissionModal';
 import { StatementAndErpModal } from './components/StatementAndErpModal';
 import { GithubUpdatePromptModal } from './components/AppUpdateCard';
+import {
+  TransactionEditModal,
+  type TransactionUpdatePayload,
+} from './components/TransactionEditModal';
+import type { AssetTradeResolved } from './components/AssetDetailsFields';
 import { UnitAndYarnConverterModal } from './components/UnitAndYarnConverterModal';
 import { VoiceAndReceiptModal } from './components/VoiceAndReceiptModal';
 import { createInitialData, createSampleDemoData } from './data/defaults';
@@ -265,6 +270,10 @@ export default function App() {
     editingBank?: BankAccount | null;
   }>({ open: false, editingBank: null });
   const [categorizingTx, setCategorizingTx] = useState<Transaction | null>(null);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [reportsInitialTab, setReportsInitialTab] = useState<'documents' | 'summary' | 'parties'>(
+    'documents'
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -1065,13 +1074,60 @@ export default function App() {
     return [syncedSettlement, ...cleaned];
   };
 
+  const syncPortfolioTradeForTx = (
+    prevTrades: PortfolioTrade[],
+    tx: Transaction,
+    assetDetails?: AssetTradeResolved | null
+  ): PortfolioTrade[] => {
+    const cleaned = prevTrades.filter((p) => p.linkedTransactionId !== tx.id);
+    if (tx.categoryId !== GOLD_INVEST_CAT_ID) {
+      return cleaned;
+    }
+    const existing = prevTrades.find((p) => p.linkedTransactionId === tx.id);
+    if (!assetDetails || assetDetails.quantity <= 0) {
+      // Preserve an existing linked trade only if user didn't clear its details, updating date/bank/amount price
+      if (!existing) return cleaned;
+      const side = tx.type === 'deposit' ? 'sell' : 'buy';
+      const baseTotal =
+        side === 'buy'
+          ? Math.max(0, tx.amount - (existing.fee || 0))
+          : tx.amount + (existing.fee || 0);
+      return [
+        {
+          ...existing,
+          side,
+          date: tx.date,
+          bankId: tx.bankId,
+          unitPrice: existing.quantity > 0 ? Math.round(baseTotal / existing.quantity) : existing.unitPrice,
+          note: tx.note || existing.note,
+        },
+        ...cleaned,
+      ];
+    }
+
+    const syncedTrade: PortfolioTrade = {
+      id: existing?.id || `pf-tx-${tx.id}`,
+      assetType: assetDetails.assetType,
+      side: tx.type === 'deposit' ? 'sell' : 'buy',
+      quantity: assetDetails.quantity,
+      unitPrice: assetDetails.unitPrice,
+      fee: assetDetails.fee,
+      date: tx.date,
+      bankId: tx.bankId,
+      linkedTransactionId: tx.id,
+      note: tx.note || '',
+    };
+    return [syncedTrade, ...cleaned];
+  };
+
   const handleSaveCategorize = (
     txId: string,
     categoryId: string,
     note: string,
     scope: TransactionScope,
     partyId?: string,
-    transferCounterpartyBankId?: string
+    transferCounterpartyBankId?: string,
+    assetDetails?: AssetTradeResolved | null
   ) => {
     setData((prev) => {
       const isTransfer = categoryId === 'cat-transfer';
@@ -1137,14 +1193,23 @@ export default function App() {
         ? syncPartySettlementForTx(prev.partySettlements, prev.parties, prev.categories, updatedTx)
         : prev.partySettlements;
 
+      const updatedPortfolioTrades = updatedTx
+        ? syncPortfolioTradeForTx(prev.portfolioTrades, updatedTx, assetDetails)
+        : prev.portfolioTrades;
+
       return {
         ...prev,
         transactions: finalTransactions,
         partySettlements: updatedSettlements,
+        portfolioTrades: updatedPortfolioTrades,
       };
     });
     setCategorizingTx(null);
-    showToast('بابت تراکنش با موفقیت ذخیره شد.');
+    showToast(
+      assetDetails && assetDetails.quantity > 0
+        ? 'سند بانکی و پرتفوی طلا/ارز همزمان ثبت شدند.'
+        : 'بابت تراکنش با موفقیت ذخیره شد.'
+    );
   };
 
   const handleAddBankTransfer = (payload: {
@@ -1214,6 +1279,7 @@ export default function App() {
     date: string;
     partyId?: string;
     partyName?: string;
+    assetDetails?: AssetTradeResolved | null;
   }) => {
     setData((prev) => {
       const { banks: updatedBanks, bankId: resolvedBankId } = ensureBankExists(
@@ -1226,6 +1292,15 @@ export default function App() {
       const finalCategoryId =
         payload.categoryId ||
         (resolvedParty || payload.partyId ? PARTY_SETTLEMENT_CAT_ID : 'cat-other');
+      const autoNote =
+        !payload.note.trim() && finalCategoryId === GOLD_INVEST_CAT_ID && payload.assetDetails
+          ? (() => {
+              const meta = getAssetMeta(payload.assetDetails.assetType);
+              return `${payload.type === 'deposit' ? 'فروش' : 'خرید'} ${toPersianDigits(
+                payload.assetDetails.quantity
+              )} ${meta.unit} ${meta.shortLabel}`;
+            })()
+          : payload.note;
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
         bankId: resolvedBankId,
@@ -1233,7 +1308,7 @@ export default function App() {
         amount: payload.amountToman,
         date: payload.date,
         categoryId: finalCategoryId,
-        note: payload.note,
+        note: autoNote,
         source: finalCategoryId === PARTY_SETTLEMENT_CAT_ID && (resolvedParty || payload.partyId) ? 'settlement' : 'manual',
         scope: payload.scope,
         partyId: resolvedParty?.id || payload.partyId || undefined,
@@ -1256,10 +1331,17 @@ export default function App() {
           prev.categories,
           newTx
         ),
+        portfolioTrades: syncPortfolioTradeForTx(
+          prev.portfolioTrades,
+          newTx,
+          payload.assetDetails
+        ),
       };
     });
     showToast(
-      payload.partyName
+      payload.assetDetails && payload.assetDetails.quantity > 0
+        ? 'سند بانکی و پرتفوی طلا/ارز همزمان ثبت شدند.'
+        : payload.partyName
         ? payload.categoryId === PARTY_SETTLEMENT_CAT_ID
           ? `در حساب بانک و دفتر «${payload.partyName}» ثبت شد (بدون تاثیر بر سود و زیان).`
           : `تراکنش برای «${payload.partyName}» در بانک و حساب شخص ثبت شد.`
@@ -1321,7 +1403,74 @@ export default function App() {
     );
   };
 
+  const handleUpdateTransaction = (payload: TransactionUpdatePayload) => {
+    setData((prev) => {
+      const target = prev.transactions.find((t) => t.id === payload.id);
+      if (!target) return prev;
+      const isLinkedTransfer = Boolean(target.transferGroupId);
+      const isTransferCat = isLinkedTransfer || payload.categoryId === INTERNAL_TRANSFER_CAT_ID;
+      const resolvedParty =
+        !isTransferCat && payload.partyId
+          ? prev.parties.find((p) => p.id === payload.partyId)
+          : undefined;
+
+      let updatedTarget: Transaction | null = null;
+      const updatedTransactions = prev.transactions.map((t) => {
+        if (t.id === payload.id) {
+          updatedTarget = {
+            ...t,
+            bankId: payload.bankId,
+            type: isLinkedTransfer ? t.type : payload.type,
+            amount: payload.amount,
+            date: payload.date,
+            categoryId: isLinkedTransfer ? INTERNAL_TRANSFER_CAT_ID : payload.categoryId,
+            note: payload.note,
+            scope: isTransferCat ? 'personal' : payload.scope,
+            partyId: resolvedParty?.id || undefined,
+            partyName: resolvedParty?.name || undefined,
+            isInternalTransfer: isTransferCat,
+            reimbursed:
+              !isTransferCat && payload.scope === 'company' ? Boolean(payload.reimbursed) : undefined,
+          };
+          return updatedTarget;
+        }
+        // Keep linked mirror transfer leg synced in amount & date
+        if (isLinkedTransfer && t.transferGroupId === target.transferGroupId) {
+          return {
+            ...t,
+            amount: payload.amount,
+            date: payload.date,
+            note: payload.note || t.note,
+          };
+        }
+        return t;
+      });
+
+      const updatedSettlements = updatedTarget
+        ? syncPartySettlementForTx(prev.partySettlements, prev.parties, prev.categories, updatedTarget)
+        : prev.partySettlements;
+
+      const updatedPortfolioTrades = updatedTarget
+        ? syncPortfolioTradeForTx(prev.portfolioTrades, updatedTarget, payload.assetDetails)
+        : prev.portfolioTrades;
+
+      return {
+        ...prev,
+        transactions: updatedTransactions,
+        partySettlements: updatedSettlements,
+        portfolioTrades: updatedPortfolioTrades,
+      };
+    });
+    showToast(
+      payload.assetDetails && payload.assetDetails.quantity > 0
+        ? 'تغییرات سند و پرتفوی طلا/ارز بروزرسانی شدند.'
+        : 'تغییرات سند با موفقیت ذخیره شد.'
+    );
+  };
+
   const handleDeleteTransaction = (txId: string) => {
+    const targetTx = data.transactions.find((t) => t.id === txId);
+    const hadGroup = Boolean(targetTx?.transferGroupId);
     setData((prev) => {
       const target = prev.transactions.find((t) => t.id === txId);
       const groupId = target?.transferGroupId;
@@ -1336,8 +1485,12 @@ export default function App() {
         partySettlements: prev.partySettlements.filter(
           (s) => !s.linkedTransactionId || !removedIds.has(s.linkedTransactionId)
         ),
+        portfolioTrades: prev.portfolioTrades.filter(
+          (p) => !p.linkedTransactionId || !removedIds.has(p.linkedTransactionId)
+        ),
       };
     });
+    showToast(hadGroup ? 'هر دو طرف انتقال با موفقیت حذف شدند.' : 'سند با موفقیت حذف شد.');
   };
 
   const handleAddObligation = (obligation: Omit<FinancialObligation, 'id' | 'status'>) => {
@@ -2211,6 +2364,10 @@ export default function App() {
           setShowManualTxModal(true);
         }}
         onOpenConverter={() => setShowConverterModal({ open: true, tab: 'standard' })}
+        onOpenRecordedDocuments={() => {
+          setReportsInitialTab('documents');
+          setActiveTab('reports');
+        }}
         onToggleTheme={() =>
           setData((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
         }
@@ -2353,6 +2510,10 @@ export default function App() {
                   onOpenAddBank={() => setBankSetupModal({ open: true, editingBank: null })}
                   onEditBank={(bank) => setBankSetupModal({ open: true, editingBank: bank })}
                   onOpenSmsDiscovery={() => setShowSmsDiscoveryModal(true)}
+                  onOpenDocuments={() => {
+                    setReportsInitialTab('documents');
+                    setActiveTab('reports');
+                  }}
                   onNavigate={handleNavigate}
                 />
               )}
@@ -2423,6 +2584,13 @@ export default function App() {
                   parties={data.parties}
                   partySettlements={data.partySettlements}
                   displayCurrency={data.displayCurrency}
+                  initialSectionTab={reportsInitialTab}
+                  onEditTransaction={(tx) => setEditingTransaction(tx)}
+                  onDeleteTransaction={handleDeleteTransaction}
+                  onOpenNewTransaction={() => {
+                    setManualTxDefaultMode('withdrawal');
+                    setShowManualTxModal(true);
+                  }}
                   onOpenStatementModal={(mode, txList, periodLabel, bankId) =>
                     setStatementModal({ open: true, mode, txList, periodLabel, bankId })
                   }
@@ -2736,10 +2904,35 @@ export default function App() {
         parties={data.parties}
         displayCurrency={data.displayCurrency}
         remainingCount={pendingCount}
+        portfolioRates={data.portfolioRates}
+        linkedPortfolioTrade={
+          categorizingTx
+            ? data.portfolioTrades.find((p) => p.linkedTransactionId === categorizingTx.id)
+            : undefined
+        }
         onAddCategory={handleAddCategory}
         onAddParty={handleAddParty}
         onSave={handleSaveCategorize}
         onClose={() => setCategorizingTx(null)}
+      />
+
+      <TransactionEditModal
+        transaction={editingTransaction}
+        banks={data.banks}
+        categories={data.categories}
+        parties={data.parties}
+        displayCurrency={data.displayCurrency}
+        portfolioRates={data.portfolioRates}
+        linkedPortfolioTrade={
+          editingTransaction
+            ? data.portfolioTrades.find((p) => p.linkedTransactionId === editingTransaction.id)
+            : undefined
+        }
+        onAddCategory={handleAddCategory}
+        onAddParty={handleAddParty}
+        onUpdate={handleUpdateTransaction}
+        onDelete={handleDeleteTransaction}
+        onClose={() => setEditingTransaction(null)}
       />
 
       <ManualTransactionModal
@@ -2750,6 +2943,7 @@ export default function App() {
         parties={data.parties}
         displayCurrency={data.displayCurrency}
         defaultBankId={selectedBankId}
+        portfolioRates={data.portfolioRates}
         onAddCategory={handleAddCategory}
         onAddParty={handleAddParty}
         onAdd={handleAddManualTx}

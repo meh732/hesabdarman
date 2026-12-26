@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
   ChevronDown,
@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ChevronUp,
   Download,
+  FileSpreadsheet,
   FileText,
   Filter,
   Info,
@@ -41,6 +42,7 @@ import {
 } from '../utils/jalali';
 import { downloadTextFile } from '../utils/notifications';
 import { computePartyLedger, type PartyLedgerSummary } from '../utils/portfolioMath';
+import { RecordedDocumentsSection } from './RecordedDocumentsSection';
 
 interface ReportsViewProps {
   banks: BankAccount[];
@@ -50,6 +52,10 @@ interface ReportsViewProps {
   parties: PartyAccount[];
   partySettlements: PartySettlement[];
   displayCurrency: DisplayCurrency;
+  initialSectionTab?: 'summary' | 'parties' | 'documents';
+  onEditTransaction?: (tx: Transaction) => void;
+  onDeleteTransaction?: (txId: string) => void;
+  onOpenNewTransaction?: () => void;
   onOpenStatementModal: (
     mode: 'report' | 'accountant',
     txList: Transaction[],
@@ -60,7 +66,7 @@ interface ReportsViewProps {
 }
 
 type ReportMode = 'monthly' | 'custom' | 'yearly';
-type ReportSectionTab = 'summary' | 'parties';
+type ReportSectionTab = 'documents' | 'summary' | 'parties';
 type PartyStatusFilter = 'all' | 'debtor' | 'creditor' | 'settled';
 
 const DONUT_COLORS = ['#0D9488', '#0F172A', '#E11D48', '#D97706', '#0284C7', '#64748B'];
@@ -73,11 +79,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   parties,
   partySettlements,
   displayCurrency,
+  initialSectionTab = 'documents',
+  onEditTransaction,
+  onDeleteTransaction,
+  onOpenNewTransaction,
   onOpenStatementModal,
   onSharePartyStatement,
 }) => {
   const currentJ = getCurrentJalali();
-  const [sectionTab, setSectionTab] = useState<ReportSectionTab>('summary');
+  const [sectionTab, setSectionTab] = useState<ReportSectionTab>(initialSectionTab);
+
+  useEffect(() => {
+    if (initialSectionTab) setSectionTab(initialSectionTab);
+  }, [initialSectionTab]);
   const [mode, setMode] = useState<ReportMode>('monthly');
   const [selectedBankId, setSelectedBankId] = useState<string>('all');
   const [scopeFilter, setScopeFilter] = useState<'all' | TransactionScope>('all');
@@ -421,30 +435,42 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-5 pb-8">
       {/* Main Report Section Switcher */}
-      <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl glass-panel">
+      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl glass-panel">
+        <button
+          type="button"
+          onClick={() => setSectionTab('documents')}
+          className={`h-11 px-2 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+            sectionTab === 'documents'
+              ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <FileSpreadsheet className="w-4 h-4 shrink-0" />
+          <span>اسناد ({toPersianDigits(transactions.length)})</span>
+        </button>
         <button
           type="button"
           onClick={() => setSectionTab('summary')}
-          className={`h-11 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
+          className={`h-11 px-2 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
             sectionTab === 'summary'
               ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
               : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <FileText className="w-4 h-4 shrink-0" />
-          <span>سود و زیان و درآمد/هزینه</span>
+          <span>سود و زیان</span>
         </button>
         <button
           type="button"
           onClick={() => setSectionTab('parties')}
-          className={`h-11 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
+          className={`h-11 px-2 rounded-xl text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
             sectionTab === 'parties'
               ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
               : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Users className="w-4 h-4 shrink-0" />
-          <span>گزارش اشخاص ({toPersianDigits(parties.length)})</span>
+          <span>اشخاص ({toPersianDigits(parties.length)})</span>
         </button>
       </div>
 
@@ -725,7 +751,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         )}
       </div>
 
-      {sectionTab === 'summary' ? (
+      {sectionTab === 'documents' ? (
+        <RecordedDocumentsSection
+          banks={banks}
+          transactions={transactions}
+          categories={categories}
+          parties={parties}
+          displayCurrency={displayCurrency}
+          reportRangeStart={dateRange.startIso}
+          reportRangeEnd={dateRange.endIso}
+          reportRangeLabel={dateRange.label}
+          onEditTransaction={(tx) => onEditTransaction?.(tx)}
+          onDeleteTransaction={(txId) => onDeleteTransaction?.(txId)}
+          onOpenNewTransaction={onOpenNewTransaction}
+        />
+      ) : sectionTab === 'summary' ? (
         <>
           {/* KPI Strip (TRUE Profit & Loss only) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

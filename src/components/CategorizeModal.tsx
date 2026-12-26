@@ -15,6 +15,8 @@ import type {
   BankAccount,
   DisplayCurrency,
   PartyAccount,
+  PortfolioRates,
+  PortfolioTrade,
   Transaction,
   TransactionCategory,
   TransactionScope,
@@ -25,6 +27,12 @@ import {
   PARTY_SETTLEMENT_CAT_ID,
 } from '../utils/accounting';
 import { formatCurrency, formatJalaliDateTime, toEnglishDigits } from '../utils/jalali';
+import {
+  AssetDetailsFields,
+  resolveAssetTradeFromAmount,
+  type AssetTradeDraft,
+  type AssetTradeResolved,
+} from './AssetDetailsFields';
 
 interface CategorizeModalProps {
   transaction: Transaction | null;
@@ -34,6 +42,8 @@ interface CategorizeModalProps {
   parties: PartyAccount[];
   displayCurrency: DisplayCurrency;
   remainingCount: number;
+  portfolioRates?: PortfolioRates;
+  linkedPortfolioTrade?: PortfolioTrade;
   onAddCategory: (cat: Omit<TransactionCategory, 'id'>) => TransactionCategory;
   onAddParty: (party: Omit<PartyAccount, 'id'>) => PartyAccount;
   onSave: (
@@ -42,7 +52,8 @@ interface CategorizeModalProps {
     note: string,
     scope: TransactionScope,
     partyId?: string,
-    transferCounterpartyBankId?: string
+    transferCounterpartyBankId?: string,
+    assetDetails?: AssetTradeResolved | null
   ) => void;
   onClose: () => void;
 }
@@ -55,6 +66,8 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   parties,
   displayCurrency,
   remainingCount,
+  portfolioRates,
+  linkedPortfolioTrade,
   onAddCategory,
   onAddParty,
   onSave,
@@ -73,6 +86,11 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   const [showNewParty, setShowNewParty] = useState(false);
   const [newPartyName, setNewPartyName] = useState('');
   const [newPartyPhone, setNewPartyPhone] = useState('');
+  const [assetDraft, setAssetDraft] = useState<AssetTradeDraft>({
+    assetType: 'gold18k',
+    quantityInput: '',
+    feeInput: '',
+  });
 
   useEffect(() => {
     if (transaction) {
@@ -87,8 +105,19 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
       setShowNewParty(false);
       setNewPartyName('');
       setNewPartyPhone('');
+      setAssetDraft({
+        assetType: linkedPortfolioTrade?.assetType || 'gold18k',
+        quantityInput: linkedPortfolioTrade ? String(linkedPortfolioTrade.quantity) : '',
+        feeInput: linkedPortfolioTrade?.fee
+          ? String(
+              displayCurrency === 'rial'
+                ? Math.round(linkedPortfolioTrade.fee * 10)
+                : Math.round(linkedPortfolioTrade.fee)
+            )
+          : '',
+      });
     }
-  }, [transaction]);
+  }, [transaction, linkedPortfolioTrade, displayCurrency]);
 
   if (!transaction) return null;
 
@@ -117,13 +146,22 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
+    const assetDetails = isAssetCat
+      ? resolveAssetTradeFromAmount(
+          assetDraft,
+          transaction.amount,
+          isDeposit ? 'sell' : 'buy',
+          displayCurrency
+        )
+      : null;
     onSave(
       transaction.id,
       effectiveCategoryId,
       note.trim(),
       isTransferSelected ? 'personal' : scope,
       isTransferSelected ? undefined : partyId || undefined,
-      isTransferSelected ? transferTargetBankId || undefined : undefined
+      isTransferSelected ? transferTargetBankId || undefined : undefined,
+      assetDetails
     );
   };
 
@@ -479,9 +517,16 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
             </div>
 
             {isAssetCat && !isTransferSelected && (
-              <p className="mt-2 text-[11px] text-teal-700 dark:text-[#b4f434] leading-relaxed">
-                این گزینه «تبدیل دارایی» است (پول به طلا/سکه/ارز تبدیل می‌شود) و در گزارش سود و زیان ماهانه به‌عنوان هزینه/درآمد عادی لحاظ نمی‌گردد.
-              </p>
+              <div className="mt-3">
+                <AssetDetailsFields
+                  draft={assetDraft}
+                  onChange={setAssetDraft}
+                  totalAmountToman={transaction.amount}
+                  side={isDeposit ? 'sell' : 'buy'}
+                  displayCurrency={displayCurrency}
+                  portfolioRates={portfolioRates}
+                />
+              </div>
             )}
           </div>
 

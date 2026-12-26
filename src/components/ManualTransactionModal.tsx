@@ -4,6 +4,7 @@ import type {
   BankAccount,
   DisplayCurrency,
   PartyAccount,
+  PortfolioRates,
   TransactionCategory,
   TransactionScope,
   TransactionType,
@@ -14,6 +15,12 @@ import {
   PARTY_SETTLEMENT_CAT_ID,
 } from '../utils/accounting';
 import { getTodayIsoLocal, toEnglishDigits } from '../utils/jalali';
+import {
+  AssetDetailsFields,
+  resolveAssetTradeFromAmount,
+  type AssetTradeDraft,
+  type AssetTradeResolved,
+} from './AssetDetailsFields';
 import { JalaliDateInput } from './JalaliDateInput';
 
 export type ManualTxMode = 'withdrawal' | 'deposit' | 'transfer';
@@ -26,6 +33,7 @@ interface ManualTransactionModalProps {
   parties: PartyAccount[];
   displayCurrency: DisplayCurrency;
   defaultBankId?: string;
+  portfolioRates?: PortfolioRates;
   onAddCategory: (cat: Omit<TransactionCategory, 'id'>) => TransactionCategory;
   onAddParty: (party: Omit<PartyAccount, 'id'>) => PartyAccount;
   onAdd: (payload: {
@@ -38,6 +46,7 @@ interface ManualTransactionModalProps {
     date: string;
     partyId?: string;
     partyName?: string;
+    assetDetails?: AssetTradeResolved | null;
   }) => void;
   onTransfer: (payload: {
     fromBankId: string;
@@ -57,6 +66,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   parties,
   displayCurrency,
   defaultBankId,
+  portfolioRates,
   onAddCategory,
   onAddParty,
   onAdd,
@@ -85,6 +95,11 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const [showNewParty, setShowNewParty] = useState(false);
   const [newPartyName, setNewPartyName] = useState('');
   const [newPartyPhone, setNewPartyPhone] = useState('');
+  const [assetDraft, setAssetDraft] = useState<AssetTradeDraft>({
+    assetType: 'gold18k',
+    quantityInput: '',
+    feeInput: '',
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +112,11 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     setShowNewParty(false);
     setNewPartyName('');
     setNewPartyPhone('');
+    setAssetDraft({
+      assetType: 'gold18k',
+      quantityInput: '',
+      feeInput: '',
+    });
 
     const resolvedFrom =
       defaultBankId && banks.some((b) => b.id === defaultBankId)
@@ -180,6 +200,15 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       const finalCategoryId = isPartyOnlyMode
         ? PARTY_SETTLEMENT_CAT_ID
         : activeCategoryId || categories[0]?.id || PARTY_SETTLEMENT_CAT_ID;
+      const assetDetails =
+        finalCategoryId === GOLD_INVEST_CAT_ID
+          ? resolveAssetTradeFromAmount(
+              assetDraft,
+              amountToman,
+              txType === 'deposit' ? 'sell' : 'buy',
+              displayCurrency
+            )
+          : null;
       onAdd({
         bankId,
         type: txType,
@@ -190,6 +219,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
         date,
         partyId: selectedParty?.id,
         partyName: selectedParty?.name,
+        assetDetails,
       });
     }
     setAmountInput('');
@@ -581,6 +611,17 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                     </button>
                   </div>
                 </div>
+              )}
+
+              {!isPartyOnlyMode && isAssetCategory && (
+                <AssetDetailsFields
+                  draft={assetDraft}
+                  onChange={setAssetDraft}
+                  totalAmountToman={amountToman}
+                  side={txType === 'deposit' ? 'sell' : 'buy'}
+                  displayCurrency={displayCurrency}
+                  portfolioRates={portfolioRates}
+                />
               )}
             </>
           )}

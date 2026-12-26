@@ -96,6 +96,7 @@ interface DashboardViewProps {
   onSettleObligation: (obligationId: string, logBankTransaction: boolean) => void;
   onRequestSmsPermission: () => void;
   onDeleteTransaction?: (txId: string) => void;
+  onOpenDocuments?: () => void;
   onNavigate: (tab: NavTab, bankId?: string) => void;
 }
 
@@ -141,6 +142,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSettleObligation,
   onRequestSmsPermission,
   onDeleteTransaction,
+  onOpenDocuments,
   onNavigate,
 }) => {
   const [hideBalances, setHideBalances] = useState(false);
@@ -1047,10 +1049,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h2>
           <button
             type="button"
-            onClick={() => onNavigate('reports')}
+            onClick={() => (onOpenDocuments ? onOpenDocuments() : onNavigate('reports'))}
             className="text-xs font-semibold text-teal-600 dark:text-[#b4f434] hover:underline flex items-center gap-0.5"
           >
-            <span>گزارش کامل</span>
+            <span>همه اسناد / ویرایش</span>
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
         </div>
