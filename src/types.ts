@@ -35,6 +35,8 @@ export interface ConnectionSettings {
   siteUrl: string;
   adsEnabled: boolean;
   githubRepo?: string;
+  telegramChannelUrl?: string;
+  telegramGroupUrl?: string;
 }
 
 export interface AssetRates {

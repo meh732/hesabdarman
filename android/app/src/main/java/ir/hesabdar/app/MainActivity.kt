@@ -878,6 +878,41 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun fetchGithubRepoStats(repoSlug: String): String {
+            val cleanRepo = repoSlug.trim().trim('/')
+            if (!Regex("^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$").matches(cleanRepo)) return ""
+            fun getJson(urlStr: String): String {
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("User-Agent", "HesabdariKochakMan-Android")
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                }
+                return try {
+                    if (conn.responseCode in 200..299) {
+                        conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    } else {
+                        ""
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            return try {
+                val repoRaw = try { getJson("https://api.github.com/repos/$cleanRepo") } catch (_: Exception) { "" }
+                val releasesRaw = try { getJson("https://api.github.com/repos/$cleanRepo/releases?per_page=100") } catch (_: Exception) { "" }
+                if (repoRaw.isBlank() && releasesRaw.isBlank()) return ""
+                val out = JSONObject()
+                if (repoRaw.isNotBlank()) out.put("repo", JSONObject(repoRaw))
+                if (releasesRaw.isNotBlank()) out.put("releases", JSONArray(releasesRaw))
+                out.toString()
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
         fun downloadAndInstallApk(apkUrl: String, fileName: String): Boolean {
             if (!apkUrl.startsWith("https://")) return false
             val safeName = fileName.ifBlank { "hesabdari-update.apk" }

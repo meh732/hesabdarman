@@ -1,16 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
   Download,
   ExternalLink,
   GitBranch,
   RefreshCw,
+  Star,
 } from 'lucide-react';
 import {
   checkGithubAppUpdate,
   DEFAULT_GITHUB_REPO,
+  fetchGithubInstallStats,
   getInstalledAppVersion,
   startApkUpdateInstall,
+  type GithubInstallStats,
   type GithubUpdateCheckResult,
 } from '../utils/appUpdater';
 import { isRunningInAndroidApk, registerChildBackHandler } from '../utils/notifications';
@@ -33,9 +37,31 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
     pct: number;
     message: string;
   } | null>(null);
+  const [installStats, setInstallStats] = useState<GithubInstallStats | null>(null);
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [statsError, setStatsError] = useState('');
 
   const installed = getInstalledAppVersion();
   const isNative = isRunningInAndroidApk();
+
+  const loadGithubStats = useCallback(async (slug: string) => {
+    setLoadingStats(true);
+    setStatsError('');
+    try {
+      const { stats, error } = await fetchGithubInstallStats(slug);
+      if (stats) {
+        setInstallStats(stats);
+      } else {
+        setStatsError(error || 'دریافت آمار گیت‌هاب ممکن نشد.');
+      }
+    } finally {
+      setLoadingStats(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadGithubStats(githubRepo || DEFAULT_GITHUB_REPO);
+  }, [githubRepo, loadGithubStats]);
 
   useEffect(() => {
     window.onAndroidUpdateProgress = (status, pct, message) => {
@@ -67,6 +93,7 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
       } else {
         setStatusMsg(error || 'بروزرسانی جدیدی یافت نشد.');
       }
+      await loadGithubStats(repoInput.trim() || DEFAULT_GITHUB_REPO);
     } finally {
       setChecking(false);
     }
@@ -187,6 +214,97 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
           </div>
         </div>
       )}
+
+      {/* GitHub Release Download & Usage Stats */}
+      <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <BarChart3 className="w-4 h-4 text-teal-600 dark:text-[#b4f434]" />
+            <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+              آمار نصب و دانلود از گیت‌هاب
+            </h4>
+          </div>
+          <button
+            type="button"
+            disabled={loadingStats}
+            onClick={() => void loadGithubStats(repoInput.trim() || DEFAULT_GITHUB_REPO)}
+            className="h-8 px-2.5 rounded-lg glass-subtle text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3 h-3 ${loadingStats ? 'animate-spin' : ''}`} />
+            <span>بروزرسانی آمار</span>
+          </button>
+        </div>
+
+        {statsError && !installStats && (
+          <div className="rounded-xl glass-subtle px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+            {statsError}
+          </div>
+        )}
+
+        {installStats && (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="rounded-xl glass-subtle p-2.5 text-center">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">کل دانلود APK</p>
+                <p className="text-base font-extrabold tabular-nums text-teal-700 dark:text-[#b4f434] mt-0.5">
+                  {installStats.totalApkDownloads.toLocaleString('fa-IR')}
+                </p>
+              </div>
+              <div className="rounded-xl glass-subtle p-2.5 text-center">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  آخرین نسخه
+                  {installStats.latestReleaseTag ? ` (${installStats.latestReleaseTag})` : ''}
+                </p>
+                <p className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                  {installStats.latestReleaseDownloads.toLocaleString('fa-IR')}
+                </p>
+              </div>
+              <div className="rounded-xl glass-subtle p-2.5 text-center">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">تعداد ریلیزها</p>
+                <p className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                  {installStats.releaseCount.toLocaleString('fa-IR')}
+                </p>
+              </div>
+              <div className="rounded-xl glass-subtle p-2.5 text-center">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 inline-flex items-center justify-center gap-0.5">
+                  <Star className="w-3 h-3 text-amber-500" />
+                  <span>ستاره گیت‌هاب</span>
+                </p>
+                <p className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                  {installStats.stars.toLocaleString('fa-IR')}
+                </p>
+              </div>
+            </div>
+
+            {installStats.releases.length > 0 && (
+              <div className="rounded-xl glass-subtle p-2.5 space-y-1.5">
+                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 px-1">
+                  دانلود فایل APK به تفکیک نسخه:
+                </p>
+                <div className="divide-y divide-slate-900/10 dark:divide-white/10">
+                  {installStats.releases.map((rel) => (
+                    <div
+                      key={rel.tagName}
+                      className="flex items-center justify-between gap-2 py-1.5 px-1 text-[11px]"
+                    >
+                      <span dir="ltr" className="font-mono font-bold text-slate-800 dark:text-slate-200 truncate">
+                        {rel.tagName}
+                      </span>
+                      <span className="tabular-nums font-bold text-teal-700 dark:text-[#b4f434] shrink-0">
+                        {rel.apkDownloads.toLocaleString('fa-IR')} دانلود
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              این آمار مستقیماً از API رسمی گیت‌هاب دریافت می‌شود و تعداد دانلود فایل‌های APK را نشان می‌دهد (اپ کاملاً آفلاین است و بدون سرور اختصاصی، تعداد گوشی‌های فعال لحظه‌ای قابل ردیابی نیست).
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   );
 };

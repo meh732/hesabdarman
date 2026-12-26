@@ -42,6 +42,12 @@ import type {
   UserProfile,
 } from '../types';
 import {
+  isAssetConversionTx,
+  isInternalTransferTx,
+  isPartySettlementTx,
+  isPnlTransaction,
+} from '../utils/accounting';
+import {
   formatCurrency,
   formatJalaliDate,
   formatJalaliDateTime,
@@ -159,23 +165,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return transactions.filter((t) => (t.scope || 'personal') === scopeFilter);
   }, [transactions, scopeFilter]);
 
-  const isInternalTransferTx = (t: Transaction) =>
-    Boolean(t.isInternalTransfer || t.categoryId === 'cat-transfer');
-
   const todayDeposits = scopedTransactions
     .filter(
-      (t) => t.date.slice(0, 10) === todayIsoDate && t.type === 'deposit' && !isInternalTransferTx(t)
+      (t) => t.date.slice(0, 10) === todayIsoDate && t.type === 'deposit' && isPnlTransaction(t)
     )
     .reduce((sum, t) => sum + t.amount, 0);
   const todayWithdrawals = scopedTransactions
     .filter(
       (t) =>
-        t.date.slice(0, 10) === todayIsoDate && t.type === 'withdrawal' && !isInternalTransferTx(t)
+        t.date.slice(0, 10) === todayIsoDate && t.type === 'withdrawal' && isPnlTransaction(t)
     )
     .reduce((sum, t) => sum + t.amount, 0);
 
   const monthlyTransactions = scopedTransactions.filter((t) => {
-    if (isInternalTransferTx(t)) return false;
+    if (!isPnlTransaction(t)) return false;
     const j = isoToJalali(t.date);
     return j.jy === currentJ.jy && j.jm === currentJ.jm;
   });
@@ -194,7 +197,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         t.scope === 'company' &&
         t.type === 'withdrawal' &&
         !t.reimbursed &&
-        !isInternalTransferTx(t)
+        !isInternalTransferTx(t) &&
+        !isPartySettlementTx(t)
     );
     return {
       count: items.length,
@@ -1105,6 +1109,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               {isInternalTransferTx(tx) && (
                                 <span className="mr-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
                                   · انتقال داخلی
+                                </span>
+                              )}
+                              {isPartySettlementTx(tx) && (
+                                <span className="mr-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                                  · تسویه شخص
+                                </span>
+                              )}
+                              {isAssetConversionTx(tx) && (
+                                <span className="mr-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                                  · تبدیل دارایی
                                 </span>
                               )}
                               {tx.scope === 'company' && !isInternalTransferTx(tx) && (

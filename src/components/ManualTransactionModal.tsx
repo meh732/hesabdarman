@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, Briefcase, Check, Plus, User, UserPlus, X } from 'lucide-react';
+import { ArrowLeftRight, Briefcase, Check, Info, Plus, User, UserPlus, X } from 'lucide-react';
 import type {
   BankAccount,
   DisplayCurrency,
@@ -8,6 +8,11 @@ import type {
   TransactionScope,
   TransactionType,
 } from '../types';
+import {
+  GOLD_INVEST_CAT_ID,
+  INTERNAL_TRANSFER_CAT_ID,
+  PARTY_SETTLEMENT_CAT_ID,
+} from '../utils/accounting';
 import { getTodayIsoLocal, toEnglishDigits } from '../utils/jalali';
 import { JalaliDateInput } from './JalaliDateInput';
 
@@ -65,6 +70,10 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const [amountInput, setAmountInput] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
   const [partyId, setPartyId] = useState('');
+  // When a person is picked, default to pure balance-sheet settlement unless user picks a specific expense/income head
+  const [partyRecordMode, setPartyRecordMode] = useState<'settlement_only' | 'with_category'>(
+    'settlement_only'
+  );
   const [note, setNote] = useState('');
   const [date, setDate] = useState(getTodayIsoLocal());
 
@@ -82,6 +91,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     setMode(initialMode);
     setDate(getTodayIsoLocal());
     setPartyId('');
+    setPartyRecordMode('settlement_only');
     setShowNewCat(false);
     setNewCatName('');
     setShowNewParty(false);
@@ -102,8 +112,19 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const isTransfer = mode === 'transfer';
   const txType: TransactionType = mode === 'deposit' ? 'deposit' : 'withdrawal';
   const filteredCats = categories.filter(
-    (c) => c.type === 'both' || c.type === (txType === 'deposit' ? 'income' : 'expense')
+    (c) =>
+      c.id !== INTERNAL_TRANSFER_CAT_ID &&
+      c.id !== PARTY_SETTLEMENT_CAT_ID &&
+      (c.type === 'both' || c.type === (txType === 'deposit' ? 'income' : 'expense'))
   );
+
+  const selectedParty = partyId ? parties.find((p) => p.id === partyId) : undefined;
+  const isPartyOnlyMode = Boolean(selectedParty && partyRecordMode === 'settlement_only');
+
+  const activeCategoryId = filteredCats.some((c) => c.id === categoryId)
+    ? categoryId
+    : filteredCats[0]?.id || '';
+  const isAssetCategory = activeCategoryId === GOLD_INVEST_CAT_ID;
 
   const numericAmount = Number(toEnglishDigits(amountInput).replace(/[^0-9]/g, '')) || 0;
   const amountToman = displayCurrency === 'rial' ? Math.round(numericAmount / 10) : numericAmount;
@@ -116,6 +137,9 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       type: txType === 'deposit' ? 'income' : 'expense',
     });
     setCategoryId(created.id);
+    if (selectedParty) {
+      setPartyRecordMode('with_category');
+    }
     setNewCatName('');
     setShowNewCat(false);
   };
@@ -130,6 +154,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       note: '',
     });
     setPartyId(created.id);
+    setPartyRecordMode('settlement_only');
     setNewPartyName('');
     setNewPartyPhone('');
     setShowNewParty(false);
@@ -152,14 +177,14 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       });
     } else {
       if (!canSubmitStandard) return;
-      const validCategoryId =
-        filteredCats.find((c) => c.id === categoryId)?.id || filteredCats[0]?.id || categories[0]?.id;
-      const selectedParty = partyId ? parties.find((p) => p.id === partyId) : undefined;
+      const finalCategoryId = isPartyOnlyMode
+        ? PARTY_SETTLEMENT_CAT_ID
+        : activeCategoryId || categories[0]?.id || PARTY_SETTLEMENT_CAT_ID;
       onAdd({
         bankId,
         type: txType,
         amountToman,
-        categoryId: validCategoryId,
+        categoryId: finalCategoryId,
         scope,
         note: note.trim(),
         date,
@@ -170,6 +195,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     setAmountInput('');
     setNote('');
     setPartyId('');
+    setPartyRecordMode('settlement_only');
     onClose();
   };
 
@@ -210,7 +236,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              برداشت / هزینه
+              برداشت / پرداخت
             </button>
             <button
               type="button"
@@ -221,7 +247,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              واریز / درآمد
+              واریز / دریافت
             </button>
             <button
               type="button"
@@ -339,82 +365,22 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    حساب / بانک
-                  </label>
-                  <select
-                    value={bankId}
-                    onChange={(e) => setBankId(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
-                  >
-                    {banks.map((b) => (
-                      <option key={b.id} value={b.id} className="dark:bg-slate-900">
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      سرفصل / بابت
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowNewCat((v) => !v)}
-                      className="text-[11px] font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>سرفصل جدید</span>
-                    </button>
-                  </div>
-                  <select
-                    value={filteredCats.some((c) => c.id === categoryId) ? categoryId : filteredCats[0]?.id}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
-                  >
-                    {filteredCats.map((c) => (
-                      <option key={c.id} value={c.id} className="dark:bg-slate-900">
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  حساب / بانک
+                </label>
+                <select
+                  value={bankId}
+                  onChange={(e) => setBankId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
+                >
+                  {banks.map((b) => (
+                    <option key={b.id} value={b.id} className="dark:bg-slate-900">
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-
-              {showNewCat && (
-                <div className="rounded-xl glass-subtle border-teal-500/25 p-3 space-y-2">
-                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
-                    افزودن سرفصل {txType === 'deposit' ? 'درآمد' : 'هزینه'} جدید
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={newCatName}
-                      onChange={(e) => setNewCatName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleCreateInlineCategory();
-                        }
-                      }}
-                      placeholder="مثلاً کرایه بار، شارژ ساختمان..."
-                      className="flex-1 h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleCreateInlineCategory}
-                      disabled={!newCatName.trim()}
-                      className="h-9 px-3 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>ثبت</span>
-                    </button>
-                  </div>
-                </div>
-              )}
 
               {/* Specific Person / Party Assignment */}
               <div>
@@ -435,7 +401,13 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                 </div>
                 <select
                   value={partyId}
-                  onChange={(e) => setPartyId(e.target.value)}
+                  onChange={(e) => {
+                    const nextParty = e.target.value;
+                    setPartyId(nextParty);
+                    if (nextParty) {
+                      setPartyRecordMode('settlement_only');
+                    }
+                  }}
                   className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                 >
                   <option value="" className="dark:bg-slate-900">بدون شخص خاص (عمومی)</option>
@@ -446,11 +418,6 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                     </option>
                   ))}
                 </select>
-                {partyId && (
-                  <p className="text-[11px] text-teal-700 dark:text-[#b4f434] mt-1">
-                    این {txType === 'withdrawal' ? 'پرداخت' : 'دریافت'} همزمان در حساب بانک و دفتر حساب شخص ثبت می‌شود.
-                  </p>
-                )}
               </div>
 
               {showNewParty && (
@@ -502,6 +469,119 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* When a person is chosen, make expense/income category explicitly OPTIONAL */}
+              {selectedParty && (
+                <div className="rounded-2xl glass-subtle border border-teal-500/25 p-3 space-y-2.5">
+                  <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    نوع ثبت حسابداری برای «{selectedParty.name}»:
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPartyRecordMode('settlement_only')}
+                      className={`text-right px-3 py-2.5 rounded-xl text-xs transition-all border ${
+                        isPartyOnlyMode
+                          ? 'glass-nav-active border-teal-500/50 text-teal-900 dark:text-[#b4f434] font-bold'
+                          : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span>فقط حساب شخص / تسویه / دستی (بدون سرفصل)</span>
+                        {isPartyOnlyMode && <Check className="w-4 h-4 shrink-0" />}
+                      </div>
+                      <p className="text-[10px] opacity-80 font-normal mt-0.5 leading-relaxed">
+                        سرفصل {txType === 'withdrawal' ? 'هزینه' : 'درآمد'} لازم نیست؛ فقط موجودی بانک و دفتر حساب {selectedParty.name} تغییر می‌کند و تراز سود و زیان دست‌کاری نمی‌شود.
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPartyRecordMode('with_category')}
+                      className={`text-right px-3 py-2.5 rounded-xl text-xs transition-all border ${
+                        !isPartyOnlyMode
+                          ? 'glass-nav-active border-teal-500/50 text-teal-900 dark:text-[#b4f434] font-bold'
+                          : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span>همراه با سرفصل {txType === 'withdrawal' ? 'هزینه' : 'درآمد'} مشخص</span>
+                        {!isPartyOnlyMode && <Check className="w-4 h-4 shrink-0" />}
+                      </div>
+                      <p className="text-[10px] opacity-80 font-normal mt-0.5 leading-relaxed">
+                        مثل پرداخت اجاره یا خرید کالا: هم در سرفصل سود و زیان و هم در سابقه پرداخت‌های شخص ثبت می‌شود.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Category Picker (hidden when in pure party settlement mode so user never double-enters) */}
+              {!isPartyOnlyMode && (
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      سرفصل / بابت {txType === 'withdrawal' ? '(هزینه)' : '(درآمد)'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewCat((v) => !v)}
+                      className="text-[11px] font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>سرفصل جدید</span>
+                    </button>
+                  </div>
+                  <select
+                    value={activeCategoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                    className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
+                  >
+                    {filteredCats.map((c) => (
+                      <option key={c.id} value={c.id} className="dark:bg-slate-900">
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {isAssetCategory && (
+                    <p className="mt-1.5 text-[11px] text-teal-700 dark:text-[#b4f434] flex items-center gap-1 leading-relaxed">
+                      <Info className="w-3.5 h-3.5 shrink-0" />
+                      <span>تبدیل دارایی (طلا/سکه/ارز) در سود و زیان ماهانه به‌عنوان هزینه لحاظ نمی‌شود.</span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {showNewCat && !isPartyOnlyMode && (
+                <div className="rounded-xl glass-subtle border-teal-500/25 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
+                    افزودن سرفصل {txType === 'deposit' ? 'درآمد' : 'هزینه'} جدید
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreateInlineCategory();
+                        }
+                      }}
+                      placeholder="مثلاً کرایه بار، شارژ ساختمان..."
+                      className="flex-1 h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCreateInlineCategory}
+                      disabled={!newCatName.trim()}
+                      className="h-9 px-3 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold disabled:opacity-40 flex items-center gap-1 shrink-0"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>ثبت</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
 
@@ -522,7 +602,13 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={isTransfer ? 'مثلاً کارت به کارت جهت موجودی...' : 'توضیحات بیشتر...'}
+              placeholder={
+                isTransfer
+                  ? 'مثلاً کارت به کارت جهت موجودی...'
+                  : isPartyOnlyMode
+                  ? 'مثلاً دستی، قرض، تسویه فاکتور...'
+                  : 'توضیحات بیشتر...'
+              }
               className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -532,7 +618,11 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
             disabled={isTransfer ? !canSubmitTransfer : !canSubmitStandard}
             className="w-full h-12 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-sm font-extrabold hover:opacity-95 disabled:opacity-40 transition-opacity"
           >
-            {isTransfer ? 'ثبت انتقال بین بانک‌ها' : 'ثبت تراکنش'}
+            {isTransfer
+              ? 'ثبت انتقال بین بانک‌ها'
+              : isPartyOnlyMode && selectedParty
+              ? `ثبت در حساب «${selectedParty.name}»`
+              : 'ثبت تراکنش'}
           </button>
         </form>
       </div>

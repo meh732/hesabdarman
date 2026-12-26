@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Briefcase,
   Check,
+  Info,
   Plus,
   User,
   UserPlus,
@@ -18,6 +19,11 @@ import type {
   TransactionCategory,
   TransactionScope,
 } from '../types';
+import {
+  GOLD_INVEST_CAT_ID,
+  INTERNAL_TRANSFER_CAT_ID,
+  PARTY_SETTLEMENT_CAT_ID,
+} from '../utils/accounting';
 import { formatCurrency, formatJalaliDateTime, toEnglishDigits } from '../utils/jalali';
 
 interface CategorizeModalProps {
@@ -87,18 +93,33 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   if (!transaction) return null;
 
   const isDeposit = transaction.type === 'deposit';
-  const isTransferSelected = selectedCatId === 'cat-transfer';
+  const isTransferSelected = selectedCatId === INTERNAL_TRANSFER_CAT_ID;
+  const isPartySettlementCat = selectedCatId === PARTY_SETTLEMENT_CAT_ID;
+  const isAssetCat = selectedCatId === GOLD_INVEST_CAT_ID;
+  const selectedParty = partyId ? parties.find((p) => p.id === partyId) : undefined;
+  const selectedCatObj = selectedCatId
+    ? categories.find((c) => c.id === selectedCatId)
+    : undefined;
   const otherBanks = banks.filter((b) => b.id !== transaction.bankId);
   const filteredCats = showAllCats
     ? categories
     : categories.filter((c) => c.type === 'both' || c.type === (isDeposit ? 'income' : 'expense'));
 
+  // Category is NOT required when a person/party is selected!
+  const effectiveCategoryId =
+    selectedCatId || (selectedParty ? PARTY_SETTLEMENT_CAT_ID : '');
+  const isPartyOnlyRecording =
+    !isTransferSelected &&
+    Boolean(selectedParty) &&
+    (!selectedCatId || isPartySettlementCat);
+  const canSubmit = Boolean(effectiveCategoryId);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCatId) return;
+    if (!canSubmit) return;
     onSave(
       transaction.id,
-      selectedCatId,
+      effectiveCategoryId,
       note.trim(),
       isTransferSelected ? 'personal' : scope,
       isTransferSelected ? undefined : partyId || undefined,
@@ -107,6 +128,11 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
   };
 
   const handleQuickTap = (catId: string) => {
+    // Tapping the active category toggles it off so users can easily switch to party-only mode
+    if (selectedCatId === catId) {
+      setSelectedCatId('');
+      return;
+    }
     setSelectedCatId(catId);
     if (catId === 'cat-company-petty' || catId === 'cat-biz-buy' || catId === 'cat-biz-sell') {
       setScope('company');
@@ -135,6 +161,10 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
       note: '',
     });
     setPartyId(created.id);
+    // Automatically clear generic/forced category when adding a new person so user isn't double-entering
+    if (!selectedCatId || selectedCatId === 'cat-other') {
+      setSelectedCatId('');
+    }
     setNewPartyName('');
     setNewPartyPhone('');
     setShowNewParty(false);
@@ -244,10 +274,131 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
             </div>
           )}
 
+          {/* Specific Person / Party Assignment FIRST or alongside Category */}
+          {!isTransferSelected && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {isDeposit
+                    ? 'دریافت از شخص / طرف‌حساب (اختیاری)'
+                    : 'پرداخت به شخص / طرف‌حساب (اختیاری)'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowNewParty((v) => !v)}
+                  className="text-xs font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>شخص جدید</span>
+                </button>
+              </div>
+              <select
+                value={partyId}
+                onChange={(e) => {
+                  const nextParty = e.target.value;
+                  setPartyId(nextParty);
+                  // If picking a person while 'متفرقه' was picked, clear it so user gets clean party-only accounting by default
+                  if (nextParty && selectedCatId === 'cat-other') {
+                    setSelectedCatId('');
+                  }
+                }}
+                className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
+              >
+                <option value="" className="dark:bg-slate-900">بدون شخص خاص (عمومی)</option>
+                {parties.map((p) => (
+                  <option key={p.id} value={p.id} className="dark:bg-slate-900">
+                    {p.name}
+                    {p.phone ? ` (${p.phone})` : ''}
+                  </option>
+                ))}
+              </select>
+
+              {showNewParty && (
+                <div className="mt-2.5 rounded-xl glass-subtle border-teal-500/25 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
+                    افزودن فوری شخص / طرف‌حساب
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={newPartyName}
+                      onChange={(e) => setNewPartyName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreateInlineParty();
+                        }
+                      }}
+                      placeholder="نام شخص یا شرکت..."
+                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      inputMode="tel"
+                      value={newPartyPhone}
+                      onChange={(e) => setNewPartyPhone(e.target.value)}
+                      placeholder="شماره تماس (اختیاری)"
+                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewParty(false)}
+                      className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      انصراف
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCreateInlineParty}
+                      disabled={!newPartyName.trim()}
+                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold disabled:opacity-40 flex items-center gap-1"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>ذخیره شخص</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Accounting Status Clarity Banner */}
+          {!isTransferSelected && selectedParty && (
+            <div className="rounded-2xl glass-subtle border border-teal-500/25 p-3 text-[11px] leading-relaxed flex items-start gap-2">
+              <Info className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0 mt-0.5" />
+              <div className="space-y-1 text-slate-700 dark:text-slate-200">
+                {isPartyOnlyRecording ? (
+                  <>
+                    <div className="font-bold text-teal-800 dark:text-[#b4f434]">
+                      ثبت ترازنامه‌ای فقط در حساب «{selectedParty.name}»
+                    </div>
+                    <p>
+                      انتخاب سرفصل {isDeposit ? 'درآمد' : 'هزینه'} اجباری نیست؛ این مبلغ فقط موجودی بانک و دفتر حساب {selectedParty.name} را تغییر می‌دهد و وارد سود و زیان ماهانه نمی‌شود (مناسب دستی، قرض، بیعانه یا تسویه).
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="font-bold text-teal-800 dark:text-[#b4f434]">
+                      ثبت در سرفصل «{selectedCatObj?.name}» + درج در گردش «{selectedParty.name}»
+                    </div>
+                    <p>
+                      اگر این {isDeposit ? 'واریز' : 'پرداخت'} صرفاً تسویه یا قرض/دستی بوده، روی سرفصل انتخاب‌شده دوباره بزنید تا غیرانتخاب شود و در سود و زیان دوباره‌شماری نشود.
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                انتخاب سرفصل (بابت چی بوده)
+                {selectedParty
+                  ? 'انتخاب سرفصل (اختیاری — فقط اگر هزینه/درآمد است)'
+                  : 'انتخاب سرفصل (بابت چی بوده)'}
               </label>
               <div className="flex items-center gap-3">
                 <button
@@ -298,27 +449,44 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
             <div className="grid grid-cols-2 gap-2">
               {filteredCats.map((cat) => {
                 const active = selectedCatId === cat.id;
+                const isBalanceSheetCat =
+                  cat.id === INTERNAL_TRANSFER_CAT_ID ||
+                  cat.id === PARTY_SETTLEMENT_CAT_ID ||
+                  cat.id === GOLD_INVEST_CAT_ID;
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => handleQuickTap(cat.id)}
-                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium text-right flex items-center justify-between transition-all ${
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium text-right flex items-center justify-between gap-1 transition-all ${
                       active
                         ? 'glass-nav-active text-teal-900 dark:text-[#b4f434] font-bold'
                         : 'glass-subtle text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10'
                     }`}
                   >
-                    <span className="truncate">{cat.name}</span>
+                    <span className="truncate">
+                      {cat.name}
+                      {isBalanceSheetCat && !active && (
+                        <span className="block text-[9px] font-normal text-slate-400">
+                          خارج از سود و زیان
+                        </span>
+                      )}
+                    </span>
                     {active && <Check className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />}
                   </button>
                 );
               })}
             </div>
+
+            {isAssetCat && !isTransferSelected && (
+              <p className="mt-2 text-[11px] text-teal-700 dark:text-[#b4f434] leading-relaxed">
+                این گزینه «تبدیل دارایی» است (پول به طلا/سکه/ارز تبدیل می‌شود) و در گزارش سود و زیان ماهانه به‌عنوان هزینه/درآمد عادی لحاظ نمی‌گردد.
+              </p>
+            )}
           </div>
 
-          {/* Internal Transfer Counterparty vs Person / Party Assignment */}
-          {isTransferSelected ? (
+          {/* Internal Transfer Counterparty Options */}
+          {isTransferSelected && (
             <div className="rounded-2xl glass-subtle border-teal-500/25 p-3.5 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-bold text-teal-800 dark:text-[#b4f434]">
                 <ArrowLeftRight className="w-4 h-4 shrink-0" />
@@ -351,94 +519,6 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
                 </div>
               )}
             </div>
-          ) : (
-            <>
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    {isDeposit
-                      ? 'دریافت از شخص / طرف‌حساب (اختیاری)'
-                      : 'پرداخت به شخص / طرف‌حساب (اختیاری)'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewParty((v) => !v)}
-                    className="text-xs font-bold text-teal-600 dark:text-[#b4f434] flex items-center gap-0.5 hover:underline"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>شخص جدید</span>
-                  </button>
-                </div>
-                <select
-                  value={partyId}
-                  onChange={(e) => setPartyId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
-                >
-                  <option value="" className="dark:bg-slate-900">بدون شخص خاص (عمومی)</option>
-                  {parties.map((p) => (
-                    <option key={p.id} value={p.id} className="dark:bg-slate-900">
-                      {p.name}
-                      {p.phone ? ` (${p.phone})` : ''}
-                    </option>
-                  ))}
-                </select>
-                {partyId && (
-                  <p className="text-[11px] text-teal-700 dark:text-[#b4f434] mt-1">
-                    این {isDeposit ? 'واریز' : 'پرداخت'} در دفتر حساب این شخص نیز لحاظ می‌شود.
-                  </p>
-                )}
-              </div>
-
-              {showNewParty && (
-                <div className="rounded-xl glass-subtle border-teal-500/25 p-3 space-y-2">
-                  <div className="text-[11px] font-bold text-teal-800 dark:text-[#b4f434]">
-                    افزودن فوری شخص / طرف‌حساب
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={newPartyName}
-                      onChange={(e) => setNewPartyName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleCreateInlineParty();
-                        }
-                      }}
-                      placeholder="نام شخص یا شرکت..."
-                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="text"
-                      dir="ltr"
-                      inputMode="tel"
-                      value={newPartyPhone}
-                      onChange={(e) => setNewPartyPhone(e.target.value)}
-                      placeholder="شماره تماس (اختیاری)"
-                      className="h-9 px-3 rounded-lg glass-input text-xs text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowNewParty(false)}
-                      className="h-8 px-3 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
-                    >
-                      انصراف
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCreateInlineParty}
-                      disabled={!newPartyName.trim()}
-                      className="h-8 px-3.5 rounded-lg bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-bold disabled:opacity-40 flex items-center gap-1"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>ذخیره شخص</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
           )}
 
           <div>
@@ -449,17 +529,23 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="مثلاً خرید نان و لبنیات یا تسویه حساب با..."
+              placeholder={
+                isPartyOnlyRecording
+                  ? 'مثلاً دستی، قرض، تسویه حساب...'
+                  : 'مثلاً خرید نان و لبنیات یا تسویه حساب با...'
+              }
               className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <button
             type="submit"
-            disabled={!selectedCatId}
+            disabled={!canSubmit}
             className="w-full h-12 rounded-2xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-sm font-extrabold hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
           >
-            ثبت و ذخیره در حسابداری
+            {isPartyOnlyRecording && selectedParty
+              ? `ثبت در حساب «${selectedParty.name}»`
+              : 'ثبت و ذخیره در حسابداری'}
           </button>
         </form>
       </div>

@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "AppPresence": {
+      "title": "AppPresence",
+      "description": "Anonymous device presence heartbeat for counting unique installs, daily/weekly active users, and currently online devices. Contains zero personal or financial data.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Random anonymous identifier generated locally on the device."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "web", "pwa"],
+          "description": "Client platform type."
+        },
+        "appVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Installed application version string."
+        },
+        "firstSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the first heartbeat recorded for this device."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent heartbeat recorded for this device."
+        }
+      },
+      "required": ["deviceId", "platform", "appVersion", "firstSeenAt", "lastSeenAt"]
+    },
+    "CommunityConfig": {
+      "title": "CommunityConfig",
+      "description": "Official Telegram channel and group links managed by the app developer and displayed to all users.",
+      "type": "object",
+      "properties": {
+        "telegramChannelUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(https://t\\.me/[a-zA-Z0-9_+/\\-]+)?$",
+          "description": "Official Telegram channel invite or username URL."
+        },
+        "telegramGroupUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(https://t\\.me/[a-zA-Z0-9_+/\\-]+)?$",
+          "description": "Official Telegram group invite or username URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the verified admin who updated the config."
+        }
+      },
+      "required": ["telegramChannelUrl", "telegramGroupUrl", "updatedAt", "updatedBy"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Trusted list of administrator UIDs managed out-of-band in the Firebase console.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/app_presence/{deviceId}": {
+      "schema": { "$ref": "AppPresence" },
+      "description": "Write-only anonymous presence documents readable only by verified administrators."
+    },
+    "/app_config/{docId}": {
+      "schema": { "$ref": "CommunityConfig" },
+      "description": "Publicly readable community configuration document (docId='community'), writable only by verified administrators."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "AdminAccount" },
+      "description": "Trusted admin allowlist documents; client writes are permanently denied."
+    }
+  }
+}

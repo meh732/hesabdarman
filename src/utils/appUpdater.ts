@@ -72,6 +72,7 @@ interface GithubReleaseAssetJson {
   name?: string;
   browser_download_url?: string;
   size?: number;
+  download_count?: number;
 }
 
 interface GithubReleaseApiJson {
@@ -80,7 +81,36 @@ interface GithubReleaseApiJson {
   body?: string;
   published_at?: string;
   html_url?: string;
+  prerelease?: boolean;
+  draft?: boolean;
   assets?: GithubReleaseAssetJson[];
+}
+
+interface GithubRepoApiJson {
+  stargazers_count?: number;
+  forks_count?: number;
+  open_issues_count?: number;
+}
+
+export interface GithubReleaseDownloadStat {
+  tagName: string;
+  title: string;
+  publishedAt?: string;
+  apkDownloads: number;
+  assetName?: string;
+  htmlUrl: string;
+}
+
+export interface GithubInstallStats {
+  repoSlug: string;
+  totalApkDownloads: number;
+  latestReleaseDownloads: number;
+  latestReleaseTag: string | null;
+  releaseCount: number;
+  stars: number;
+  forks: number;
+  releases: GithubReleaseDownloadStat[];
+  fetchedAt: string;
 }
 
 export async function checkGithubAppUpdate(
@@ -251,4 +281,132 @@ export function startApkUpdateInstall(update: GithubUpdateCheckResult): {
       message: 'خطا در شروع دانلود نسخه جدید.',
     };
   }
+}
+
+function normalizeRepoSlug(repoSlugInput?: string): string {
+  return (repoSlugInput || DEFAULT_GITHUB_REPO)
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\.git$/i, '')
+    .replace(/\/+$/, '');
+}
+
+function isValidRepoSlug(slug: string): boolean {
+  return /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(slug);
+}
+
+/**
+ * Fetches real APK download counts across GitHub Releases along with repo stars/forks.
+ * Note: GitHub API reports asset download counts, not silent active-device pings.
+ */
+export async function fetchGithubInstallStats(
+  repoSlugInput?: string
+): Promise<{ stats: GithubInstallStats | null; error?: string }> {
+  const repoSlug = normalizeRepoSlug(repoSlugInput);
+  if (!isValidRepoSlug(repoSlug)) {
+    return { stats: null, error: 'آدرس مخزن گیت‌هاب معتبر نیست.' };
+  }
+
+  let repoJson: GithubRepoApiJson | null = null;
+  let releasesJson: GithubReleaseApiJson[] | null = null;
+
+  // 1. Prefer native Android bridge when running inside APK
+  if (isRunningInAndroidApk() && window.AndroidBridge?.fetchGithubRepoStats) {
+    try {
+      const raw = window.AndroidBridge.fetchGithubRepoStats(repoSlug);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          repo?: GithubRepoApiJson;
+          releases?: GithubReleaseApiJson[];
+        };
+        if (parsed.repo && typeof parsed.repo === 'object') {
+          repoJson = parsed.repo;
+        }
+        if (Array.isArray(parsed.releases)) {
+          releasesJson = parsed.releases;
+        }
+      }
+    } catch {
+      // Fallback to browser fetch below
+    }
+  }
+
+  // 2. Browser / PWA fetch fallback
+  if (!repoJson && !releasesJson) {
+    try {
+      const [repoResp, relResp] = await Promise.all([
+        fetch(`https://api.github.com/repos/${repoSlug}`, {
+          headers: { Accept: 'application/vnd.github+json' },
+          cache: 'no-store',
+        }),
+        fetch(`https://api.github.com/repos/${repoSlug}/releases?per_page=100`, {
+          headers: { Accept: 'application/vnd.github+json' },
+          cache: 'no-store',
+        }),
+      ]);
+
+      if (repoResp.ok) {
+        repoJson = (await repoResp.json()) as GithubRepoApiJson;
+      }
+      if (relResp.ok) {
+        const data = await relResp.json();
+        if (Array.isArray(data)) {
+          releasesJson = data as GithubReleaseApiJson[];
+        }
+      } else if (relResp.status === 403 || repoResp.status === 403) {
+        return {
+          stats: null,
+          error: 'محدودیت موقت درخواست گیت‌هاب (Rate Limit)؛ چند دقیقه دیگر دوباره تلاش کنید.',
+        };
+      }
+    } catch {
+      return {
+        stats: null,
+        error: 'امکان دریافت آمار دانلود از گیت‌هاب نبود؛ اتصال اینترنت را بررسی کنید.',
+      };
+    }
+  }
+
+  if (!repoJson && !releasesJson) {
+    return {
+      stats: null,
+      error: 'پاسخی از گیت‌هاب دریافت نشد.',
+    };
+  }
+
+  const publishedReleases = (releasesJson || []).filter((r) => !r.draft && Boolean(r.tag_name));
+  const releaseStats: GithubReleaseDownloadStat[] = publishedReleases.map((rel) => {
+    const apkAssets = (rel.assets || []).filter((a) =>
+      (a.name || '').toLowerCase().endsWith('.apk')
+    );
+    const apkDownloads = apkAssets.reduce(
+      (sum, a) => sum + (Number(a.download_count) || 0),
+      0
+    );
+    return {
+      tagName: rel.tag_name || '',
+      title: rel.name || rel.tag_name || '',
+      publishedAt: rel.published_at,
+      apkDownloads,
+      assetName: apkAssets[0]?.name,
+      htmlUrl: rel.html_url || `https://github.com/${repoSlug}/releases`,
+    };
+  });
+
+  const totalApkDownloads = releaseStats.reduce((sum, r) => sum + r.apkDownloads, 0);
+  const latest = releaseStats[0] || null;
+
+  return {
+    stats: {
+      repoSlug,
+      totalApkDownloads,
+      latestReleaseDownloads: latest ? latest.apkDownloads : 0,
+      latestReleaseTag: latest ? latest.tagName : null,
+      releaseCount: releaseStats.length,
+      stars: Number(repoJson?.stargazers_count) || 0,
+      forks: Number(repoJson?.forks_count) || 0,
+      releases: releaseStats.slice(0, 6),
+      fetchedAt: new Date().toISOString(),
+    },
+  };
 }

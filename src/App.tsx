@@ -78,6 +78,11 @@ import {
   runChildBackHandlers,
   sendAppNotification,
 } from './utils/notifications';
+import {
+  GOLD_INVEST_CAT_ID,
+  INTERNAL_TRANSFER_CAT_ID,
+  PARTY_SETTLEMENT_CAT_ID,
+} from './utils/accounting';
 import { getAssetMeta, type PartyLedgerSummary } from './utils/portfolioMath';
 import {
   isNonTransactionalBankSms,
@@ -85,6 +90,8 @@ import {
   normalizeAccountToken,
   parseBankSms,
 } from './utils/smsParser';
+import { testConnection } from './firebase';
+import { sendPresenceHeartbeat } from './utils/presence';
 
 const STORAGE_KEY = 'hesabdari_kochak_v2';
 const LEGACY_STORAGE_KEY = 'hesabdari_kochak_v1';
@@ -150,12 +157,22 @@ function loadStoredData(): AppData {
           scope: t.scope === 'company' ? 'company' : 'personal',
         }));
       const baseCats = Array.isArray(parsed.categories) ? parsed.categories : defaults.categories;
-      const mergedCategories = baseCats.some((c) => c.id === 'cat-transfer')
-        ? baseCats
+      let mergedCategories = baseCats.some((c) => c.id === INTERNAL_TRANSFER_CAT_ID)
+        ? [...baseCats]
         : [
             ...baseCats,
-            { id: 'cat-transfer', name: 'انتقال بین حساب‌های خودم', type: 'both' as const },
+            { id: INTERNAL_TRANSFER_CAT_ID, name: 'انتقال بین حساب‌های خودم', type: 'both' as const },
           ];
+      if (!mergedCategories.some((c) => c.id === PARTY_SETTLEMENT_CAT_ID)) {
+        mergedCategories = [
+          ...mergedCategories,
+          {
+            id: PARTY_SETTLEMENT_CAT_ID,
+            name: 'تسویه / حساب شخص (بدون هزینه/درآمد)',
+            type: 'both' as const,
+          },
+        ];
+      }
       return {
         ...defaults,
         ...parsed,
@@ -492,6 +509,21 @@ export default function App() {
     };
     // Run once at startup with initial repo config
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Anonymous Firebase presence heartbeat (zero personal/financial data, throttled to 4m)
+  useEffect(() => {
+    void testConnection();
+    void sendPresenceHeartbeat();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void sendPresenceHeartbeat();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const processIncomingNativeSms = useCallback(
@@ -1002,10 +1034,15 @@ export default function App() {
       return cleaned;
     }
     const existing = prevSettlements.find((s) => s.linkedTransactionId === tx.id);
+    const isPartySettlement = tx.categoryId === PARTY_SETTLEMENT_CAT_ID;
     const catName = categoriesList.find((c) => c.id === tx.categoryId)?.name;
     const settlementNote =
       tx.note.trim() ||
-      (catName ? `بابت ${catName}` : tx.type === 'deposit' ? 'دریافت وجه' : 'پرداخت وجه');
+      (isPartySettlement || !catName
+        ? tx.type === 'deposit'
+          ? 'دریافت وجه / تسویه'
+          : 'پرداخت وجه / تسویه'
+        : `بابت ${catName}`);
 
     const syncedSettlement: PartySettlement = {
       id: existing?.id || `st-tx-${tx.id}`,
@@ -1178,19 +1215,27 @@ export default function App() {
       const resolvedParty = payload.partyId
         ? prev.parties.find((p) => p.id === payload.partyId)
         : undefined;
+      const finalCategoryId =
+        payload.categoryId ||
+        (resolvedParty || payload.partyId ? PARTY_SETTLEMENT_CAT_ID : 'cat-other');
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
         bankId: resolvedBankId,
         type: payload.type,
         amount: payload.amountToman,
         date: payload.date,
-        categoryId: payload.categoryId,
+        categoryId: finalCategoryId,
         note: payload.note,
-        source: 'manual',
+        source: finalCategoryId === PARTY_SETTLEMENT_CAT_ID && (resolvedParty || payload.partyId) ? 'settlement' : 'manual',
         scope: payload.scope,
         partyId: resolvedParty?.id || payload.partyId || undefined,
         partyName: resolvedParty?.name || payload.partyName || undefined,
-        reimbursed: payload.scope === 'company' && payload.type === 'withdrawal' ? false : undefined,
+        reimbursed:
+          payload.scope === 'company' &&
+          payload.type === 'withdrawal' &&
+          finalCategoryId !== PARTY_SETTLEMENT_CAT_ID
+            ? false
+            : undefined,
         createdAt: getTodayIsoLocal(),
       };
       return {
@@ -1207,7 +1252,9 @@ export default function App() {
     });
     showToast(
       payload.partyName
-        ? `تراکنش برای «${payload.partyName}» در بانک و حساب شخص ثبت شد.`
+        ? payload.categoryId === PARTY_SETTLEMENT_CAT_ID
+          ? `در حساب بانک و دفتر «${payload.partyName}» ثبت شد (بدون تاثیر بر سود و زیان).`
+          : `تراکنش برای «${payload.partyName}» در بانک و حساب شخص ثبت شد.`
         : 'تراکنش دستی با موفقیت ثبت شد.'
     );
   };
@@ -1804,7 +1851,7 @@ export default function App() {
             type: trade.side === 'buy' ? 'withdrawal' : 'deposit',
             amount: totalAmount,
             date: trade.date,
-            categoryId: 'cat-other',
+            categoryId: GOLD_INVEST_CAT_ID,
             note: `${trade.side === 'buy' ? 'خرید' : 'فروش'} ${toPersianDigits(trade.quantity)} ${
               meta.unit
             } ${meta.shortLabel}${trade.note ? ` · ${trade.note}` : ''}`,
@@ -1881,7 +1928,7 @@ export default function App() {
       type: isReceive ? 'deposit' : 'withdrawal',
       amount: settlement.amount,
       date: settlement.date,
-      categoryId: isReceive ? 'cat-biz-sell' : 'cat-biz-buy',
+      categoryId: PARTY_SETTLEMENT_CAT_ID,
       note: `${isReceive ? 'دریافت از مشتری' : 'پرداخت به طرف‌حساب'} ${partyName}${
         settlement.note ? ` · ${settlement.note}` : ''
       }`,
@@ -2365,9 +2412,14 @@ export default function App() {
                   transactions={data.transactions}
                   categories={data.categories}
                   trades={data.trades}
+                  parties={data.parties}
+                  partySettlements={data.partySettlements}
                   displayCurrency={data.displayCurrency}
                   onOpenStatementModal={(mode, txList, periodLabel, bankId) =>
                     setStatementModal({ open: true, mode, txList, periodLabel, bankId })
+                  }
+                  onSharePartyStatement={(ledger) =>
+                    setInvoiceShareModal({ open: true, mode: 'party_statement', ledger })
                   }
                 />
               )}

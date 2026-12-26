@@ -1,14 +1,18 @@
 import React, { useRef, useState } from 'react';
 import {
   BellRing,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   ClipboardPaste,
+  Code2,
   Coins,
+  Copy,
   Download,
   Globe,
   Moon,
+  Phone,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -41,6 +45,7 @@ import {
   isRunningInAndroidApk,
 } from '../utils/notifications';
 import { AppUpdateCard } from './AppUpdateCard';
+import { LiveStatsAndTelegramCard } from './LiveStatsAndTelegramCard';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -111,6 +116,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [newCatType, setNewCatType] = useState<'expense' | 'income' | 'both'>('expense');
   const [confirmReset, setConfirmReset] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
+  const [devPhoneCopied, setDevPhoneCopied] = useState(false);
   const [showQuietErp, setShowQuietErp] = useState(false);
   const [erpCompany, setErpCompany] = useState(data.profile.businessName || '');
   const [erpPhone, setErpPhone] = useState(data.profile.phone || '');
@@ -557,6 +563,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }
         />
 
+        <LiveStatsAndTelegramCard
+          localChannelUrl={data.connection.telegramChannelUrl}
+          localGroupUrl={data.connection.telegramGroupUrl}
+          onSaveLocalLinks={(telegramChannelUrl, telegramGroupUrl) =>
+            onSaveConnection({
+              ...data.connection,
+              telegramChannelUrl,
+              telegramGroupUrl,
+            })
+          }
+        />
+
         {/* Future Site & Ads Connection Config */}
         <section className="glass-card rounded-3xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
@@ -788,6 +806,75 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Developer Info & Customization Contact */}
+        <section className="glass-card rounded-3xl p-5 space-y-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-teal-600/15 dark:bg-[#b4f434]/15 text-teal-700 dark:text-[#b4f434] flex items-center justify-center shrink-0">
+              <Code2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                توسعه‌دهنده و سفارش اختصاصی
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                حیدری · طراحی و توسعه حسابداری کوچک من
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            جهت سفارشی‌سازی برنامه متناسب با کسب‌وکار شما، افزودن امکانات اختصاصی، مشاوره راه‌اندازی حسابداری و پشتیبانی، می‌توانید مستقیماً تماس بگیرید یا پیام ارسال کنید.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl glass-subtle p-3.5">
+            <div className="flex items-center gap-2">
+              <Phone className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
+              <span className="text-xs text-slate-600 dark:text-slate-300">شماره تماس حیدری:</span>
+              <span
+                dir="ltr"
+                className="text-sm font-extrabold font-mono tabular-nums text-slate-900 dark:text-white"
+              >
+                09193351365
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const num = '09193351365';
+                  if (navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(num);
+                  }
+                  setDevPhoneCopied(true);
+                  window.setTimeout(() => setDevPhoneCopied(false), 2000);
+                }}
+                className="h-9 px-3 rounded-xl glass-subtle text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1.5 transition-colors"
+              >
+                {devPhoneCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-[#b4f434]" />
+                    <span>کپی شد</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>کپی شماره</span>
+                  </>
+                )}
+              </button>
+
+              <a
+                href="tel:09193351365"
+                className="h-9 px-4 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-95 flex items-center gap-1.5 transition-opacity"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>تماس مستقیم</span>
+              </a>
+            </div>
           </div>
         </section>
 

@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDeviceId(id) {
+      return id is string
+        && id.size() >= 8
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          request.auth.token.email == 'meh732@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Validation Blueprint: AppPresence (zero PII, zero financial data)
+    function isValidAppPresence(data, deviceId) {
+      return data.keys().hasAll(['deviceId', 'platform', 'appVersion', 'firstSeenAt', 'lastSeenAt'])
+        && data.keys().hasOnly(['deviceId', 'platform', 'appVersion', 'firstSeenAt', 'lastSeenAt'])
+        && data.deviceId is string
+        && data.deviceId == deviceId
+        && isValidDeviceId(data.deviceId)
+        && data.platform is string
+        && data.platform in ['android', 'web', 'pwa']
+        && data.appVersion is string
+        && data.appVersion.size() >= 1
+        && data.appVersion.size() <= 32
+        && data.firstSeenAt is timestamp
+        && data.lastSeenAt is timestamp;
+    }
+
+    // Validation Blueprint: CommunityConfig (Telegram Channel & Group links)
+    function isValidTelegramUrl(url) {
+      return url is string
+        && url.size() <= 200
+        && (url == '' || url.matches('^https://t\\.me/[a-zA-Z0-9_+/\\-]+$'));
+    }
+
+    function isValidCommunityConfig(data) {
+      return data.keys().hasAll(['telegramChannelUrl', 'telegramGroupUrl', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['telegramChannelUrl', 'telegramGroupUrl', 'updatedAt', 'updatedBy'])
+        && isValidTelegramUrl(data.telegramChannelUrl)
+        && isValidTelegramUrl(data.telegramGroupUrl)
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid;
+    }
+
+    // Anonymous presence heartbeats: write-only for clients, read/list/delete strictly for verified admin
+    match /app_presence/{deviceId} {
+      allow get: if isValidDeviceId(deviceId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidDeviceId(deviceId)
+        && isValidAppPresence(incoming(), deviceId)
+        && incoming().firstSeenAt == request.time
+        && incoming().lastSeenAt == request.time;
+
+      allow update: if isValidDeviceId(deviceId)
+        && isValidAppPresence(incoming(), deviceId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'appVersion', 'lastSeenAt'])
+        && incoming().deviceId == existing().deviceId
+        && incoming().firstSeenAt == existing().firstSeenAt
+        && incoming().lastSeenAt == request.time;
+
+      allow delete: if isValidDeviceId(deviceId) && isAdmin();
+    }
+
+    // Official Telegram links: single public document 'community', editable only by verified admin
+    match /app_config/{docId} {
+      allow get: if isValidId(docId) && docId == 'community';
+      allow list: if false;
+
+      allow create: if isValidId(docId)
+        && docId == 'community'
+        && isAdmin()
+        && isValidCommunityConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(docId)
+        && docId == 'community'
+        && isAdmin()
+        && isValidCommunityConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['telegramChannelUrl', 'telegramGroupUrl', 'updatedAt', 'updatedBy'])
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Trusted admin list: never writable from client SDKs
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

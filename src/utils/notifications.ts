@@ -21,6 +21,7 @@ export interface AndroidBridgeInterface {
   fetchAlanchandLive?: () => string;
   getAppVersionInfo?: () => string;
   fetchGithubLatestRelease?: (repoSlug: string) => string;
+  fetchGithubRepoStats?: (repoSlug: string) => string;
   downloadAndInstallApk?: (apkUrl: string, fileName: string) => boolean;
   saveAutoBackup?: (jsonContent: string) => boolean;
   checkAndRestoreLatestBackup?: () => string;
