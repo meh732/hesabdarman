@@ -637,10 +637,18 @@ export default function App() {
     []
   );
 
-  // iOS Shortcuts Deep-Link Handler: /?sms_text=...&sms_sender=...
+  // Direct Admin Link Handler: /?admin=1 or /#admin (opens Settings & unlocks admin panel)
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1' || window.location.hash === '#admin') {
+        try {
+          sessionStorage.setItem('hesabdari_dev_mode', '1');
+        } catch {
+          // ignore
+        }
+        setActiveTabState('settings');
+      }
       const smsText = params.get('sms_text');
       const smsSender = params.get('sms_sender') || 'iOS Shortcut';
       if (smsText && smsText.trim().length > 4) {

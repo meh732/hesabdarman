@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   Activity,
@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { ADMIN_EMAIL, auth, googleProvider } from '../firebase';
+import { auth, googleProvider } from '../firebase';
+import { isRunningInAndroidApk } from '../utils/notifications';
 import {
   fetchAdminLiveStats,
   fetchCommunityConfig,
@@ -25,19 +26,32 @@ import {
 } from '../utils/presence';
 
 interface LiveStatsAndTelegramCardProps {
+  showDevTools?: boolean;
+  autoOpenAdmin?: boolean;
   localChannelUrl?: string;
   localGroupUrl?: string;
   onSaveLocalLinks?: (channelUrl: string, groupUrl: string) => void;
 }
 
 export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> = ({
+  showDevTools = false,
+  autoOpenAdmin = false,
   localChannelUrl = '',
   localGroupUrl = '',
   onSaveLocalLinks,
 }) => {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(autoOpenAdmin);
+  const isNativeApk = isRunningInAndroidApk();
+  const isInIframe = (() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  })();
 
   const [channelUrl, setChannelUrl] = useState(localChannelUrl);
   const [groupUrl, setGroupUrl] = useState(localGroupUrl);
@@ -71,6 +85,15 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!autoOpenAdmin) return;
+    setShowAdminPanel(true);
+    const timer = window.setTimeout(() => {
+      sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [autoOpenAdmin]);
 
   useEffect(() => {
     let active = true;
@@ -161,9 +184,26 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
       await signInWithPopup(auth, googleProvider);
       setShowAdminPanel(true);
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-closed-by-user') return;
-      setAuthError('ورود با حساب گوگل انجام نشد. لطفاً دوباره تلاش کنید.');
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        setAuthError(
+          `این دامنه (${host}) در لیست دامنه‌های مجاز Firebase Auth نیست. آن را به Firebase Console → Authentication → Settings → Authorized domains اضافه کنید.`
+        );
+        return;
+      }
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        setAuthError(
+          'مرورگر پنجره ورود گوگل را مسدود کرد. روی «باز کردن در تب جدید» بزنید یا مسدودکننده پاپ‌آپ را موقتاً غیرفعال کنید.'
+        );
+        return;
+      }
+      if (code === 'auth/network-request-failed') {
+        setAuthError('خطا در اتصال اینترنت برای ورود با گوگل؛ اتصال یا فیلترشکن را بررسی کنید.');
+        return;
+      }
+      setAuthError('ورود با حساب گوگل انجام نشد. لطفاً صفحه را در یک تب جدید مرورگر باز کنید و دوباره تلاش کنید.');
     }
   };
 
@@ -258,10 +298,17 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
 
   const safeChannelHref = channelUrl && isValidTelegramUrl(channelUrl) ? channelUrl : '';
   const safeGroupHref = groupUrl && isValidTelegramUrl(groupUrl) ? groupUrl : '';
+  const showAdminSection = showDevTools || isAdmin;
+
+  // Hide entire card from regular users when no official Telegram links are configured
+  if (!safeChannelHref && !safeGroupHref && !showAdminSection) {
+    return null;
+  }
 
   return (
-    <section className="glass-card rounded-3xl p-5 space-y-4">
-      {/* Telegram Community Join Section (Visible to All Users) */}
+    <section ref={sectionRef} id="admin-telegram-panel" className="glass-card rounded-3xl p-5 space-y-4">
+      {/* Telegram Community Join Section (Visible to All Users only when links exist) */}
+      {(safeChannelHref || safeGroupHref || showAdminSection) && (
       <div className="space-y-3">
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
@@ -306,12 +353,14 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
           </div>
         ) : (
           <div className="rounded-xl glass-subtle px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
-            هنوز لینک رسمی کانال یا گروه تلگرام توسط توسعه‌دهنده ثبت نشده است.
+            هنوز لینک رسمی کانال یا گروه تلگرام ثبت نشده است (فقط در حالت مدیریت قابل مشاهده است).
           </div>
         )}
       </div>
+      )}
 
-      {/* Live Online Users & Bot Reporting Panel (Developer-Only via Google Auth) */}
+      {/* Live Online Users & Bot Reporting Panel (Hidden completely unless Developer Mode unlocked or signed in as admin) */}
+      {showAdminSection && (
       <div className="pt-3.5 border-t border-slate-900/10 dark:border-white/10 space-y-3">
         <button
           type="button"
@@ -320,30 +369,51 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
         >
           <span className="inline-flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5" />
-            <span>آمار زنده کاربران و ارسال به ربات تلگرام (ویژه توسعه‌دهنده)</span>
+            <span>پنل مدیریت آمار آنلاین و ربات تلگرام</span>
           </span>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
             {showAdminPanel ? 'بستن' : 'باز کردن'}
           </span>
         </button>
 
-        {showAdminPanel && (
+        {(showAdminPanel || isAdmin) && (
           <div className="space-y-3.5 pt-1">
             {!user && (
               <div className="rounded-2xl glass-subtle p-4 space-y-2.5 text-center">
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  برای مشاهده آمار آنلاین Firebase و مدیریت لینک‌های تلگرام، با حساب گوگل مدیر (<span dir="ltr" className="font-mono font-bold">{ADMIN_EMAIL}</span>) وارد شوید.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void handleAdminSignIn()}
-                  className="h-10 px-5 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-95 inline-flex items-center gap-2 transition-opacity"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>ورود با گوگل</span>
-                </button>
+                {isNativeApk ? (
+                  <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                    ورود با گوگل درون نسخه اندروید (WebView) پشتیبانی نمی‌شود. برای دیدن آمار زنده، ارسال گزارش به ربات و تغییر لینک کانال/گروه، نسخه وب را در مرورگر گوشی (Chrome) یا کامپیوتر باز کنید و وارد شوید.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      برای مشاهده آمار آنلاین، ارسال منو به ربات و مدیریت لینک‌های تلگرام، با حساب گوگل مدیر وارد شوید.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleAdminSignIn()}
+                        className="h-10 px-5 rounded-xl bg-teal-600 text-white dark:bg-[#b4f434] dark:text-slate-950 text-xs font-extrabold hover:opacity-95 inline-flex items-center gap-2 transition-opacity"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>ورود مدیر با گوگل</span>
+                      </button>
+                      {isInIframe && (
+                        <a
+                          href={typeof window !== 'undefined' ? window.location.href : '/?admin=1'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="h-10 px-4 rounded-xl glass-subtle text-slate-800 dark:text-white text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>باز کردن در تب جدید</span>
+                        </a>
+                      )}
+                    </div>
+                  </>
+                )}
                 {authError && (
-                  <p className="text-[11px] text-rose-600 dark:text-rose-400">{authError}</p>
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 leading-relaxed">{authError}</p>
                 )}
               </div>
             )}
@@ -435,50 +505,50 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
                       <span>وب: <strong>{stats.byPlatform.web.toLocaleString('fa-IR')}</strong></span>
                       <span>PWA: <strong>{stats.byPlatform.pwa.toLocaleString('fa-IR')}</strong></span>
                     </div>
-
-                    <div className="rounded-2xl glass-subtle p-3.5 space-y-2.5">
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold text-slate-900 dark:text-white">
-                          ربات تلگرام با دکمه‌های شیشه‌ای (گزارش لحظه‌ای)
-                        </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {botConfigured
-                            ? 'ربات فعال و متصل است. در چت ربات می‌توانید از دکمه‌های شیشه‌ای «گزارش لحظه‌ای»، «بروزرسانی»، «آمار دانلود گیت‌هاب» و «کانال و گروه» استفاده کنید.'
-                            : !tokenConfigured
-                            ? 'گام ۱: توکن ربات را در بخش Secrets سرور با نام TELEGRAM_BOT_TOKEN قرار دهید (توکن هرگز داخل فایل APK ذخیره نمی‌شود).'
-                            : !chatIdConfigured
-                            ? 'گام ۲: در ربات دستور /start بزنید تا شناسه عددی چت نمایش داده شود؛ سپس آن را در Secrets با نام TELEGRAM_ADMIN_CHAT_ID قرار دهید.'
-                            : 'در حال بررسی وضعیت ربات...'}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={sendingToBot || botConfigured === false}
-                          onClick={() => void handleSendStatsToBot()}
-                          className="h-9 px-3.5 rounded-xl bg-sky-500 text-white text-xs font-bold hover:bg-sky-600 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                          <span>{sendingToBot ? 'در حال ارسال...' : 'ارسال گزارش به ربات'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={sendingMenu || botConfigured === false}
-                          onClick={() => void handleSendMenuToBot()}
-                          className="h-9 px-3.5 rounded-xl glass-subtle text-slate-800 dark:text-white text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5 text-sky-500" />
-                          <span>{sendingMenu ? 'در حال ارسال...' : 'ارسال منوی دکمه‌دار'}</span>
-                        </button>
-                      </div>
-
-                      {botStatusMsg && (
-                        <p className="text-[11px] text-teal-800 dark:text-[#b4f434]">{botStatusMsg}</p>
-                      )}
-                    </div>
                   </div>
                 )}
+
+                <div className="rounded-2xl glass-subtle p-3.5 space-y-2.5">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      ربات تلگرام با دکمه‌های شیشه‌ای (گزارش لحظه‌ای)
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {botConfigured
+                        ? 'ربات فعال و متصل است. در چت ربات می‌توانید از دکمه‌های شیشه‌ای «گزارش لحظه‌ای»، «بروزرسانی»، «آمار دانلود گیت‌هاب» و «کانال و گروه» استفاده کنید.'
+                        : !tokenConfigured
+                        ? 'گام ۱: توکن ربات را در بخش Secrets سرور با نام TELEGRAM_BOT_TOKEN قرار دهید (توکن هرگز داخل فایل APK ذخیره نمی‌شود).'
+                        : !chatIdConfigured
+                        ? 'گام ۲: در ربات دستور /start بزنید تا شناسه عددی چت نمایش داده شود؛ سپس آن را در Secrets با نام TELEGRAM_ADMIN_CHAT_ID قرار دهید.'
+                        : 'در حال بررسی وضعیت ربات...'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={sendingToBot || !stats || botConfigured === false}
+                      onClick={() => void handleSendStatsToBot()}
+                      className="h-9 px-3.5 rounded-xl bg-sky-500 text-white text-xs font-bold hover:bg-sky-600 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{sendingToBot ? 'در حال ارسال...' : 'ارسال گزارش به ربات'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sendingMenu || botConfigured === false}
+                      onClick={() => void handleSendMenuToBot()}
+                      className="h-9 px-3.5 rounded-xl glass-subtle text-slate-800 dark:text-white text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-sky-500" />
+                      <span>{sendingMenu ? 'در حال ارسال...' : 'ارسال منوی دکمه‌دار'}</span>
+                    </button>
+                  </div>
+
+                  {botStatusMsg && (
+                    <p className="text-[11px] text-teal-800 dark:text-[#b4f434]">{botStatusMsg}</p>
+                  )}
+                </div>
 
                 {/* Admin editor for official Telegram channel & group links */}
                 <form
@@ -525,6 +595,7 @@ export const LiveStatsAndTelegramCard: React.FC<LiveStatsAndTelegramCardProps> =
           </div>
         )}
       </div>
+      )}
     </section>
   );
 };

@@ -21,11 +21,15 @@ import { isRunningInAndroidApk, registerChildBackHandler } from '../utils/notifi
 
 interface AppUpdateCardProps {
   githubRepo: string;
+  showDevTools?: boolean;
+  onVersionTap?: () => void;
   onChangeGithubRepo?: (repo: string) => void;
 }
 
 export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
   githubRepo,
+  showDevTools = false,
+  onVersionTap,
   onChangeGithubRepo,
 }) => {
   const [repoInput, setRepoInput] = useState(githubRepo || DEFAULT_GITHUB_REPO);
@@ -60,8 +64,9 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!showDevTools) return;
     void loadGithubStats(githubRepo || DEFAULT_GITHUB_REPO);
-  }, [githubRepo, loadGithubStats]);
+  }, [githubRepo, showDevTools, loadGithubStats]);
 
   useEffect(() => {
     window.onAndroidUpdateProgress = (status, pct, message) => {
@@ -93,7 +98,9 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
       } else {
         setStatusMsg(error || 'بروزرسانی جدیدی یافت نشد.');
       }
-      await loadGithubStats(repoInput.trim() || DEFAULT_GITHUB_REPO);
+      if (showDevTools) {
+        await loadGithubStats(repoInput.trim() || DEFAULT_GITHUB_REPO);
+      }
     } finally {
       setChecking(false);
     }
@@ -114,9 +121,14 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
             بروزرسانی خودکار برنامه از گیت‌هاب
           </h3>
         </div>
-        <span dir="ltr" className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+        <button
+          type="button"
+          dir="ltr"
+          onClick={onVersionTap}
+          className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 select-none"
+        >
           v{installed.versionName}
-        </span>
+        </button>
       </div>
 
       <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -215,7 +227,8 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
         </div>
       )}
 
-      {/* GitHub Release Download & Usage Stats */}
+      {/* GitHub Release Download & Usage Stats (Developer Mode only) */}
+      {showDevTools && (
       <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -300,11 +313,12 @@ export const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
             )}
 
             <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              این آمار مستقیماً از API رسمی گیت‌هاب دریافت می‌شود و تعداد دانلود فایل‌های APK را نشان می‌دهد (اپ کاملاً آفلاین است و بدون سرور اختصاصی، تعداد گوشی‌های فعال لحظه‌ای قابل ردیابی نیست).
+              این آمار مستقیماً از API رسمی گیت‌هاب دریافت می‌شود و تعداد دانلود فایل‌های APK را نشان می‌دهد (آمار آنلاین لحظه‌ای در پنل مدیریت Firebase قرار دارد).
             </p>
           </div>
         )}
       </div>
+      )}
     </section>
   );
 };

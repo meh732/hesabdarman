@@ -117,6 +117,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
   const [devPhoneCopied, setDevPhoneCopied] = useState(false);
+  const [devModeUnlocked, setDevModeUnlocked] = useState<boolean>(() => {
+    try {
+      if (typeof window === 'undefined') return false;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1' || window.location.hash === '#admin') {
+        sessionStorage.setItem('hesabdari_dev_mode', '1');
+        return true;
+      }
+      return sessionStorage.getItem('hesabdari_dev_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const devTapCountRef = useRef(0);
+  const devTapTimerRef = useRef<number | null>(null);
   const [showQuietErp, setShowQuietErp] = useState(false);
   const [erpCompany, setErpCompany] = useState(data.profile.businessName || '');
   const [erpPhone, setErpPhone] = useState(data.profile.phone || '');
@@ -126,6 +141,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const notifPerm = getBrowserNotificationPermission();
   const isNativeApk = isRunningInAndroidApk();
+
+  const handleVersionTap = () => {
+    if (devTapTimerRef.current) window.clearTimeout(devTapTimerRef.current);
+    devTapCountRef.current += 1;
+    if (devTapCountRef.current >= 7) {
+      devTapCountRef.current = 0;
+      setDevModeUnlocked((prev) => {
+        const next = !prev;
+        try {
+          if (next) sessionStorage.setItem('hesabdari_dev_mode', '1');
+          else sessionStorage.removeItem('hesabdari_dev_mode');
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      return;
+    }
+    devTapTimerRef.current = window.setTimeout(() => {
+      devTapCountRef.current = 0;
+    }, 1800);
+  };
 
   const handleRatesSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -558,12 +595,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="lg:col-span-6 space-y-5">
         <AppUpdateCard
           githubRepo={data.connection.githubRepo || DEFAULT_GITHUB_REPO}
+          showDevTools={devModeUnlocked}
+          onVersionTap={handleVersionTap}
           onChangeGithubRepo={(repo) =>
             onSaveConnection({ ...data.connection, githubRepo: repo })
           }
         />
 
         <LiveStatsAndTelegramCard
+          showDevTools={devModeUnlocked}
+          autoOpenAdmin={devModeUnlocked}
           localChannelUrl={data.connection.telegramChannelUrl}
           localGroupUrl={data.connection.telegramGroupUrl}
           onSaveLocalLinks={(telegramChannelUrl, telegramGroupUrl) =>
