@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  Ban,
   Building2,
   CreditCard,
   Edit3,
@@ -22,6 +23,7 @@ import { POPULAR_BANK_PRESETS } from '../data/defaults';
 import type {
   BankAccount,
   DisplayCurrency,
+  IgnoredSmsRule,
   SmsPermissionStatus,
   SmsSenderRule,
   Transaction,
@@ -57,6 +59,9 @@ interface BanksAndSmsViewProps {
   onOpenBankStatement: (bank: BankAccount, txList: Transaction[]) => void;
   onOpenAddBank?: () => void;
   onEditBank?: (bank: BankAccount) => void;
+  ignoredSmsRules?: IgnoredSmsRule[];
+  onAddIgnoredSmsRule?: (rule: Omit<IgnoredSmsRule, 'id' | 'createdAt'>) => void;
+  onDeleteIgnoredSmsRule?: (ruleId: string) => void;
 }
 
 const BANK_COLORS = ['#0D9488', '#0284C7', '#DC2626', '#D97706', '#4F46E5', '#0F172A'];
@@ -88,8 +93,13 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   onOpenBankStatement,
   onOpenAddBank,
   onEditBank,
+  ignoredSmsRules = [],
+  onAddIgnoredSmsRule,
+  onDeleteIgnoredSmsRule,
 }) => {
   const [subTab, setSubTab] = useState<'ledger' | 'senders'>('ledger');
+  const [newIgnorePattern, setNewIgnorePattern] = useState('');
+  const [newIgnoreTarget, setNewIgnoreTarget] = useState<'text' | 'sender' | 'any'>('text');
   const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdrawal' | 'pending'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddBank, setShowAddBank] = useState(banks.length === 0);
@@ -942,6 +952,97 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
               </div>
             </div>
           </div>
+
+          {onAddIgnoredSmsRule && (
+            <div className="lg:col-span-12 rounded-3xl glass-card overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Ban className="w-4 h-4 text-amber-600 dark:text-amber-300" />
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    نادیده‌گرفتن پیامک‌ها و نوتیف‌های غیربانکی (سازمانی، تبلیغاتی، ...)
+                  </h3>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {toPersianDigits(ignoredSmsRules.length)} فیلتر فعال
+                </span>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const clean = newIgnorePattern.trim();
+                    if (clean.length < 2) return;
+                    onAddIgnoredSmsRule({ pattern: clean, target: newIgnoreTarget });
+                    setNewIgnorePattern('');
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5"
+                >
+                  <input
+                    type="text"
+                    value={newIgnorePattern}
+                    onChange={(e) => setNewIgnorePattern(e.target.value)}
+                    placeholder="عبارت یا فرمت (مثلاً: دستور پرداخت جدید، درخواست‌کننده، ذینفع:)"
+                    className="sm:col-span-6 h-10 px-3 rounded-xl glass-input text-xs text-slate-900 dark:text-white"
+                  />
+                  <select
+                    value={newIgnoreTarget}
+                    onChange={(e) => setNewIgnoreTarget(e.target.value as 'text' | 'sender' | 'any')}
+                    className="sm:col-span-3 h-10 px-2.5 rounded-xl glass-input text-xs font-semibold text-slate-900 dark:text-white"
+                  >
+                    <option value="text" className="dark:bg-slate-900">بر اساس متن / فرمت</option>
+                    <option value="sender" className="dark:bg-slate-900">بر اساس فرستنده</option>
+                    <option value="any" className="dark:bg-slate-900">فرستنده یا متن</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={newIgnorePattern.trim().length < 2}
+                    className="sm:col-span-3 h-10 rounded-xl bg-amber-600 text-white text-xs font-extrabold disabled:opacity-40 hover:opacity-95"
+                  >
+                    افزودن به لیست نادیده‌گیری
+                  </button>
+                </form>
+
+                {ignoredSmsRules.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    هنوز قانون دلخواهی ثبت نشده است. همچنین هنگام دسته‌بندی هر پیامک، می‌توانید روی دکمه «این پیام بانکی نیست / نادیده بگیر» بزنید.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-900/10 dark:divide-white/10 rounded-2xl glass-subtle overflow-hidden">
+                    {ignoredSmsRules.map((rule) => (
+                      <div
+                        key={rule.id}
+                        className="px-4 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {rule.pattern}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            {rule.target === 'sender'
+                              ? 'فیلتر روی نام فرستنده'
+                              : rule.target === 'text'
+                              ? 'فیلتر روی متن و فرمت پیام'
+                              : 'فیلتر روی فرستنده و متن'}
+                          </div>
+                        </div>
+                        {onDeleteIgnoredSmsRule && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteIgnoredSmsRule(rule.id)}
+                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 shrink-0"
+                            title="حذف فیلتر"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

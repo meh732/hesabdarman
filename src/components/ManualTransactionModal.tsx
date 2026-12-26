@@ -15,6 +15,7 @@ import {
   PARTY_SETTLEMENT_CAT_ID,
 } from '../utils/accounting';
 import { getTodayIsoLocal, toEnglishDigits } from '../utils/jalali';
+import { getBankDistinctAccounts, normalizeAccountToken } from '../utils/smsParser';
 import {
   AssetDetailsFields,
   resolveAssetTradeFromAmount,
@@ -51,6 +52,8 @@ interface ManualTransactionModalProps {
   onTransfer: (payload: {
     fromBankId: string;
     toBankId: string;
+    fromSubAccount?: string;
+    toSubAccount?: string;
     amountToman: number;
     date: string;
     note: string;
@@ -77,6 +80,8 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const [scope, setScope] = useState<TransactionScope>('personal');
   const [bankId, setBankId] = useState(defaultBankId || banks[0]?.id || '');
   const [toBankId, setToBankId] = useState(banks[1]?.id || banks[0]?.id || '');
+  const [fromSubAccount, setFromSubAccount] = useState('');
+  const [toSubAccount, setToSubAccount] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
   const [partyId, setPartyId] = useState('');
@@ -123,8 +128,15 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
         ? defaultBankId
         : banks[0]?.id || '';
     setBankId(resolvedFrom);
+    const fromBankObj = banks.find((b) => b.id === resolvedFrom);
+    const fromAccs = getBankDistinctAccounts(fromBankObj);
+    setFromSubAccount(fromAccs.length === 1 ? fromAccs[0].accountNumber : '');
     const otherBank = banks.find((b) => b.id !== resolvedFrom);
-    setToBankId(otherBank?.id || resolvedFrom);
+    const resolvedTo = otherBank?.id || resolvedFrom;
+    setToBankId(resolvedTo);
+    const toBankObj = banks.find((b) => b.id === resolvedTo);
+    const toAccs = getBankDistinctAccounts(toBankObj);
+    setToSubAccount(toAccs.length === 1 ? toAccs[0].accountNumber : '');
   }, [open, initialMode, defaultBankId, banks]);
 
   if (!open) return null;
@@ -180,8 +192,31 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     setShowNewParty(false);
   };
 
+  const fromBankObj = banks.find((b) => b.id === bankId);
+  const toBankObj = banks.find((b) => b.id === toBankId);
+  const fromBankAccounts = getBankDistinctAccounts(fromBankObj);
+  const toBankAccounts = getBankDistinctAccounts(toBankObj);
+  const resolvedFromSub =
+    fromBankAccounts.length === 1 ? fromBankAccounts[0].accountNumber : fromSubAccount;
+  const resolvedToSub =
+    toBankAccounts.length === 1 ? toBankAccounts[0].accountNumber : toSubAccount;
+  const isSameBankTransfer = Boolean(bankId && toBankId && bankId === toBankId);
+  const canUseSameBankTransfer = fromBankAccounts.length >= 2;
+  const canTransferExist = banks.length >= 2 || canUseSameBankTransfer;
+  const hasDifferentSubAccounts =
+    Boolean(resolvedFromSub && resolvedToSub) &&
+    normalizeAccountToken(resolvedFromSub) !== normalizeAccountToken(resolvedToSub);
+  const needsFromSubPick = fromBankAccounts.length >= 2 && !resolvedFromSub;
+  const needsToSubPick = toBankAccounts.length >= 2 && !resolvedToSub;
+
   const canSubmitTransfer =
-    isTransfer && banks.length >= 2 && bankId && toBankId && bankId !== toBankId && amountToman > 0;
+    isTransfer &&
+    canTransferExist &&
+    Boolean(bankId && toBankId) &&
+    amountToman > 0 &&
+    !needsFromSubPick &&
+    !needsToSubPick &&
+    (!isSameBankTransfer || hasDifferentSubAccounts);
   const canSubmitStandard = !isTransfer && !!bankId && amountToman > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -191,6 +226,8 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       onTransfer({
         fromBankId: bankId,
         toBankId,
+        fromSubAccount: resolvedFromSub || undefined,
+        toSubAccount: resolvedToSub || undefined,
         amountToman,
         date,
         note: note.trim(),
@@ -340,9 +377,9 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
 
           {isTransfer ? (
             <div className="space-y-3">
-              {banks.length < 2 ? (
+              {!canTransferExist ? (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                  برای جابجایی وجه بین حساب‌های خودتان باید حداقل دو بانک یا صندوق نقدی تعریف کرده باشید.
+                  برای جابجایی وجه بین حساب‌های خودتان باید حداقل دو بانک یا دو شماره حساب تعریف کرده باشید.
                 </div>
               ) : (
                 <>
@@ -356,9 +393,16 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                         onChange={(e) => {
                           const nextFrom = e.target.value;
                           setBankId(nextFrom);
-                          if (nextFrom === toBankId) {
+                          const nextFromBank = banks.find((b) => b.id === nextFrom);
+                          const nextFromAccs = getBankDistinctAccounts(nextFromBank);
+                          setFromSubAccount(nextFromAccs.length === 1 ? nextFromAccs[0].accountNumber : '');
+                          if (nextFrom === toBankId && nextFromAccs.length < 2) {
                             const alt = banks.find((b) => b.id !== nextFrom);
-                            if (alt) setToBankId(alt.id);
+                            if (alt) {
+                              setToBankId(alt.id);
+                              const altAccs = getBankDistinctAccounts(alt);
+                              setToSubAccount(altAccs.length === 1 ? altAccs[0].accountNumber : '');
+                            }
                           }
                         }}
                         className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
@@ -376,17 +420,127 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                       </label>
                       <select
                         value={toBankId}
-                        onChange={(e) => setToBankId(e.target.value)}
+                        onChange={(e) => {
+                          const nextTo = e.target.value;
+                          setToBankId(nextTo);
+                          const nextToBank = banks.find((b) => b.id === nextTo);
+                          const nextToAccs = getBankDistinctAccounts(nextToBank);
+                          setToSubAccount(nextToAccs.length === 1 ? nextToAccs[0].accountNumber : '');
+                        }}
                         className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
                       >
-                        {banks.map((b) => (
-                          <option key={b.id} value={b.id} disabled={b.id === bankId} className="dark:bg-slate-900">
-                            {b.name}
-                          </option>
-                        ))}
+                        {banks.map((b) => {
+                          const allowSame = b.id === bankId && fromBankAccounts.length >= 2;
+                          return (
+                            <option
+                              key={b.id}
+                              value={b.id}
+                              disabled={b.id === bankId && !allowSame}
+                              className="dark:bg-slate-900"
+                            >
+                              {b.name}
+                              {allowSame ? ' (زیرحساب دیگر)' : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                   </div>
+
+                  {fromBankAccounts.length >= 2 && (
+                    <div className="space-y-1.5 rounded-xl bg-black/5 dark:bg-white/5 p-2.5">
+                      <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        شماره حساب مبدا ({fromBankObj?.name}):
+                      </div>
+                      <div className="space-y-1.5">
+                        {fromBankAccounts.map((acc) => {
+                          const active = resolvedFromSub === acc.accountNumber;
+                          return (
+                            <button
+                              key={acc.accountNumber}
+                              type="button"
+                              onClick={() => setFromSubAccount(acc.accountNumber)}
+                              className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl text-xs flex items-center justify-between gap-2 transition-all border ${
+                                active
+                                  ? 'glass-nav-active border-teal-500/60 text-teal-900 dark:text-[#b4f434] font-bold'
+                                  : 'glass-subtle border-transparent text-slate-700 dark:text-slate-200'
+                              }`}
+                            >
+                              <div className="text-right min-w-0">
+                                <div dir="ltr" className="font-mono text-xs font-bold">
+                                  {acc.accountNumber}
+                                </div>
+                                {acc.label && (
+                                  <div className="text-[10px] opacity-75 font-normal truncate">
+                                    {acc.label}
+                                  </div>
+                                )}
+                              </div>
+                              {active && (
+                                <Check className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {toBankAccounts.length >= 2 && (
+                    <div className="space-y-1.5 rounded-xl bg-black/5 dark:bg-white/5 p-2.5">
+                      <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        شماره حساب مقصد ({toBankObj?.name}):
+                      </div>
+                      <div className="space-y-1.5">
+                        {toBankAccounts
+                          .filter((acc) => {
+                            if (isSameBankTransfer && resolvedFromSub) {
+                              return (
+                                normalizeAccountToken(acc.accountNumber) !==
+                                normalizeAccountToken(resolvedFromSub)
+                              );
+                            }
+                            return true;
+                          })
+                          .map((acc) => {
+                            const active = resolvedToSub === acc.accountNumber;
+                            return (
+                              <button
+                                key={acc.accountNumber}
+                                type="button"
+                                onClick={() => setToSubAccount(acc.accountNumber)}
+                                className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl text-xs flex items-center justify-between gap-2 transition-all border ${
+                                  active
+                                    ? 'glass-nav-active border-teal-500/60 text-teal-900 dark:text-[#b4f434] font-bold'
+                                    : 'glass-subtle border-transparent text-slate-700 dark:text-slate-200'
+                                }`}
+                              >
+                                <div className="text-right min-w-0">
+                                  <div dir="ltr" className="font-mono text-xs font-bold">
+                                    {acc.accountNumber}
+                                  </div>
+                                  {acc.label && (
+                                    <div className="text-[10px] opacity-75 font-normal truncate">
+                                      {acc.label}
+                                    </div>
+                                  )}
+                                </div>
+                                {active && (
+                                  <Check className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {isSameBankTransfer && resolvedFromSub && resolvedToSub && !hasDifferentSubAccounts && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                      شماره حساب مبدا و مقصد نباید یکی باشد.
+                    </div>
+                  )}
+
                   <div className="rounded-xl glass-subtle border-teal-500/25 px-3 py-2 text-[11px] text-teal-800 dark:text-teal-200 leading-relaxed">
                     موجودی بانک مبدا کاهش و موجودی بانک مقصد افزایش می‌یابد، اما این جابجایی در جمع «هزینه» یا «درآمد» ماهانه محاسبه نمی‌شود.
                   </div>

@@ -50,6 +50,7 @@ import type {
   DisplayCurrency,
   ErpLeadRequest,
   FinancialObligation,
+  IgnoredSmsRule,
   NavTab,
   PartyAccount,
   PartySettlement,
@@ -90,8 +91,11 @@ import {
 } from './utils/accounting';
 import { getAssetMeta, type PartyLedgerSummary } from './utils/portfolioMath';
 import {
+  detectExplicitSmsType,
+  extractAccountNumberFromSms,
   isNonTransactionalBankSms,
   isPersonalSender,
+  matchesIgnoredSmsRule,
   normalizeAccountToken,
   parseBankSms,
 } from './utils/smsParser';
@@ -145,22 +149,48 @@ function loadStoredData(): AppData {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<AppData>;
     if (parsed && Array.isArray(parsed.banks) && Array.isArray(parsed.transactions)) {
+      const storedIgnoredRules = Array.isArray(parsed.ignoredSmsRules)
+        ? parsed.ignoredSmsRules
+        : [];
       const normalizedTransactions: Transaction[] = parsed.transactions
         .filter((t) => {
           if (
             t.categoryId === null &&
             (t.source === 'sms' || t.source === 'ios_shortcut') &&
             ((t.smsRaw && isNonTransactionalBankSms(t.smsRaw)) ||
-              (t.smsSender && isPersonalSender(t.smsSender)))
+              (t.smsSender && isPersonalSender(t.smsSender)) ||
+              matchesIgnoredSmsRule(t.smsRaw || '', t.smsSender || '', storedIgnoredRules))
           ) {
             return false;
           }
           return true;
         })
-        .map((t) => ({
-          ...t,
-          scope: t.scope === 'company' ? 'company' : 'personal',
-        }));
+        .map((t) => {
+          let nextType = t.type;
+          let nextAccountNumber = t.accountNumber;
+          if (
+            t.categoryId === null &&
+            (t.source === 'sms' || t.source === 'ios_shortcut') &&
+            t.smsRaw
+          ) {
+            const explicitType = detectExplicitSmsType(t.smsRaw);
+            if (explicitType) {
+              nextType = explicitType;
+            }
+            if (!nextAccountNumber) {
+              const detectedAcc = extractAccountNumberFromSms(t.smsRaw);
+              if (detectedAcc) {
+                nextAccountNumber = detectedAcc;
+              }
+            }
+          }
+          return {
+            ...t,
+            type: nextType,
+            accountNumber: nextAccountNumber,
+            scope: t.scope === 'company' ? 'company' : 'personal',
+          };
+        });
       const baseCats = Array.isArray(parsed.categories) ? parsed.categories : defaults.categories;
       let mergedCategories = baseCats.some((c) => c.id === INTERNAL_TRANSFER_CAT_ID)
         ? [...baseCats]
@@ -538,7 +568,7 @@ export default function App() {
   const processIncomingNativeSms = useCallback(
     (sender: string, body: string, source: TransactionSource = 'sms') => {
       setData((prev) => {
-        const parsed = parseBankSms(body, sender, prev.senderRules, prev.banks);
+        const parsed = parseBankSms(body, sender, prev.senderRules, prev.banks, prev.ignoredSmsRules);
         // Never import personal messages or non-monetary SMS
         if (parsed.isPersonal || parsed.amountToman <= 0) {
           return prev;
@@ -827,7 +857,7 @@ export default function App() {
         showToast('کلیپ‌بورد خالی است. ابتدا پیامک بانکی را کپی کنید.');
         return;
       }
-      const parsed = parseBankSms(clipText, 'Clipboard', data.senderRules, data.banks);
+      const parsed = parseBankSms(clipText, 'Clipboard', data.senderRules, data.banks, data.ignoredSmsRules);
       if (parsed.amountToman <= 0) {
         setShowSmsImportModal(true);
         showToast('مبلغ بانکی در متن کلیپ‌بورد تشخیص داده نشد؛ دستی بررسی کنید.');
@@ -1127,7 +1157,9 @@ export default function App() {
     scope: TransactionScope,
     partyId?: string,
     transferCounterpartyBankId?: string,
-    assetDetails?: AssetTradeResolved | null
+    assetDetails?: AssetTradeResolved | null,
+    updatedType?: TransactionType,
+    transferCounterpartySubAccount?: string
   ) => {
     setData((prev) => {
       const isTransfer = categoryId === 'cat-transfer';
@@ -1136,11 +1168,34 @@ export default function App() {
       const targetTx = prev.transactions.find((t) => t.id === txId);
       if (!targetTx) return prev;
 
+      const effectiveType: TransactionType = updatedType || targetTx.type;
+      const cleanCounterSub = (transferCounterpartySubAccount || '').trim();
+      const isSameBankSubTransfer = Boolean(
+        isTransfer &&
+          transferCounterpartyBankId &&
+          transferCounterpartyBankId === targetTx.bankId &&
+          cleanCounterSub
+      );
+
       const counterBank =
-        isTransfer && transferCounterpartyBankId && transferCounterpartyBankId !== targetTx.bankId
+        isTransfer &&
+        transferCounterpartyBankId &&
+        (transferCounterpartyBankId !== targetTx.bankId || isSameBankSubTransfer)
           ? prev.banks.find((b) => b.id === transferCounterpartyBankId)
           : undefined;
       const currentBankName = prev.banks.find((b) => b.id === targetTx.bankId)?.name || 'بانک';
+      const currentAccount =
+        targetTx.accountNumber ||
+        (targetTx.smsRaw ? extractAccountNumberFromSms(targetTx.smsRaw) : '');
+      const currentDisplayName = currentAccount
+        ? `${currentBankName} (${currentAccount})`
+        : currentBankName;
+      const counterDisplayName = counterBank
+        ? cleanCounterSub
+          ? `${counterBank.name} (${cleanCounterSub})`
+          : counterBank.name
+        : undefined;
+
       const needsNewMirror = Boolean(counterBank && !targetTx.transferGroupId);
       const groupId = targetTx.transferGroupId || (needsNewMirror ? `tr-${Date.now()}` : undefined);
 
@@ -1149,6 +1204,8 @@ export default function App() {
         if (t.id !== txId) return t;
         updatedTx = {
           ...t,
+          type: effectiveType,
+          accountNumber: currentAccount || t.accountNumber,
           categoryId,
           note,
           scope: isTransfer ? 'personal' : scope,
@@ -1158,7 +1215,7 @@ export default function App() {
           transferGroupId: isTransfer ? groupId : undefined,
           transferCounterpartyBankId: counterBank?.id || (isTransfer ? t.transferCounterpartyBankId : undefined),
           transferCounterpartyBankName:
-            counterBank?.name || (isTransfer ? t.transferCounterpartyBankName : undefined),
+            counterDisplayName || (isTransfer ? t.transferCounterpartyBankName : undefined),
           reimbursed: !isTransfer && scope === 'company' ? t.reimbursed ?? false : undefined,
         };
         return updatedTx;
@@ -1166,24 +1223,26 @@ export default function App() {
 
       let finalTransactions = updatedTransactions;
       if (needsNewMirror && counterBank && groupId) {
+        const mirrorType: TransactionType = effectiveType === 'withdrawal' ? 'deposit' : 'withdrawal';
         const mirrorTx: Transaction = {
           id: `tx-tr-m-${Date.now()}`,
           bankId: counterBank.id,
-          type: targetTx.type === 'withdrawal' ? 'deposit' : 'withdrawal',
+          accountNumber: cleanCounterSub || undefined,
+          type: mirrorType,
           amount: targetTx.amount,
           date: targetTx.date,
           categoryId: 'cat-transfer',
           note:
             note.trim() ||
-            (targetTx.type === 'withdrawal'
-              ? `انتقال از ${currentBankName}`
-              : `انتقال به ${currentBankName}`),
+            (effectiveType === 'withdrawal'
+              ? `انتقال از ${currentDisplayName}`
+              : `انتقال به ${currentDisplayName}`),
           source: 'manual',
           scope: 'personal',
           isInternalTransfer: true,
           transferGroupId: groupId,
           transferCounterpartyBankId: targetTx.bankId,
-          transferCounterpartyBankName: currentBankName,
+          transferCounterpartyBankName: currentDisplayName,
           createdAt: getTodayIsoLocal(),
         };
         finalTransactions = [mirrorTx, ...updatedTransactions];
@@ -1215,15 +1274,30 @@ export default function App() {
   const handleAddBankTransfer = (payload: {
     fromBankId: string;
     toBankId: string;
+    fromSubAccount?: string;
+    toSubAccount?: string;
     amountToman: number;
     date: string;
     note: string;
   }) => {
-    if (!payload.fromBankId || !payload.toBankId || payload.fromBankId === payload.toBankId) {
+    const cleanFromSub = (payload.fromSubAccount || '').trim();
+    const cleanToSub = (payload.toSubAccount || '').trim();
+    const sameBank = payload.fromBankId === payload.toBankId;
+    if (!payload.fromBankId || !payload.toBankId) {
       return;
     }
-    const fromBankName = data.banks.find((b) => b.id === payload.fromBankId)?.name || 'حساب مبدا';
-    const toBankName = data.banks.find((b) => b.id === payload.toBankId)?.name || 'حساب مقصد';
+    if (
+      sameBank &&
+      (!cleanFromSub ||
+        !cleanToSub ||
+        normalizeAccountToken(cleanFromSub) === normalizeAccountToken(cleanToSub))
+    ) {
+      return;
+    }
+    const rawFromName = data.banks.find((b) => b.id === payload.fromBankId)?.name || 'حساب مبدا';
+    const rawToName = data.banks.find((b) => b.id === payload.toBankId)?.name || 'حساب مقصد';
+    const fromBankName = cleanFromSub ? `${rawFromName} (${cleanFromSub})` : rawFromName;
+    const toBankName = cleanToSub ? `${rawToName} (${cleanToSub})` : rawToName;
     const baseTs = Date.now();
     const groupId = `tr-${baseTs}`;
     const cleanNote = payload.note.trim();
@@ -1231,6 +1305,7 @@ export default function App() {
     const withdrawalTx: Transaction = {
       id: `tx-${baseTs}-out`,
       bankId: payload.fromBankId,
+      accountNumber: cleanFromSub || undefined,
       type: 'withdrawal',
       amount: payload.amountToman,
       date: payload.date,
@@ -1248,6 +1323,7 @@ export default function App() {
     const depositTx: Transaction = {
       id: `tx-${baseTs + 1}-in`,
       bankId: payload.toBankId,
+      accountNumber: cleanToSub || undefined,
       type: 'deposit',
       amount: payload.amountToman,
       date: payload.date,
@@ -1748,6 +1824,107 @@ export default function App() {
       ...prev,
       senderRules: prev.senderRules.filter((r) => r.id !== ruleId),
     }));
+  };
+
+  const handleDismissUncategorizedTx = (txId: string) => {
+    setData((prev) => ({
+      ...prev,
+      transactions: prev.transactions.filter((t) => t.id !== txId),
+    }));
+    setCategorizingTx(null);
+    showToast('این پیام از صف حذف شد.');
+  };
+
+  const handleAddIgnoredSmsRule = (rule: Omit<IgnoredSmsRule, 'id' | 'createdAt'>) => {
+    const cleanPattern = rule.pattern.trim();
+    if (cleanPattern.length < 2) return;
+    const newRule: IgnoredSmsRule = {
+      id: `ign-${Date.now()}`,
+      pattern: cleanPattern,
+      target: rule.target,
+      createdAt: getTodayIsoLocal(),
+    };
+    let removedCount = 0;
+    setData((prev) => {
+      const existing = prev.ignoredSmsRules || [];
+      const nextRules = [newRule, ...existing];
+      const nextTxs = prev.transactions.filter((t) => {
+        if (
+          t.categoryId === null &&
+          (t.source === 'sms' || t.source === 'ios_shortcut') &&
+          matchesIgnoredSmsRule(t.smsRaw || '', t.smsSender || '', [newRule])
+        ) {
+          removedCount += 1;
+          return false;
+        }
+        return true;
+      });
+      return {
+        ...prev,
+        ignoredSmsRules: nextRules,
+        transactions: nextTxs,
+      };
+    });
+    showToast(
+      removedCount > 0
+        ? `قانون نادیده‌گیری ذخیره شد و ${removedCount} پیام مشابه از صف حذف شد.`
+        : 'قانون نادیده‌گیری ذخیره شد؛ دیگر این فرمت ثبت نمی‌شود.'
+    );
+  };
+
+  const handleDeleteIgnoredSmsRule = (ruleId: string) => {
+    setData((prev) => ({
+      ...prev,
+      ignoredSmsRules: (prev.ignoredSmsRules || []).filter((r) => r.id !== ruleId),
+    }));
+    showToast('قانون نادیده‌گیری حذف شد.');
+  };
+
+  const handleIgnoreSmsFormatFromModal = (payload: {
+    txId: string;
+    pattern: string;
+    target: 'sender' | 'text' | 'any';
+    removeSimilarQueued: boolean;
+  }) => {
+    const cleanPattern = payload.pattern.trim();
+    if (cleanPattern.length < 2) return;
+    const newRule: IgnoredSmsRule = {
+      id: `ign-${Date.now()}`,
+      pattern: cleanPattern,
+      target: payload.target,
+      createdAt: getTodayIsoLocal(),
+    };
+    let removedCount = 0;
+    setData((prev) => {
+      const nextRules = [newRule, ...(prev.ignoredSmsRules || [])];
+      const nextTxs = prev.transactions.filter((t) => {
+        if (t.id === payload.txId) {
+          removedCount += 1;
+          return false;
+        }
+        if (
+          payload.removeSimilarQueued &&
+          t.categoryId === null &&
+          (t.source === 'sms' || t.source === 'ios_shortcut') &&
+          matchesIgnoredSmsRule(t.smsRaw || '', t.smsSender || '', [newRule])
+        ) {
+          removedCount += 1;
+          return false;
+        }
+        return true;
+      });
+      return {
+        ...prev,
+        ignoredSmsRules: nextRules,
+        transactions: nextTxs,
+      };
+    });
+    setCategorizingTx(null);
+    showToast(
+      removedCount > 1
+        ? `قانون «${cleanPattern}» ثبت شد و ${removedCount} پیام مشابه از صف پاک شدند.`
+        : `قانون «${cleanPattern}» ثبت شد و این پیام حذف شد.`
+    );
   };
 
   const handleSetSubAccountMonitoring = (
@@ -2538,6 +2715,9 @@ export default function App() {
                   onAddSenderRule={handleAddSenderRule}
                   onToggleSenderRule={handleToggleSenderRule}
                   onDeleteSenderRule={handleDeleteSenderRule}
+                  ignoredSmsRules={data.ignoredSmsRules || []}
+                  onAddIgnoredSmsRule={handleAddIgnoredSmsRule}
+                  onDeleteIgnoredSmsRule={handleDeleteIgnoredSmsRule}
                   onOpenCategorize={(tx) => setCategorizingTx(tx)}
                   onDeleteTransaction={handleDeleteTransaction}
                   onOpenSmsImport={() => setShowSmsImportModal(true)}
@@ -2913,6 +3093,8 @@ export default function App() {
         onAddCategory={handleAddCategory}
         onAddParty={handleAddParty}
         onSave={handleSaveCategorize}
+        onDismissTransaction={handleDismissUncategorizedTx}
+        onIgnoreSmsFormat={handleIgnoreSmsFormatFromModal}
         onClose={() => setCategorizingTx(null)}
       />
 

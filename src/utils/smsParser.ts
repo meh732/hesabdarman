@@ -1,4 +1,4 @@
-import type { BankAccount, SmsSenderRule, TransactionType } from '../types';
+import type { BankAccount, IgnoredSmsRule, SmsSenderRule, TransactionType } from '../types';
 import { getTodayIsoLocal, toEnglishDigits } from './jalali';
 
 export interface IranianBankCatalogEntry {
@@ -396,7 +396,88 @@ export function isNonTransactionalBankSms(text: string): boolean {
     return true;
   }
 
+  // Filter organizational/ERP payment-order notifications (e.g. "دستور پرداخت جدید", "درخواست‌کننده: ...", "ذینفع: ...")
+  // unless the text clearly includes a real bank settlement line (مانده / موجودی / واریز: / برداشت:)
+  const isOrgPaymentOrder =
+    /(?:دستور\s*پرداخت|درخواست\s*پرداخت|درخواست\s*کننده|درخواست‌کننده|فرم\s*درخواست|تایید\s*پرداخت|ذینفع\s*[:：])/.test(
+      strippedReceiptCodes
+    );
+  if (isOrgPaymentOrder) {
+    const hasRealBankSettlement =
+      /(?:مانده|موجودی|واریز\s*[:：]|برداشت\s*[:：]|واریز\s*شد|برداشت\s*شد|بستانکار|بدهکار)/.test(
+        strippedReceiptCodes
+      );
+    if (!hasRealBankSettlement) {
+      return true;
+    }
+  }
+
   return false;
+}
+
+function normalizeForIgnoreMatch(text: string): string {
+  return normalizeArabicLetters(text).replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+export function matchesIgnoredSmsRule(
+  rawText: string,
+  sender: string,
+  ignoredRules?: IgnoredSmsRule[]
+): IgnoredSmsRule | null {
+  if (!ignoredRules?.length) return null;
+  const normText = normalizeForIgnoreMatch(rawText);
+  const normSender = normalizeForIgnoreMatch(sender);
+
+  for (const rule of ignoredRules) {
+    const pat = normalizeForIgnoreMatch(rule.pattern);
+    if (!pat || pat.length < 2) continue;
+    if (rule.target === 'sender') {
+      if (normSender && normSender.includes(pat)) return rule;
+    } else if (rule.target === 'text') {
+      if (normText && normText.includes(pat)) return rule;
+    } else {
+      if ((normSender && normSender.includes(pat)) || (normText && normText.includes(pat))) {
+        return rule;
+      }
+    }
+  }
+  return null;
+}
+
+export function suggestIgnorePatterns(
+  sender: string,
+  rawText: string
+): { senderPattern: string; textPattern: string } {
+  // Remove emojis, trailing #1234 order numbers, and extra whitespace from sender
+  const cleanSender = normalizeArabicLetters(sender || '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/#\s*\d+/g, '')
+    .replace(/\b\d{3,}\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const normText = normalizeArabicLetters(rawText || '').replace(/\u200c/g, ' ').trim();
+  let textPattern = '';
+
+  if (normText.includes('درخواست کننده')) {
+    textPattern = 'درخواست کننده';
+  } else if (normText.includes('دستور پرداخت')) {
+    textPattern = 'دستور پرداخت';
+  } else if (normText.includes('ذینفع:')) {
+    textPattern = 'ذینفع:';
+  } else if (normText.includes('|')) {
+    const firstPart = normText.split('|')[0]?.trim() || '';
+    const colonIdx = firstPart.indexOf(':');
+    textPattern = colonIdx > 0 && colonIdx <= 24 ? firstPart.slice(0, colonIdx + 1).trim() : firstPart.slice(0, 28).trim();
+  } else {
+    const firstLine = normText.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length >= 3) || '';
+    textPattern = firstLine.replace(/\d[\d,٬./\-:]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 28);
+  }
+
+  return {
+    senderPattern: cleanSender.slice(0, 40),
+    textPattern: textPattern.slice(0, 40),
+  };
 }
 
 const BANK_TRANSACTION_KEYWORDS = [
@@ -443,6 +524,7 @@ export function normalizeAccountToken(acc: string): string {
 export function isPersonalSender(sender: string): boolean {
   const clean = toEnglishDigits(sender).replace(/[\s\-()]+/g, '').trim();
   if (!clean) return false;
+  if (/^(?:\+?98|0098)?(?:3000|2000|1000|5000)\d{4,}$/.test(clean)) return false;
   if (/^(?:\+?98|0098|0)?9\d{9}$/.test(clean)) return true;
   // Also catch landline personal/business numbers like 021xxxxxxx if 10-11 digits starting with 0
   if (/^(?:\+?98|0098)?0\d{9,10}$/.test(clean) && !clean.startsWith('983000') && !clean.startsWith('982000') && !clean.startsWith('981000')) {
@@ -642,20 +724,102 @@ function extractNumericTokens(line: string): number[] {
     .filter((n) => Number.isFinite(n) && n > 0);
 }
 
+function stripChannelAndMetaForTypeScan(text: string): string {
+  return normalizeArabicLetters(text)
+    .toLowerCase()
+    .replace(/(?:^|\s)از\s*طریق\s*[:：\-]?[^\n]*/g, ' ')
+    .replace(/پرداخت\s*لحظه\s*ای|درگاه\s*پرداخت|پرداخت\s*یار|پرداخت\s*الکترونیک|سامانه\s*پل|شاپرک|پرداخت\s*خودکار/g, ' ')
+    .replace(/\b(?:13|14)\d{2}[/-]\d{1,2}[/-]\d{1,2}\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
+    .replace(/\bIR\d{22,26}\b/gi, ' ')
+    .replace(/\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g, ' ')
+    .replace(/((?:شماره\s*)?(?:حساب|سپرده|کارت|شبا)\s*(?:شما)?)\s*[:：\-]?\s*[*\d][*\d.\-/\s]{2,26}\d/gi, '$1 ')
+    .replace(/\b\d{2,6}[-./]\d{2,10}(?:[-./]\d{1,6})+\b/g, ' ');
+}
+
+const EXPLICIT_DEPOSIT_LINE_RX =
+  /^(?:\*|•|·|\-|–|\s)*(?:واریز(?:\s*به\s*(?:حساب|سپرده|کارت)(?:ت|\s*شما)?)?|بستانکار|افزایش\s*موجودی|انتقال\s*به\s*(?:حساب|کارت)(?:ت|\s*شما)|دریافت\s*(?:وجه|مبلغ)?)(?:\s*[:：\-=]|(?:\s+\d)|\s*$)/;
+const EXPLICIT_WITHDRAWAL_LINE_RX =
+  /^(?:\*|•|·|\-|–|\s)*(?:برداشت(?:\s*از\s*(?:حساب|سپرده|کارت)(?:ت|\s*شما)?)?|بدهکار|کاهش\s*موجودی|خرید(?:\s*از)?|انتقال\s*از\s*(?:حساب|سپرده|کارت)(?:ت|\s*شما)?|کسر(?:\s*از\s*حساب)?|پرداخت\s*(?:قبض|قسط|کارمزد)?)(?:\s*[:：\-=]|(?:\s+\d)|\s*$)/;
+
+const EXPLICIT_DEPOSIT_INLINE_RX =
+  /(?:(?:^|[\s:：\-])(?:واریز|بستانکار|افزایش\s*موجودی)\s*[:：]|(?:به\s*(?:حساب|کارت)(?:ت|\s*شما)\s*(?:واریز|منتقل|نشست))|واریز\s*شد|بستانکار\s*شد|افزایش\s*یافت)/;
+const EXPLICIT_WITHDRAWAL_INLINE_RX =
+  /(?:(?:^|[\s:：\-])(?:برداشت|بدهکار|کاهش\s*موجودی|خرید)\s*[:：]|(?:از\s*(?:حساب|کارت)(?:ت|\s*شما)\s*(?:برداشت|کسر|منتقل))|برداشت\s*شد|بدهکار\s*شد|کاهش\s*یافت)/;
+
+export function detectExplicitSmsType(rawText: string): TransactionType | null {
+  const cleanText = normalizeArabicLetters(rawText).trim();
+  if (!cleanText) return null;
+  const lines = cleanText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  let explicitDeposit = false;
+  let explicitWithdrawal = false;
+
+  for (const rawLine of lines) {
+    if (rawLine.includes('مانده') || rawLine.includes('موجودی')) continue;
+    const line = stripChannelAndMetaForTypeScan(rawLine).trim();
+    if (!line) continue;
+
+    if (EXPLICIT_DEPOSIT_LINE_RX.test(line) || EXPLICIT_DEPOSIT_INLINE_RX.test(line)) {
+      explicitDeposit = true;
+    }
+    if (EXPLICIT_WITHDRAWAL_LINE_RX.test(line) || EXPLICIT_WITHDRAWAL_INLINE_RX.test(line)) {
+      explicitWithdrawal = true;
+    }
+  }
+
+  if (explicitDeposit && !explicitWithdrawal) return 'deposit';
+  if (explicitWithdrawal && !explicitDeposit) return 'withdrawal';
+  return null;
+}
+
+export interface BankAccountChoice {
+  accountNumber: string;
+  label?: string;
+  monitored: boolean;
+}
+
+export function getBankDistinctAccounts(bank: BankAccount | null | undefined): BankAccountChoice[] {
+  if (!bank) return [];
+  const seen = new Set<string>();
+  const result: BankAccountChoice[] = [];
+
+  const pushAccount = (rawNumber: string | undefined, label?: string, monitored = true) => {
+    const clean = (rawNumber || '').trim();
+    if (!clean) return;
+    const key = normalizeAccountToken(clean) || clean;
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push({ accountNumber: clean, label: label?.trim() || undefined, monitored });
+  };
+
+  if (bank.subAccounts?.length) {
+    for (const sub of bank.subAccounts) {
+      pushAccount(sub.accountNumber, sub.label, sub.monitored !== false);
+    }
+  }
+  pushAccount(bank.accountNumber, undefined, bank.monitored !== false);
+
+  return result;
+}
+
 export function parseBankSms(
   rawText: string,
   sender: string,
   rules: SmsSenderRule[],
-  banks: BankAccount[]
+  banks: BankAccount[],
+  ignoredRules?: IgnoredSmsRule[]
 ): ParsedSmsResult {
   const cleanSender = normalizeArabicLetters(sender).trim();
   const cleanText = normalizeArabicLetters(rawText).trim();
+  const matchedIgnoreRule = matchesIgnoredSmsRule(rawText, sender, ignoredRules);
   const senderIsPersonal = isPersonalSender(cleanSender);
-  const nonTransactional = isNonTransactionalBankSms(cleanText);
-  const matchedRule = senderIsPersonal ? null : matchSenderRule(cleanSender, rules);
-  const catalogDetection = senderIsPersonal
-    ? null
-    : detectBankFromSenderAndText(cleanSender, cleanText);
+  const nonTransactional = Boolean(matchedIgnoreRule) || isNonTransactionalBankSms(cleanText);
+  const matchedRule = senderIsPersonal || matchedIgnoreRule ? null : matchSenderRule(cleanSender, rules);
+  const catalogDetection =
+    senderIsPersonal || matchedIgnoreRule
+      ? null
+      : detectBankFromSenderAndText(cleanSender, cleanText);
 
   const isBankContent = hasBankTransactionContent(cleanText);
   const isPersonal =
@@ -687,32 +851,58 @@ export function parseBankSms(
   const isAccountIgnored =
     !isPersonal && !isBankAccountMonitored(resolvedBank, matchedRule, extractedAccountNumber);
 
-  // Detect type (prefer custom user rule keywords first, then standard bank keywords)
+  // Detect type (prefer explicit labeled headers & custom user rule keywords, ignore channel phrases like پرداخت لحظه ای)
   let type: TransactionType = 'withdrawal';
   const lines = cleanText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-  const customDeposits = (matchedRule?.depositKeywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
-  const customWithdrawals = (matchedRule?.withdrawalKeywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
+  const customDeposits = (matchedRule?.depositKeywords || []).map((k) => normalizeArabicLetters(k).toLowerCase().trim()).filter(Boolean);
+  const customWithdrawals = (matchedRule?.withdrawalKeywords || []).map((k) => normalizeArabicLetters(k).toLowerCase().trim()).filter(Boolean);
 
+  let foundCustomDeposit = false;
+  let foundCustomWithdrawal = false;
   let foundDeposit = false;
   let foundWithdrawal = false;
+  let foundPlusAmount = false;
+  let foundMinusAmount = false;
+
+  const safeDepositKws = DEPOSIT_KEYWORDS.filter((kw) => kw !== '+');
+  const safeWithdrawalKws = WITHDRAWAL_KEYWORDS.filter((kw) => kw !== '-' && kw !== 'کارت به کارت');
 
   for (const line of lines) {
     if (line.includes('مانده') || line.includes('موجودی')) continue;
-    const lower = line.toLowerCase();
-    if (customDeposits.some((kw) => lower.includes(kw)) || DEPOSIT_KEYWORDS.some((kw) => lower.includes(kw))) {
-      foundDeposit = true;
+    const sanitized = stripChannelAndMetaForTypeScan(line).trim();
+    if (!sanitized) continue;
+
+    if (customDeposits.some((kw) => sanitized.includes(kw))) foundCustomDeposit = true;
+    if (customWithdrawals.some((kw) => sanitized.includes(kw))) foundCustomWithdrawal = true;
+    if (safeDepositKws.some((kw) => sanitized.includes(kw))) foundDeposit = true;
+    if (safeWithdrawalKws.some((kw) => sanitized.includes(kw))) foundWithdrawal = true;
+
+    const amountSanitized = stripNonAmountTokens(sanitized);
+    if (/\+\s*\d[\d,٬.]{2,}|\d[\d,٬.]{2,}\s*\+/.test(amountSanitized)) {
+      foundPlusAmount = true;
     }
-    if (customWithdrawals.some((kw) => lower.includes(kw)) || WITHDRAWAL_KEYWORDS.some((kw) => lower.includes(kw))) {
-      foundWithdrawal = true;
+    if (/-\s*\d[\d,٬.]{2,}|\d[\d,٬.]{2,}\s*-/.test(amountSanitized)) {
+      foundMinusAmount = true;
     }
   }
 
-  if (foundDeposit && !foundWithdrawal) {
+  const explicitType = detectExplicitSmsType(cleanText);
+  if (foundCustomDeposit && !foundCustomWithdrawal) {
+    type = 'deposit';
+  } else if (foundCustomWithdrawal && !foundCustomDeposit) {
+    type = 'withdrawal';
+  } else if (explicitType) {
+    type = explicitType;
+  } else if (foundDeposit && !foundWithdrawal) {
     type = 'deposit';
   } else if (foundWithdrawal && !foundDeposit) {
     type = 'withdrawal';
-  } else if (cleanText.includes('+')) {
+  } else if (foundPlusAmount && !foundMinusAmount) {
+    type = 'deposit';
+  } else if (foundMinusAmount && !foundPlusAmount) {
+    type = 'withdrawal';
+  } else if (foundDeposit && foundWithdrawal && foundPlusAmount) {
     type = 'deposit';
   }
 
@@ -803,7 +993,9 @@ export function parseBankSms(
     : catalogDetection?.by;
 
   let reason: string | undefined;
-  if (isPersonal) {
+  if (matchedIgnoreRule) {
+    reason = `طبق قانون نادیده‌گیری «${matchedIgnoreRule.pattern}» فیلتر شد`;
+  } else if (isPersonal) {
     reason = 'پیامک شماره شخصی یا غیربانکی است و پیشنهاد نمی‌شود';
   } else if (isAccountIgnored) {
     reason = `شماره حساب ${extractedAccountNumber} در حالت عدم پایش قرار دارد`;
@@ -1019,8 +1211,11 @@ export function extractSmsPatternSuggestion(
   const digits = parsed.extractedAccountNumber.replace(/\D/g, '');
   const cardLast4 = digits.length >= 4 ? digits.slice(-4) : '';
 
-  const matchedDep = DEPOSIT_KEYWORDS.filter((k) => k !== '+' && normText.includes(k));
-  const matchedWith = WITHDRAWAL_KEYWORDS.filter((k) => k !== '-' && normText.includes(k));
+  const sanitizedForKeywords = stripChannelAndMetaForTypeScan(normText);
+  const matchedDep = DEPOSIT_KEYWORDS.filter((k) => k !== '+' && sanitizedForKeywords.includes(k));
+  const matchedWith = WITHDRAWAL_KEYWORDS.filter(
+    (k) => k !== '-' && k !== 'کارت به کارت' && sanitizedForKeywords.includes(k)
+  );
 
   return {
     bankName,

@@ -234,6 +234,13 @@ export interface PartySettlement {
   linkedTransactionId?: string;
 }
 
+export interface IgnoredSmsRule {
+  id: string;
+  pattern: string;
+  target: 'sender' | 'text' | 'any';
+  createdAt: string;
+}
+
 export interface AppData {
   profile: UserProfile;
   reminders: ReminderSettings;
@@ -245,6 +252,7 @@ export interface AppData {
   erpLeads: ErpLeadRequest[];
   banks: BankAccount[];
   senderRules: SmsSenderRule[];
+  ignoredSmsRules?: IgnoredSmsRule[];
   categories: TransactionCategory[];
   transactions: Transaction[];
   products: Product[];
