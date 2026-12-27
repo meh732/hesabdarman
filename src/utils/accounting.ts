@@ -3,6 +3,7 @@ import type { TradeRecord, Transaction } from '../types';
 export const INTERNAL_TRANSFER_CAT_ID = 'cat-transfer';
 export const PARTY_SETTLEMENT_CAT_ID = 'cat-party-settlement';
 export const GOLD_INVEST_CAT_ID = 'cat-gold-invest';
+export const LOAN_CAT_ID = 'cat-loan';
 
 export type AccountingClass =
   | 'income'
@@ -10,6 +11,7 @@ export type AccountingClass =
   | 'transfer'
   | 'party_settlement'
   | 'asset_conversion'
+  | 'loan'
   | 'uncategorized';
 
 /**
@@ -34,6 +36,9 @@ export function classifyTransaction(t: Transaction): AccountingClass {
   }
   if (t.categoryId === GOLD_INVEST_CAT_ID || t.source === 'portfolio') {
     return 'asset_conversion';
+  }
+  if (t.categoryId === LOAN_CAT_ID) {
+    return 'loan';
   }
   return t.type === 'deposit' ? 'income' : 'expense';
 }
@@ -117,6 +122,9 @@ export function computePeriodAccountingSummary(
         if (t.type === 'deposit') assetSold += t.amount;
         else assetBought += t.amount;
         break;
+      case 'loan':
+        // Loan principal inflow/repayment is tracked separately from P&L profit/loss
+        break;
       case 'uncategorized':
         uncategorizedCount += 1;
         if (t.type === 'deposit') uncategorizedDeposit += t.amount;
@@ -129,8 +137,17 @@ export function computePeriodAccountingSummary(
     .filter((tr) => tr.type === 'sale')
     .reduce((s, tr) => s + tr.grossProfit, 0);
 
-  const cashInflowExcludingTransfers = income + partySettlementReceived + assetSold + uncategorizedDeposit;
-  const cashOutflowExcludingTransfers = expense + partySettlementPaid + assetBought + uncategorizedWithdrawal;
+  const loanInflow = txList
+    .filter((t) => classifyTransaction(t) === 'loan' && t.type === 'deposit')
+    .reduce((s, t) => s + t.amount, 0);
+  const loanOutflow = txList
+    .filter((t) => classifyTransaction(t) === 'loan' && t.type === 'withdrawal')
+    .reduce((s, t) => s + t.amount, 0);
+
+  const cashInflowExcludingTransfers =
+    income + partySettlementReceived + assetSold + loanInflow + uncategorizedDeposit;
+  const cashOutflowExcludingTransfers =
+    expense + partySettlementPaid + assetBought + loanOutflow + uncategorizedWithdrawal;
 
   return {
     income,
@@ -152,4 +169,70 @@ export function computePeriodAccountingSummary(
     cashOutflowExcludingTransfers,
     netCashFlow: cashInflowExcludingTransfers - cashOutflowExcludingTransfers,
   };
+}
+
+export interface LoanMetrics {
+  principalToman: number;
+  installmentToman: number;
+  count: number;
+  totalRepayment: number;
+  totalInterest: number;
+  totalInterestPercent: number; // (totalInterest / principal) * 100
+  annualNominalRate: number; // Iranian bank nominal APR (monthlyRate * 12 * 100)
+  annualEffectiveRate: number; // ((1 + monthlyRate)^12 - 1) * 100
+}
+
+/**
+ * Computes total repayment, total profit/fee, total percentage markup, and exact
+ * Iranian bank annuity annual interest rate (solved via binary search on monthly rate r).
+ */
+export function calculateLoanMetrics(
+  principalToman: number,
+  installmentToman: number,
+  count: number
+): LoanMetrics | null {
+  if (principalToman <= 0 || installmentToman <= 0 || count < 1) return null;
+  const totalRepayment = Math.round(installmentToman * count);
+  const totalInterest = totalRepayment - principalToman;
+  const totalInterestPercent = (totalInterest / principalToman) * 100;
+
+  let monthlyRate = 0;
+  if (totalInterest > 0) {
+    let low = 0;
+    let high = 1.0; // up to 100% per month
+    for (let i = 0; i < 80; i++) {
+      const mid = (low + high) / 2;
+      const pow = Math.pow(1 + mid, count);
+      const calcPmt = principalToman * ((mid * pow) / (pow - 1));
+      if (calcPmt > installmentToman) {
+        high = mid;
+      } else {
+        low = mid;
+      }
+    }
+    monthlyRate = (low + high) / 2;
+  }
+
+  const annualNominalRate = monthlyRate * 12 * 100;
+  const annualEffectiveRate = (Math.pow(1 + monthlyRate, 12) - 1) * 100;
+
+  return {
+    principalToman,
+    installmentToman,
+    count,
+    totalRepayment,
+    totalInterest,
+    totalInterestPercent,
+    annualNominalRate,
+    annualEffectiveRate,
+  };
+}
+
+export function addMonthsToIsoDate(baseIso: string, monthsToAdd: number): string {
+  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1 + monthsToAdd, d || 1);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
 }

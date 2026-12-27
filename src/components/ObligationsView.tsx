@@ -29,6 +29,7 @@ import {
   toEnglishDigits,
   toPersianDigits,
 } from '../utils/jalali';
+import { calculateLoanMetrics } from '../utils/accounting';
 import { registerChildBackHandler } from '../utils/notifications';
 import { JalaliDateInput } from './JalaliDateInput';
 
@@ -110,6 +111,7 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
   const [installmentMode, setInstallmentMode] = useState<'single' | 'schedule'>('schedule');
   const [installmentCountInput, setInstallmentCountInput] = useState('12');
   const [installmentStartIndexInput, setInstallmentStartIndexInput] = useState('1');
+  const [loanPrincipalInput, setLoanPrincipalInput] = useState('');
 
   const summary = useMemo(() => {
     const active = obligations.filter((o) => o.status === 'upcoming');
@@ -675,8 +677,63 @@ export const ObligationsView: React.FC<ObligationsViewProps> = ({
                   />
                 </div>
 
-                <div className="flex items-end text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  همه اقساط به صورت ماهانه ایجاد شده و ۳ روز قبل از هر سررسید نوتیف یادآوری می‌دهند.
+                <div className="sm:col-span-3 pt-2 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+                    <div>
+                      <label className="block text-xs text-slate-600 dark:text-slate-300 mb-1">
+                        مبلغ اصل وام برای محاسبه سود و درصد ({displayCurrency === 'rial' ? 'ریال' : 'تومان'} — اختیاری)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={loanPrincipalInput}
+                        onChange={(e) => setLoanPrincipalInput(e.target.value)}
+                        placeholder={displayCurrency === 'rial' ? 'مثلاً 1000000000' : 'مثلاً 100000000'}
+                        className="w-full h-9 px-3 rounded-xl glass-input text-xs font-bold tabular-nums text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      همه اقساط به صورت ماهانه ایجاد شده و ۳ روز قبل از هر سررسید نوتیف یادآوری می‌دهند.
+                    </div>
+                  </div>
+                  {(() => {
+                    const pRaw = Number(toEnglishDigits(loanPrincipalInput).replace(/[^\d]/g, '')) || 0;
+                    const iRaw = Number(toEnglishDigits(amountInput).replace(/[^\d]/g, '')) || 0;
+                    const pToman = displayCurrency === 'rial' ? Math.round(pRaw / 10) : pRaw;
+                    const iToman = displayCurrency === 'rial' ? Math.round(iRaw / 10) : iRaw;
+                    const cnt = Math.min(60, Math.max(2, Number(toEnglishDigits(installmentCountInput).replace(/[^\d]/g, '')) || 12));
+                    const metrics = calculateLoanMetrics(pToman, iToman, cnt);
+                    if (!metrics) return null;
+                    return (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-teal-500/10 dark:bg-[#b4f434]/10 border border-teal-500/25 p-2.5 text-[11px]">
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">بازپرداخت کل</span>
+                          <span className="font-extrabold text-slate-900 dark:text-white tabular-nums">
+                            {formatCurrency(metrics.totalRepayment, displayCurrency)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">سود کل</span>
+                          <span className="font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
+                            {formatCurrency(metrics.totalInterest, displayCurrency)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">درصد سود کل</span>
+                          <span className="font-extrabold text-slate-900 dark:text-white tabular-nums">
+                            {toPersianDigits(Math.max(0, metrics.totalInterestPercent).toFixed(1))}٪
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-teal-700 dark:text-[#b4f434] block font-bold">نرخ سود سالانه</span>
+                          <span className="font-black text-teal-900 dark:text-[#b4f434] text-xs tabular-nums">
+                            {toPersianDigits(metrics.annualNominalRate.toFixed(1))}٪
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}

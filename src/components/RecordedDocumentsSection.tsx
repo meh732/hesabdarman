@@ -225,6 +225,8 @@ export const RecordedDocumentsSection: React.FC<RecordedDocumentsSectionProps> =
           ? 'تسویه شخص'
           : cls === 'asset_conversion'
           ? 'تبدیل دارایی'
+          : cls === 'loan'
+          ? 'وام / تسهیلات'
           : cls === 'uncategorized'
           ? 'نامشخص'
           : t.type === 'deposit'

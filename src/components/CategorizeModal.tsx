@@ -27,6 +27,7 @@ import type {
 import {
   GOLD_INVEST_CAT_ID,
   INTERNAL_TRANSFER_CAT_ID,
+  LOAN_CAT_ID,
   PARTY_SETTLEMENT_CAT_ID,
 } from '../utils/accounting';
 import { formatCurrency, formatJalaliDateTime, toEnglishDigits } from '../utils/jalali';
@@ -43,6 +44,13 @@ import {
   type AssetTradeDraft,
   type AssetTradeResolved,
 } from './AssetDetailsFields';
+import {
+  createDefaultLoanDraft,
+  LoanDetailsFields,
+  resolveLoanDraft,
+  type LoanDraft,
+  type LoanResolved,
+} from './LoanDetailsFields';
 
 interface CategorizeModalProps {
   transaction: Transaction | null;
@@ -65,7 +73,9 @@ interface CategorizeModalProps {
     transferCounterpartyBankId?: string,
     assetDetails?: AssetTradeResolved | null,
     updatedType?: TransactionType,
-    transferCounterpartySubAccount?: string
+    transferCounterpartySubAccount?: string,
+    selectedAccountNumber?: string,
+    loanDetails?: LoanResolved | null
   ) => void;
   onDismissTransaction?: (txId: string) => void;
   onIgnoreSmsFormat?: (payload: {
@@ -118,6 +128,8 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
     quantityInput: '',
     feeInput: '',
   });
+  const [selectedOwnAccount, setSelectedOwnAccount] = useState('');
+  const [loanDraft, setLoanDraft] = useState<LoanDraft>(() => createDefaultLoanDraft());
 
   useEffect(() => {
     if (transaction) {
@@ -164,6 +176,8 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
             )
           : '',
       });
+      setSelectedOwnAccount(transaction.accountNumber || '');
+      setLoanDraft(createDefaultLoanDraft());
     }
   }, [transaction, linkedPortfolioTrade, displayCurrency]);
 
@@ -226,7 +240,14 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
     !isTransferSelected &&
     Boolean(selectedParty) &&
     (!selectedCatId || isPartySettlementCat);
-  const canSubmit = Boolean(effectiveCategoryId) && !needsSubAccountSelection;
+  const isLoanCat = selectedCatId === LOAN_CAT_ID;
+  const ownBankDistinctAccounts = getBankDistinctAccounts(bank);
+  const effectiveOwnAccount = (currentSmsAccount || selectedOwnAccount).trim();
+  const needsOwnAccountPick =
+    ownBankDistinctAccounts.length >= 2 && !currentSmsAccount && !selectedOwnAccount;
+
+  const canSubmit =
+    Boolean(effectiveCategoryId) && !needsSubAccountSelection && !needsOwnAccountPick;
 
   const handleFlipType = (nextType: TransactionType) => {
     if (nextType === txType) return;
@@ -271,6 +292,15 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
           displayCurrency
         )
       : null;
+    const loanDetails =
+      isLoanCat && isDeposit
+        ? resolveLoanDraft(
+            loanDraft,
+            transaction.amount,
+            displayCurrency,
+            bank ? `وام ${bank.name}` : 'وام بانکی'
+          )
+        : null;
     onSave(
       transaction.id,
       effectiveCategoryId,
@@ -280,7 +310,9 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
       isTransferSelected ? transferTargetBankId || undefined : undefined,
       assetDetails,
       txType,
-      isTransferSelected && resolvedTransferSubAccount ? resolvedTransferSubAccount : undefined
+      isTransferSelected && resolvedTransferSubAccount ? resolvedTransferSubAccount : undefined,
+      effectiveOwnAccount || undefined,
+      loanDetails
     );
   };
 
@@ -557,6 +589,45 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {ownBankDistinctAccounts.length >= 2 && !currentSmsAccount && (
+            <div className="space-y-1.5 rounded-2xl glass-subtle border border-teal-500/25 p-3">
+              <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                این {isDeposit ? 'واریز' : 'برداشت'} مربوط به کدام شماره حساب «{bank?.name}» است؟
+              </div>
+              <div className="space-y-1.5">
+                {ownBankDistinctAccounts.map((acc) => {
+                  const active = selectedOwnAccount === acc.accountNumber;
+                  return (
+                    <button
+                      key={acc.accountNumber}
+                      type="button"
+                      onClick={() => setSelectedOwnAccount(acc.accountNumber)}
+                      className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl text-xs flex items-center justify-between gap-2 transition-all border ${
+                        active
+                          ? 'glass-nav-active border-teal-500/60 text-teal-900 dark:text-[#b4f434] font-bold'
+                          : 'bg-black/5 dark:bg-white/5 border-transparent text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      <div className="text-right min-w-0">
+                        <div dir="ltr" className="font-mono text-xs font-bold">
+                          {acc.accountNumber}
+                        </div>
+                        {acc.label && (
+                          <div className="text-[10px] opacity-75 font-normal truncate">
+                            {acc.label}
+                          </div>
+                        )}
+                      </div>
+                      {active && (
+                        <Check className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Personal vs Company Petty Cash Switcher */}
           {!isTransferSelected && (
             <div>
@@ -805,6 +876,18 @@ export const CategorizeModal: React.FC<CategorizeModalProps> = ({
                   side={isDeposit ? 'sell' : 'buy'}
                   displayCurrency={displayCurrency}
                   portfolioRates={portfolioRates}
+                />
+              </div>
+            )}
+
+            {isLoanCat && isDeposit && !isTransferSelected && (
+              <div className="mt-3">
+                <LoanDetailsFields
+                  draft={loanDraft}
+                  onChange={setLoanDraft}
+                  principalToman={transaction.amount}
+                  displayCurrency={displayCurrency}
+                  bankName={bank?.name}
                 />
               </div>
             )}

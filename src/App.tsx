@@ -38,6 +38,7 @@ import {
   type TransactionUpdatePayload,
 } from './components/TransactionEditModal';
 import type { AssetTradeResolved } from './components/AssetDetailsFields';
+import type { LoanResolved } from './components/LoanDetailsFields';
 import { UnitAndYarnConverterModal } from './components/UnitAndYarnConverterModal';
 import { VoiceAndReceiptModal } from './components/VoiceAndReceiptModal';
 import { createInitialData, createSampleDemoData } from './data/defaults';
@@ -85,8 +86,10 @@ import {
   sendAppNotification,
 } from './utils/notifications';
 import {
+  addMonthsToIsoDate,
   GOLD_INVEST_CAT_ID,
   INTERNAL_TRANSFER_CAT_ID,
+  LOAN_CAT_ID,
   PARTY_SETTLEMENT_CAT_ID,
 } from './utils/accounting';
 import { getAssetMeta, type PartyLedgerSummary } from './utils/portfolioMath';
@@ -208,6 +211,16 @@ function loadStoredData(): AppData {
           },
         ];
       }
+      if (!mergedCategories.some((c) => c.id === LOAN_CAT_ID)) {
+        mergedCategories = [
+          ...mergedCategories,
+          {
+            id: LOAN_CAT_ID,
+            name: 'وام و تسهیلات بانکی',
+            type: 'both' as const,
+          },
+        ];
+      }
       return {
         ...defaults,
         ...parsed,
@@ -280,6 +293,7 @@ export default function App() {
     open: boolean;
     mode: 'report' | 'accountant';
     bankId?: string;
+    accountNumber?: string;
     txList?: Transaction[];
     periodLabel?: string;
   }>({ open: false, mode: 'report' });
@@ -1150,6 +1164,39 @@ export default function App() {
     return [syncedTrade, ...cleaned];
   };
 
+  const buildLoanScheduleObligations = (
+    loanDetails: LoanResolved,
+    bankId: string,
+    bankName: string,
+    scope: TransactionScope
+  ): FinancialObligation[] => {
+    const loanGroupId = `loan-${Date.now()}`;
+    const baseTitle = loanDetails.title || `وام ${bankName}`;
+    const list: FinancialObligation[] = [];
+    for (let i = 0; i < loanDetails.count; i++) {
+      const idx = i + 1;
+      list.push({
+        id: `obl-loan-${Date.now()}-${idx}`,
+        kind: 'installment',
+        direction: 'payable',
+        title: `${baseTitle} (قسط ${toPersianDigits(idx)} از ${toPersianDigits(loanDetails.count)})`,
+        partyName: bankName,
+        issuingBank: bankName,
+        loanGroupId,
+        loanTitle: baseTitle,
+        installmentIndex: idx,
+        installmentTotal: loanDetails.count,
+        amount: loanDetails.installmentToman,
+        dueDate: addMonthsToIsoDate(loanDetails.firstDueDate, i),
+        bankId,
+        scope,
+        status: 'upcoming',
+        note: `سود سالانه محاسبه‌شده: ${toPersianDigits(loanDetails.metrics.annualNominalRate.toFixed(1))}٪`,
+      });
+    }
+    return list;
+  };
+
   const handleSaveCategorize = (
     txId: string,
     categoryId: string,
@@ -1159,7 +1206,9 @@ export default function App() {
     transferCounterpartyBankId?: string,
     assetDetails?: AssetTradeResolved | null,
     updatedType?: TransactionType,
-    transferCounterpartySubAccount?: string
+    transferCounterpartySubAccount?: string,
+    selectedAccountNumber?: string,
+    loanDetails?: LoanResolved | null
   ) => {
     setData((prev) => {
       const isTransfer = categoryId === 'cat-transfer';
@@ -1184,9 +1233,11 @@ export default function App() {
           ? prev.banks.find((b) => b.id === transferCounterpartyBankId)
           : undefined;
       const currentBankName = prev.banks.find((b) => b.id === targetTx.bankId)?.name || 'بانک';
-      const currentAccount =
+      const currentAccount = (
+        selectedAccountNumber ||
         targetTx.accountNumber ||
-        (targetTx.smsRaw ? extractAccountNumberFromSms(targetTx.smsRaw) : '');
+        (targetTx.smsRaw ? extractAccountNumberFromSms(targetTx.smsRaw) : '')
+      ).trim();
       const currentDisplayName = currentAccount
         ? `${currentBankName} (${currentAccount})`
         : currentBankName;
@@ -1207,7 +1258,13 @@ export default function App() {
           type: effectiveType,
           accountNumber: currentAccount || t.accountNumber,
           categoryId,
-          note,
+          note:
+            note.trim() ||
+            (loanDetails
+              ? `${loanDetails.title} · سود سالانه ${toPersianDigits(
+                  loanDetails.metrics.annualNominalRate.toFixed(1)
+                )}٪`
+              : note),
           scope: isTransfer ? 'personal' : scope,
           partyId: resolvedParty?.id || undefined,
           partyName: resolvedParty?.name || undefined,
@@ -1256,16 +1313,29 @@ export default function App() {
         ? syncPortfolioTradeForTx(prev.portfolioTrades, updatedTx, assetDetails)
         : prev.portfolioTrades;
 
+      const addedLoanObligations =
+        loanDetails && loanDetails.createSchedule
+          ? buildLoanScheduleObligations(loanDetails, targetTx.bankId, currentBankName, scope)
+          : [];
+
       return {
         ...prev,
         transactions: finalTransactions,
         partySettlements: updatedSettlements,
         portfolioTrades: updatedPortfolioTrades,
+        obligations:
+          addedLoanObligations.length > 0
+            ? [...addedLoanObligations, ...prev.obligations]
+            : prev.obligations,
       };
     });
     setCategorizingTx(null);
     showToast(
-      assetDetails && assetDetails.quantity > 0
+      loanDetails
+        ? `وام با نرخ سود سالانه ${toPersianDigits(
+            loanDetails.metrics.annualNominalRate.toFixed(1)
+          )}٪ ثبت شد${loanDetails.createSchedule ? ' و اقساط ساخته شدند.' : '.'}`
+        : assetDetails && assetDetails.quantity > 0
         ? 'سند بانکی و پرتفوی طلا/ارز همزمان ثبت شدند.'
         : 'بابت تراکنش با موفقیت ذخیره شد.'
     );
@@ -1347,6 +1417,7 @@ export default function App() {
 
   const handleAddManualTx = (payload: {
     bankId: string;
+    accountNumber?: string;
     type: TransactionType;
     amountToman: number;
     categoryId: string;
@@ -1356,12 +1427,14 @@ export default function App() {
     partyId?: string;
     partyName?: string;
     assetDetails?: AssetTradeResolved | null;
+    loanDetails?: LoanResolved | null;
   }) => {
     setData((prev) => {
       const { banks: updatedBanks, bankId: resolvedBankId } = ensureBankExists(
         prev.banks,
         payload.bankId
       );
+      const bankName = updatedBanks.find((b) => b.id === resolvedBankId)?.name || 'بانک';
       const resolvedParty = payload.partyId
         ? prev.parties.find((p) => p.id === payload.partyId)
         : undefined;
@@ -1376,10 +1449,15 @@ export default function App() {
                 payload.assetDetails.quantity
               )} ${meta.unit} ${meta.shortLabel}`;
             })()
+          : !payload.note.trim() && payload.loanDetails
+          ? `${payload.loanDetails.title} · ${toPersianDigits(payload.loanDetails.count)} قسط · سود سالانه ${toPersianDigits(
+              payload.loanDetails.metrics.annualNominalRate.toFixed(1)
+            )}٪`
           : payload.note;
       const newTx: Transaction = {
         id: `tx-${Date.now()}`,
         bankId: resolvedBankId,
+        accountNumber: payload.accountNumber?.trim() || undefined,
         type: payload.type,
         amount: payload.amountToman,
         date: payload.date,
@@ -1397,10 +1475,23 @@ export default function App() {
             : undefined,
         createdAt: getTodayIsoLocal(),
       };
+      const addedLoanObligations =
+        payload.loanDetails && payload.loanDetails.createSchedule
+          ? buildLoanScheduleObligations(
+              payload.loanDetails,
+              resolvedBankId,
+              bankName,
+              payload.scope
+            )
+          : [];
       return {
         ...prev,
         banks: updatedBanks,
         transactions: [newTx, ...prev.transactions],
+        obligations:
+          addedLoanObligations.length > 0
+            ? [...addedLoanObligations, ...prev.obligations]
+            : prev.obligations,
         partySettlements: syncPartySettlementForTx(
           prev.partySettlements,
           prev.parties,
@@ -1415,7 +1506,11 @@ export default function App() {
       };
     });
     showToast(
-      payload.assetDetails && payload.assetDetails.quantity > 0
+      payload.loanDetails
+        ? `وام با نرخ سود سالانه ${toPersianDigits(
+            payload.loanDetails.metrics.annualNominalRate.toFixed(1)
+          )}٪ ثبت شد${payload.loanDetails.createSchedule ? ' و اقساط ماهانه ایجاد شدند.' : '.'}`
+        : payload.assetDetails && payload.assetDetails.quantity > 0
         ? 'سند بانکی و پرتفوی طلا/ارز همزمان ثبت شدند.'
         : payload.partyName
         ? payload.categoryId === PARTY_SETTLEMENT_CAT_ID
@@ -1496,6 +1591,7 @@ export default function App() {
           updatedTarget = {
             ...t,
             bankId: payload.bankId,
+            accountNumber: payload.accountNumber,
             type: isLinkedTransfer ? t.type : payload.type,
             amount: payload.amount,
             date: payload.date,
@@ -2731,13 +2827,16 @@ export default function App() {
                     setShowManualTxModal(true);
                   }}
                   onRequestSmsPermission={() => setShowPermissionModal(true)}
-                  onOpenBankStatement={(bank, txList) =>
+                  onOpenBankStatement={(bank, _txList, accountNumber) =>
                     setStatementModal({
                       open: true,
                       mode: 'report',
                       bankId: bank.id,
+                      accountNumber,
                       txList: data.transactions,
-                      periodLabel: `صورت‌حساب ${bank.name}`,
+                      periodLabel: accountNumber
+                        ? `صورت‌حساب ${bank.name} (${accountNumber})`
+                        : `صورت‌حساب ${bank.name}`,
                     })
                   }
                 />
@@ -3001,6 +3100,7 @@ export default function App() {
         open={statementModal.open}
         initialMode={statementModal.mode}
         initialBankId={statementModal.bankId}
+        initialAccountNumber={statementModal.accountNumber}
         profile={data.profile}
         banks={data.banks}
         categories={data.categories}

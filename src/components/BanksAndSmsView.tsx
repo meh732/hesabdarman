@@ -31,6 +31,7 @@ import type {
 } from '../types';
 import { formatCurrency, formatJalaliDateTime, toPersianDigits } from '../utils/jalali';
 import { registerChildBackHandler } from '../utils/notifications';
+import { getBankDistinctAccounts, normalizeAccountToken } from '../utils/smsParser';
 
 interface BanksAndSmsViewProps {
   banks: BankAccount[];
@@ -56,7 +57,11 @@ interface BanksAndSmsViewProps {
   onOpenManualTx: () => void;
   onOpenBankTransfer?: () => void;
   onRequestSmsPermission: () => void;
-  onOpenBankStatement: (bank: BankAccount, txList: Transaction[]) => void;
+  onOpenBankStatement: (
+    bank: BankAccount,
+    txList: Transaction[],
+    accountNumber?: string
+  ) => void;
   onOpenAddBank?: () => void;
   onEditBank?: (bank: BankAccount) => void;
   ignoredSmsRules?: IgnoredSmsRule[];
@@ -104,6 +109,11 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddBank, setShowAddBank] = useState(banks.length === 0);
   const [newSubAccountInput, setNewSubAccountInput] = useState('');
+  const [selectedSubAccount, setSelectedSubAccount] = useState<string>('all');
+
+  useEffect(() => {
+    setSelectedSubAccount('all');
+  }, [selectedBankId]);
 
   useEffect(() => {
     return registerChildBackHandler(() => {
@@ -133,10 +143,43 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
 
   const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0];
 
+  const activeBankAccounts = useMemo(
+    () => getBankDistinctAccounts(activeBank),
+    [activeBank]
+  );
+
+  const subAccountStats = useMemo(() => {
+    if (!activeBank) return [];
+    const allForBank = transactions.filter((t) => t.bankId === activeBank.id);
+    return activeBankAccounts.map((acc) => {
+      const norm = normalizeAccountToken(acc.accountNumber);
+      const txs = allForBank.filter(
+        (t) => t.accountNumber && normalizeAccountToken(t.accountNumber) === norm
+      );
+      const deposits = txs.filter((t) => t.type === 'deposit').reduce((s, t) => s + t.amount, 0);
+      const withdrawals = txs
+        .filter((t) => t.type === 'withdrawal')
+        .reduce((s, t) => s + t.amount, 0);
+      return {
+        ...acc,
+        count: txs.length,
+        deposits,
+        withdrawals,
+        net: deposits - withdrawals,
+      };
+    });
+  }, [activeBank, activeBankAccounts, transactions]);
+
   const bankTransactions = useMemo(() => {
     if (!activeBank) return [];
+    const normFilter =
+      selectedSubAccount !== 'all' ? normalizeAccountToken(selectedSubAccount) : '';
     return transactions
       .filter((t) => t.bankId === activeBank.id)
+      .filter((t) => {
+        if (!normFilter) return true;
+        return Boolean(t.accountNumber && normalizeAccountToken(t.accountNumber) === normFilter);
+      })
       .filter((t) => {
         if (txFilter === 'deposit') return t.type === 'deposit';
         if (txFilter === 'withdrawal') return t.type === 'withdrawal';
@@ -150,15 +193,24 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
         return (
           t.note.toLowerCase().includes(q) ||
           catName.toLowerCase().includes(q) ||
-          (t.smsSender || '').toLowerCase().includes(q)
+          (t.smsSender || '').toLowerCase().includes(q) ||
+          (t.accountNumber || '').toLowerCase().includes(q)
         );
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [activeBank, transactions, txFilter, searchQuery, categories]);
+  }, [activeBank, transactions, selectedSubAccount, txFilter, searchQuery, categories]);
 
   const bankStats = useMemo(() => {
     if (!activeBank) return { deposits: 0, withdrawals: 0, balance: 0 };
-    const allForBank = transactions.filter((t) => t.bankId === activeBank.id);
+    const normFilter =
+      selectedSubAccount !== 'all' ? normalizeAccountToken(selectedSubAccount) : '';
+    const allForBank = transactions
+      .filter((t) => t.bankId === activeBank.id)
+      .filter((t) =>
+        normFilter
+          ? Boolean(t.accountNumber && normalizeAccountToken(t.accountNumber) === normFilter)
+          : true
+      );
     const deposits = allForBank
       .filter((t) => t.type === 'deposit')
       .reduce((s, t) => s + t.amount, 0);
@@ -168,9 +220,9 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
     return {
       deposits,
       withdrawals,
-      balance: getBankBalance(activeBank.id),
+      balance: normFilter ? deposits - withdrawals : getBankBalance(activeBank.id),
     };
-  }, [activeBank, transactions, getBankBalance]);
+  }, [activeBank, transactions, selectedSubAccount, getBankBalance]);
 
   const handleCreateBank = (e: React.FormEvent) => {
     e.preventDefault();
@@ -478,11 +530,21 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => onOpenBankStatement(activeBank, bankTransactions)}
+                    onClick={() =>
+                      onOpenBankStatement(
+                        activeBank,
+                        bankTransactions,
+                        selectedSubAccount !== 'all' ? selectedSubAccount : undefined
+                      )
+                    }
                     className="h-9 px-3.5 rounded-xl bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 text-xs font-extrabold hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shadow-xs"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>خروجی پی‌دی‌اف و ارسال</span>
+                    <span>
+                      {selectedSubAccount !== 'all'
+                        ? 'صورت‌حساب این شماره حساب'
+                        : 'خروجی پی‌دی‌اف و ارسال'}
+                    </span>
                   </button>
 
                   {onEditBank && (
@@ -542,6 +604,54 @@ export const BanksAndSmsView: React.FC<BanksAndSmsViewProps> = ({
                       </button>
                     </form>
                   </div>
+
+                  {subAccountStats.length >= 2 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        تفکیک گردش و صورت‌حساب بر اساس شماره حساب:
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSubAccount('all')}
+                          className={`h-8 px-3 rounded-xl text-[11px] font-bold transition-all ${
+                            selectedSubAccount === 'all'
+                              ? 'bg-teal-600 dark:bg-[#b4f434] text-white dark:text-slate-950 shadow-xs'
+                              : 'glass-subtle text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          همه حساب‌ها ({toPersianDigits(subAccountStats.length)})
+                        </button>
+                        {subAccountStats.map((acc) => {
+                          const active = selectedSubAccount === acc.accountNumber;
+                          return (
+                            <button
+                              key={acc.accountNumber}
+                              type="button"
+                              onClick={() =>
+                                setSelectedSubAccount(active ? 'all' : acc.accountNumber)
+                              }
+                              className={`min-h-[32px] px-3 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all border ${
+                                active
+                                  ? 'bg-teal-600 dark:bg-[#b4f434] border-transparent text-white dark:text-slate-950 shadow-xs'
+                                  : 'glass-subtle border-slate-900/10 dark:border-white/10 text-slate-700 dark:text-slate-200'
+                              }`}
+                            >
+                              <span dir="ltr" className="font-mono">
+                                {acc.accountNumber}
+                              </span>
+                              <span className="opacity-75 text-[10px]">
+                                ({toPersianDigits(acc.count)})
+                              </span>
+                              <span className="opacity-80 text-[10px] tabular-nums">
+                                {acc.net >= 0 ? '+' : '−'} {formatCurrency(Math.abs(acc.net), displayCurrency)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {activeBank.subAccounts && activeBank.subAccounts.length > 0 ? (
                     <div className="flex flex-wrap gap-2">

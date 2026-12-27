@@ -32,12 +32,14 @@ import {
   toPersianDigits,
 } from '../utils/jalali';
 import { downloadTextFile, isRunningInAndroidApk } from '../utils/notifications';
+import { getBankDistinctAccounts, normalizeAccountToken } from '../utils/smsParser';
 import { JalaliDateInput } from './JalaliDateInput';
 
 interface StatementAndErpModalProps {
   open: boolean;
   initialMode: 'report' | 'accountant';
   initialBankId?: string;
+  initialAccountNumber?: string;
   profile: UserProfile;
   banks: BankAccount[];
   categories: TransactionCategory[];
@@ -52,6 +54,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
   open,
   initialMode,
   initialBankId,
+  initialAccountNumber,
   profile,
   banks,
   categories,
@@ -63,6 +66,9 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
 }) => {
   const [mode, setMode] = useState<'report' | 'accountant'>(initialMode);
   const [selectedBankId, setSelectedBankId] = useState<string>(initialBankId || 'all');
+  const [selectedAccountNumber, setSelectedAccountNumber] = useState<string>(
+    initialAccountNumber || 'all'
+  );
   const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'month' | '30days' | 'custom'>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -75,25 +81,29 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
     if (open) {
       setMode(initialMode);
       setSelectedBankId(initialBankId || 'all');
+      setSelectedAccountNumber(initialAccountNumber || 'all');
       setShareFeedback(null);
       setBusyAction(null);
     }
-  }, [open, initialMode, initialBankId]);
+  }, [open, initialMode, initialBankId, initialAccountNumber]);
 
   // Date Filtering Helpers
   const todayIso = getLocalDateYmd();
 
-  const effectiveTransactions = useMemo(() => {
+  const bankSubAccounts = useMemo(() => {
+    if (selectedBankId === 'all') return [];
+    return getBankDistinctAccounts(banks.find((b) => b.id === selectedBankId));
+  }, [banks, selectedBankId]);
+
+  const dateFilteredForBank = useMemo(() => {
     let list = mode === 'accountant'
       ? transactions.filter((t) => t.scope === 'company')
       : transactions;
 
-    // Filter by Bank
     if (selectedBankId !== 'all') {
       list = list.filter((t) => t.bankId === selectedBankId);
     }
 
-    // Filter by Date
     if (dateFilterMode === 'today') {
       list = list.filter((t) => t.date.slice(0, 10) === todayIso);
     } else if (dateFilterMode === 'month') {
@@ -114,8 +124,38 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       }
     }
 
-    return [...list].sort((a, b) => a.date.localeCompare(b.date));
+    return list;
   }, [transactions, mode, selectedBankId, dateFilterMode, startDate, endDate, todayIso]);
+
+  const subAccountBreakdown = useMemo(() => {
+    if (bankSubAccounts.length < 2) return [];
+    return bankSubAccounts.map((acc) => {
+      const norm = normalizeAccountToken(acc.accountNumber);
+      const txs = dateFilteredForBank.filter(
+        (t) => t.accountNumber && normalizeAccountToken(t.accountNumber) === norm
+      );
+      const debit = txs.filter((t) => t.type === 'deposit').reduce((s, t) => s + t.amount, 0);
+      const credit = txs.filter((t) => t.type === 'withdrawal').reduce((s, t) => s + t.amount, 0);
+      return {
+        ...acc,
+        count: txs.length,
+        debit,
+        credit,
+        net: debit - credit,
+      };
+    });
+  }, [bankSubAccounts, dateFilteredForBank]);
+
+  const effectiveTransactions = useMemo(() => {
+    let list = dateFilteredForBank;
+    if (selectedBankId !== 'all' && selectedAccountNumber !== 'all') {
+      const normAcc = normalizeAccountToken(selectedAccountNumber);
+      list = list.filter(
+        (t) => t.accountNumber && normalizeAccountToken(t.accountNumber) === normAcc
+      );
+    }
+    return [...list].sort((a, b) => a.date.localeCompare(b.date));
+  }, [dateFilteredForBank, selectedBankId, selectedAccountNumber]);
 
   // Running Balance Calculation (Bank is an Asset: Deposit = Debit / افزایش دارایی, Withdrawal = Credit / کاهش دارایی)
   const ledgerRows = useMemo(() => {
@@ -166,8 +206,12 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
 
   const todayStr = formatJalaliDate(todayIso);
   const selectedBankObj = banks.find((b) => b.id === selectedBankId);
+  const subAccSuffix =
+    selectedBankObj && selectedAccountNumber !== 'all'
+      ? ` — شماره حساب ${selectedAccountNumber}`
+      : '';
   const bankTitlePart = selectedBankObj
-    ? `${selectedBankObj.name}${selectedBankObj.accountHolderName ? ` (به نام ${selectedBankObj.accountHolderName})` : ''}`
+    ? `${selectedBankObj.name}${selectedBankObj.accountHolderName ? ` (به نام ${selectedBankObj.accountHolderName})` : ''}${subAccSuffix}`
     : 'همه حساب‌ها و بانک‌ها';
 
   const dateRangeLabel =
@@ -248,6 +292,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
           subText:
             [
               r.bankName,
+              r.tx.accountNumber ? `حساب: ${r.tx.accountNumber}` : '',
               r.tx.partyName && !(r.tx.note || '').includes(r.tx.partyName)
                 ? `طرف‌حساب: ${r.tx.partyName}`
                 : '',
@@ -366,6 +411,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       'ردیف',
       'تاریخ شمسی',
       'بانک / حساب',
+      'شماره حساب',
       'صاحب حساب',
       'بابت',
       'بدهکار - واریز (تومان)',
@@ -380,6 +426,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         r.rowNumber,
         formatJalaliNumeric(t.date),
         `"${r.bankName}"`,
+        `"${t.accountNumber || ''}"`,
         `"${r.holder || ''}"`,
         `"${r.catName}"`,
         r.debit,
@@ -468,13 +515,16 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
       {/* 2. Fast Filter Bar: Which Bank? What Date Range? */}
       <div className="no-print glass-subtle border-b border-slate-900/10 dark:border-white/10 px-3 sm:px-6 py-2 shrink-0 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Bank Selector */}
-          <div className="flex items-center gap-1.5 flex-1 min-w-[170px] max-w-sm">
+          {/* Bank & Sub-Account Selector */}
+          <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[170px]">
             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">بانک:</span>
             <select
               value={selectedBankId}
-              onChange={(e) => setSelectedBankId(e.target.value)}
-              className="w-full h-8 px-2 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
+              onChange={(e) => {
+                setSelectedBankId(e.target.value);
+                setSelectedAccountNumber('all');
+              }}
+              className="flex-1 min-w-[140px] max-w-xs h-8 px-2 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
             >
               <option value="all" className="dark:bg-slate-900">همه حساب‌ها و بانک‌ها</option>
               {banks.map((b) => (
@@ -483,6 +533,21 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                 </option>
               ))}
             </select>
+            {bankSubAccounts.length >= 2 && (
+              <select
+                value={selectedAccountNumber}
+                onChange={(e) => setSelectedAccountNumber(e.target.value)}
+                className="flex-1 min-w-[145px] max-w-xs h-8 px-2 rounded-xl glass-input text-xs font-mono font-bold text-teal-800 dark:text-[#b4f434]"
+              >
+                <option value="all" className="dark:bg-slate-900">همه شماره‌حساب‌های این بانک</option>
+                {bankSubAccounts.map((acc) => (
+                  <option key={acc.accountNumber} value={acc.accountNumber} className="dark:bg-slate-900">
+                    {acc.accountNumber}
+                    {acc.label ? ` (${acc.label})` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {/* Quick Date Presets */}
@@ -628,6 +693,53 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
         </span>
       </div>
 
+      {/* Per-Sub-Account Breakdown Strip (for multi-account banks like Refah with 3 accounts) */}
+      {subAccountBreakdown.length >= 2 && (
+        <div className="no-print px-2 sm:px-6 py-2 border-b border-slate-900/10 dark:border-white/10 overflow-x-auto no-scrollbar shrink-0">
+          <div className="flex items-stretch gap-2 min-w-max">
+            {subAccountBreakdown.map((acc) => {
+              const active = selectedAccountNumber === acc.accountNumber;
+              return (
+                <button
+                  key={acc.accountNumber}
+                  type="button"
+                  onClick={() =>
+                    setSelectedAccountNumber(active ? 'all' : acc.accountNumber)
+                  }
+                  className={`text-right px-3 py-1.5 rounded-xl border transition-all min-w-[165px] ${
+                    active
+                      ? 'bg-teal-600/15 dark:bg-[#b4f434]/15 border-teal-500 dark:border-[#b4f434]'
+                      : 'glass-card border-slate-900/10 dark:border-white/10'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span dir="ltr" className="font-mono text-[10.5px] font-black text-slate-900 dark:text-white">
+                      {acc.accountNumber}
+                    </span>
+                    <span className="text-[9px] text-slate-500 dark:text-slate-400">
+                      {toPersianDigits(acc.count)} سند
+                    </span>
+                  </div>
+                  {acc.label && (
+                    <div className="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">
+                      {acc.label}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 mt-0.5 text-[9.5px] tabular-nums">
+                    <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                      +{fmtAmt(acc.debit)}
+                    </span>
+                    <span className="text-rose-700 dark:text-rose-400 font-bold">
+                      −{fmtAmt(acc.credit)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 4. Full-Screen Responsive Ledger Table: 100% Width, Zero Horizontal Scroll */}
       <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-1.5 sm:p-4">
         <div className="w-full rounded-2xl glass-card overflow-hidden">
@@ -702,6 +814,7 @@ export const StatementAndErpModal: React.FC<StatementAndErpModalProps> = ({
                       )}
                       <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {r.bankName}
+                        {r.tx.accountNumber ? ` (${r.tx.accountNumber})` : ''}
                         {r.tx.note ? ` · ${r.tx.note}` : ''}
                       </div>
                     </td>

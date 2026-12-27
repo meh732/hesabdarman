@@ -358,6 +358,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       transfer: 'انتقال داخلی (ترازنامه‌ای)',
       party_settlement: 'تسویه/حساب شخص (ترازنامه‌ای)',
       asset_conversion: 'تبدیل دارایی طلا/ارز (ترازنامه‌ای)',
+      loan: 'وام / تسهیلات (ترازنامه‌ای)',
       uncategorized: 'منتظر تعیین بابت',
     };
     const rows = filteredTx.map((t) => {

@@ -12,6 +12,7 @@ import type {
 import {
   GOLD_INVEST_CAT_ID,
   INTERNAL_TRANSFER_CAT_ID,
+  LOAN_CAT_ID,
   PARTY_SETTLEMENT_CAT_ID,
 } from '../utils/accounting';
 import { getTodayIsoLocal, toEnglishDigits } from '../utils/jalali';
@@ -22,6 +23,13 @@ import {
   type AssetTradeDraft,
   type AssetTradeResolved,
 } from './AssetDetailsFields';
+import {
+  createDefaultLoanDraft,
+  LoanDetailsFields,
+  resolveLoanDraft,
+  type LoanDraft,
+  type LoanResolved,
+} from './LoanDetailsFields';
 import { JalaliDateInput } from './JalaliDateInput';
 
 export type ManualTxMode = 'withdrawal' | 'deposit' | 'transfer';
@@ -39,6 +47,7 @@ interface ManualTransactionModalProps {
   onAddParty: (party: Omit<PartyAccount, 'id'>) => PartyAccount;
   onAdd: (payload: {
     bankId: string;
+    accountNumber?: string;
     type: TransactionType;
     amountToman: number;
     categoryId: string;
@@ -48,6 +57,7 @@ interface ManualTransactionModalProps {
     partyId?: string;
     partyName?: string;
     assetDetails?: AssetTradeResolved | null;
+    loanDetails?: LoanResolved | null;
   }) => void;
   onTransfer: (payload: {
     fromBankId: string;
@@ -105,6 +115,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     quantityInput: '',
     feeInput: '',
   });
+  const [loanDraft, setLoanDraft] = useState<LoanDraft>(() => createDefaultLoanDraft());
 
   useEffect(() => {
     if (!open) return;
@@ -122,6 +133,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
       quantityInput: '',
       feeInput: '',
     });
+    setLoanDraft(createDefaultLoanDraft());
 
     const resolvedFrom =
       defaultBankId && banks.some((b) => b.id === defaultBankId)
@@ -157,6 +169,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     ? categoryId
     : filteredCats[0]?.id || '';
   const isAssetCategory = activeCategoryId === GOLD_INVEST_CAT_ID;
+  const isLoanCategory = activeCategoryId === LOAN_CAT_ID;
 
   const numericAmount = Number(toEnglishDigits(amountInput).replace(/[^0-9]/g, '')) || 0;
   const amountToman = displayCurrency === 'rial' ? Math.round(numericAmount / 10) : numericAmount;
@@ -209,6 +222,8 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
   const needsFromSubPick = fromBankAccounts.length >= 2 && !resolvedFromSub;
   const needsToSubPick = toBankAccounts.length >= 2 && !resolvedToSub;
 
+  const needsStandardSubPick = !isTransfer && fromBankAccounts.length >= 2 && !resolvedFromSub;
+
   const canSubmitTransfer =
     isTransfer &&
     canTransferExist &&
@@ -217,7 +232,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
     !needsFromSubPick &&
     !needsToSubPick &&
     (!isSameBankTransfer || hasDifferentSubAccounts);
-  const canSubmitStandard = !isTransfer && !!bankId && amountToman > 0;
+  const canSubmitStandard = !isTransfer && !!bankId && amountToman > 0 && !needsStandardSubPick;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,8 +261,18 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
               displayCurrency
             )
           : null;
+      const loanDetails =
+        finalCategoryId === LOAN_CAT_ID && txType === 'deposit'
+          ? resolveLoanDraft(
+              loanDraft,
+              amountToman,
+              displayCurrency,
+              fromBankObj ? `وام ${fromBankObj.name}` : 'وام بانکی'
+            )
+          : null;
       onAdd({
         bankId,
+        accountNumber: resolvedFromSub || undefined,
         type: txType,
         amountToman,
         categoryId: finalCategoryId,
@@ -257,6 +282,7 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
         partyId: selectedParty?.id,
         partyName: selectedParty?.name,
         assetDetails,
+        loanDetails,
       });
     }
     setAmountInput('');
@@ -549,21 +575,79 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
             </div>
           ) : (
             <>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  حساب / بانک
-                </label>
-                <select
-                  value={bankId}
-                  onChange={(e) => setBankId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
-                >
-                  {banks.map((b) => (
-                    <option key={b.id} value={b.id} className="dark:bg-slate-900">
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    حساب / بانک
+                  </label>
+                  <select
+                    value={bankId}
+                    onChange={(e) => {
+                      const nextBankId = e.target.value;
+                      setBankId(nextBankId);
+                      const nextBankObj = banks.find((b) => b.id === nextBankId);
+                      const accs = getBankDistinctAccounts(nextBankObj);
+                      setFromSubAccount(accs.length === 1 ? accs[0].accountNumber : '');
+                    }}
+                    className="w-full h-11 px-3 rounded-xl glass-input text-xs font-medium text-slate-900 dark:text-slate-100"
+                  >
+                    {banks.map((b) => {
+                      const cnt = getBankDistinctAccounts(b).length;
+                      return (
+                        <option key={b.id} value={b.id} className="dark:bg-slate-900">
+                          {b.name}
+                          {cnt >= 2 ? ` · ${cnt} شماره حساب` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {fromBankAccounts.length >= 2 && (
+                  <div className="space-y-1.5 rounded-xl bg-black/5 dark:bg-white/5 p-2.5">
+                    <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                      {txType === 'deposit'
+                        ? `به کدام شماره حساب «${fromBankObj?.name}» واریز شده؟`
+                        : `از کدام شماره حساب «${fromBankObj?.name}» برداشت شده؟`}
+                    </div>
+                    <div className="space-y-1.5">
+                      {fromBankAccounts.map((acc) => {
+                        const active = resolvedFromSub === acc.accountNumber;
+                        return (
+                          <button
+                            key={acc.accountNumber}
+                            type="button"
+                            onClick={() => setFromSubAccount(acc.accountNumber)}
+                            className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl text-xs flex items-center justify-between gap-2 transition-all border ${
+                              active
+                                ? 'glass-nav-active border-teal-500/60 text-teal-900 dark:text-[#b4f434] font-bold'
+                                : 'glass-subtle border-transparent text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            <div className="text-right min-w-0">
+                              <div dir="ltr" className="font-mono text-xs font-bold">
+                                {acc.accountNumber}
+                              </div>
+                              {acc.label && (
+                                <div className="text-[10px] opacity-75 font-normal truncate">
+                                  {acc.label}
+                                </div>
+                              )}
+                            </div>
+                            {active && (
+                              <Check className="w-4 h-4 text-teal-600 dark:text-[#b4f434] shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {needsStandardSubPick && (
+                      <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        لطفاً شماره حساب مورد نظر را از لیست بالا انتخاب کنید.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Specific Person / Party Assignment */}
@@ -775,6 +859,16 @@ export const ManualTransactionModal: React.FC<ManualTransactionModalProps> = ({
                   side={txType === 'deposit' ? 'sell' : 'buy'}
                   displayCurrency={displayCurrency}
                   portfolioRates={portfolioRates}
+                />
+              )}
+
+              {!isPartyOnlyMode && isLoanCategory && txType === 'deposit' && (
+                <LoanDetailsFields
+                  draft={loanDraft}
+                  onChange={setLoanDraft}
+                  principalToman={amountToman}
+                  displayCurrency={displayCurrency}
+                  bankName={fromBankObj?.name}
                 />
               )}
             </>

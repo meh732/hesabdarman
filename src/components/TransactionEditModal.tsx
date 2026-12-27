@@ -32,6 +32,7 @@ import {
   formatCurrency,
   toEnglishDigits,
 } from '../utils/jalali';
+import { getBankDistinctAccounts } from '../utils/smsParser';
 import { registerChildBackHandler } from '../utils/notifications';
 import {
   AssetDetailsFields,
@@ -44,6 +45,7 @@ import { JalaliDateInput } from './JalaliDateInput';
 export interface TransactionUpdatePayload {
   id: string;
   bankId: string;
+  accountNumber?: string;
   type: TransactionType;
   amount: number; // Toman
   date: string; // YYYY-MM-DDTHH:mm
@@ -87,6 +89,7 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
   const [type, setType] = useState<TransactionType>('withdrawal');
   const [amountInput, setAmountInput] = useState('');
   const [bankId, setBankId] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
   const [date, setDate] = useState('');
   const [scope, setScope] = useState<TransactionScope>('personal');
   const [reimbursed, setReimbursed] = useState(false);
@@ -124,6 +127,7 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
       displayCurrency === 'rial' ? Math.round(transaction.amount * 10) : Math.round(transaction.amount);
     setAmountInput(String(displayVal));
     setBankId(transaction.bankId || banks[0]?.id || '');
+    setAccountNumber(transaction.accountNumber || '');
     setDate(transaction.date || new Date().toISOString().slice(0, 16));
     setScope(transaction.scope || 'personal');
     setReimbursed(Boolean(transaction.reimbursed));
@@ -152,6 +156,11 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
   }, [transaction, linkedPortfolioTrade, displayCurrency, banks]);
 
   if (!transaction) return null;
+
+  const selectedBankObj = banks.find((b) => b.id === bankId);
+  const bankSubAccounts = getBankDistinctAccounts(selectedBankObj);
+  const resolvedAccountNumber =
+    bankSubAccounts.length === 1 ? bankSubAccounts[0].accountNumber : accountNumber;
 
   const isLinkedTransfer = Boolean(transaction.transferGroupId);
   const isTransferCat = isLinkedTransfer || categoryId === INTERNAL_TRANSFER_CAT_ID;
@@ -226,6 +235,7 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
     onUpdate({
       id: transaction.id,
       bankId,
+      accountNumber: resolvedAccountNumber || undefined,
       type: isLinkedTransfer ? transaction.type : type,
       amount: amountToman,
       date: date || transaction.date,
@@ -348,7 +358,13 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
               </label>
               <select
                 value={bankId}
-                onChange={(e) => setBankId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setBankId(nextId);
+                  const nextBank = banks.find((b) => b.id === nextId);
+                  const nextAccs = getBankDistinctAccounts(nextBank);
+                  setAccountNumber(nextAccs.length === 1 ? nextAccs[0].accountNumber : '');
+                }}
                 className="w-full h-11 px-3 rounded-xl glass-input text-xs font-bold text-slate-900 dark:text-white"
                 required
               >
@@ -361,6 +377,27 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
               </select>
             </div>
           </div>
+
+          {bankSubAccounts.length >= 2 && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                شماره حساب / زیرحساب ({selectedBankObj?.name})
+              </label>
+              <select
+                value={resolvedAccountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl glass-input text-xs font-mono font-bold text-slate-900 dark:text-white"
+              >
+                <option value="" className="dark:bg-slate-900">نامشخص / بدون تفکیک</option>
+                {bankSubAccounts.map((acc) => (
+                  <option key={acc.accountNumber} value={acc.accountNumber} className="dark:bg-slate-900">
+                    {acc.accountNumber}
+                    {acc.label ? ` (${acc.label})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Jalali Date & Time */}
           <JalaliDateInput

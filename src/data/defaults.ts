@@ -33,6 +33,7 @@ export const DEFAULT_CATEGORIES: TransactionCategory[] = [
   { id: 'cat-health', name: 'درمان و دارو', type: 'expense' },
   { id: 'cat-personal', name: 'خرید شخصی و پوشاک', type: 'expense' },
   { id: 'cat-gold-invest', name: 'خرید و فروش طلا و سکه', type: 'both' },
+  { id: 'cat-loan', name: 'وام و تسهیلات بانکی', type: 'both' },
   { id: 'cat-company-petty', name: 'تنخواه و هزینه شرکتی', type: 'expense' },
   { id: 'cat-biz-buy', name: 'خرید کالا (کاسبی)', type: 'expense' },
   { id: 'cat-salary', name: 'حقوق و دستمزد', type: 'income' },
